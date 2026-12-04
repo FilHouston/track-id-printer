@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 FilHouston
+# SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 [build-system]
@@ -12,7 +12,7 @@ description = "Standalone receipt printer that prints the currently playing trac
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE", "LICENSES/*"]
-authors = [{ name = "FilHouston" }]
+authors = [{ name = "Fil Houston" }]
 requires-python = ">=3.11"
 keywords = ["dj", "pro-dj-link", "rekordbox", "thermal-printer", "raspberry-pi", "esc-pos"]
 classifiers = [

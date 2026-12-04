@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 FilHouston
+# SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 repos:
@@ -14,14 +14,26 @@ repos:
       - id: trailing-whitespace
         exclude: "\\.md$"
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+  # Ruff and reuse run from the project's development environment, so their
+  # versions come from pyproject.toml only (one pin, updated by Dependabot).
+  # Activate the virtual environment before committing.
+  - repo: local
     hooks:
       - id: ruff-check
-        args: ["--fix"]
+        name: ruff check
+        entry: ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
       - id: ruff-format
-
-  - repo: https://github.com/fsfe/reuse-tool
-    rev: v6.3.0
-    hooks:
+        name: ruff format
+        entry: ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
       - id: reuse
+        name: reuse lint
+        entry: reuse lint
+        language: system
+        pass_filenames: false
+        always_run: true

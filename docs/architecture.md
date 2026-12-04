@@ -155,22 +155,31 @@ different ecosystem) can be added without touching `selection`, `ticket` or
 ## Track selection
 
 `selection` decides what "currently playing" means
-([ADR 0007](adr/0007-track-selection-rule.md)). Input is the set of fresh deck
-snapshots; output is an ordered list of tracks, possibly empty.
+([ADR 0013](adr/0013-track-selection-audible-and-mid-track.md)). Input is the
+set of fresh deck snapshots; output is an ordered list of at most two tracks,
+possibly empty.
 
-1. A deck is a **candidate** if its snapshot is fresh, it is playing (state
-   playing or looping) and its track metadata are resolved.
-2. If a link-capable mixer is present, the on-air flags are used: the result
-   is every candidate that is on air.
-3. Without on-air information, the result is every candidate; if only one deck
-   is playing, that is the track. The tempo master, if it is among the
-   candidates, comes first.
-4. In every case the list is ordered: tempo master first, then by device number.
-5. If no deck qualifies, the result is empty: nothing is printed and the LED
-   ring stays off.
+1. **Strict pass.** A deck qualifies if it is playing, its title, artist and
+   duration are known, it is audible and it is mid-track:
+   - *Audible:* if a link-capable mixer is present, the deck must be on air;
+     without a mixer the on-air flag is ignored.
+   - *Mid-track:* the played position lies between 10 % and 90 % of the track
+     duration (configurable). A track that just started or is about to end is
+     not what someone presses the button for.
+   Qualifying decks are ordered tempo master first, then on air, then by device
+   number; the same track on two decks appears once.
+2. **Fallback.** If nothing qualifies: the playing tempo master, otherwise a
+   playing on-air deck, otherwise any playing deck — only decks whose title and
+   artist are known.
+3. **Nothing.** Otherwise nothing is printed and the LED ring stays off.
 
-The LED ring breathes exactly when the current selection is non-empty, so the
-light always tells the truth about what a press would do.
+The LED ring breathes exactly when the selection is non-empty, so the light
+always tells the truth about what a press would do. After a print the button
+rests for 10 seconds.
+
+Why not simply "the master"? A track that has been mixed out often keeps
+playing until its end and keeps the tempo-master flag; it would be exactly the
+track the guest is not hearing.
 
 ## Receipt
 
@@ -180,7 +189,8 @@ code pages, so titles in any script print correctly as long as the bundled
 font covers them.
 
 Content, top to bottom: optional logo, optional header text, one block per
-selected track (title, artist), date and time, optional QR code, optional
+selected track (title, artist; the tempo master is marked when there are
+several), date and time, optional QR code, optional
 footer text. Logo, texts and QR target are set in the setup interface.
 
 ## Hardware

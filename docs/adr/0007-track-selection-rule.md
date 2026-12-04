@@ -1,6 +1,6 @@
 # 0007: Track selection rule
 
-- Status: accepted
+- Status: superseded by [0013](0013-track-selection-audible-and-mid-track.md)
 - Date: 2026-12-04
 
 ## Context
