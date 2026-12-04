@@ -47,5 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Button gestures (single, double, 5-second long press), LED ring patterns
   (breathing, access-point blink, paper-out) and RTC access via `hwclock`, with
   fake implementations; GPIO back end via gpiozero as optional extra `pi`.
+- Played-track history and an optional tracklist receipt on double press, also
+  available in the simulation (`press_double`).
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
