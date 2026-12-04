@@ -88,13 +88,13 @@ Link. Brand and product names are used only to describe compatibility.
 ## Hardware overview
 
 - Raspberry Pi Zero 2 W with an Ethernet/USB hub HAT
-- 58 mm panel-mount thermal receipt printer with TTL serial interface (ESC/POS)
+- Battery-powered 58 mm receipt printer on USB (ESC/POS), e.g. Netum NT-1809DD
 - Illuminated push button with LED ring
 - DS3231 real-time clock (correct time without internet)
-- USB-C PD trigger (9 V for the printer) and a 5 V step-down converter for the Pi
-- 3D-printed enclosure
+- 5 V supply through a USB-C socket
+- 3D-printed enclosure with a magnetic lid
 
-Bill of materials (about 133 EUR), wiring and enclosure: [hardware/](hardware/).
+Bill of materials (about 137 EUR), wiring and enclosure: [hardware/](hardware/).
 Step by step from the parts to the first receipt: [build guide](docs/build-guide.md).
 
 ## Development

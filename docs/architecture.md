@@ -323,6 +323,10 @@ switched to a higher baud rate (19200 to 115200); the achievable speed and the
 printer's own print speed are measured in milestone M2, and the default is
 adjusted then.
 
+With the USB printer of [ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)
+this limit disappears. The back end above is still the serial one; the USB
+transport (`/dev/usb/lp0` or `/dev/ttyACM0`) follows in milestone M2.
+
 Content, top to bottom: optional logo, optional header text, one block per
 selected track (title, artist; the tempo master is marked when there are
 several), date and time, optional QR code, optional
@@ -335,13 +339,12 @@ Details: [hardware/](../hardware/).
 
 - Raspberry Pi Zero 2 W with an Ethernet/USB hub HAT, Raspberry Pi OS Lite
   64-bit ([ADR 0004](adr/0004-platform-raspberry-pi-zero-2-w.md)).
-- 58 mm panel-mount thermal printer with a TTL serial interface (ESC/POS) on
-  the Pi's UART.
-- Push button on a GPIO input; its LED ring is driven from the 9 V rail through
+- Battery-powered 58 mm receipt printer (ESC/POS) on a USB port of the HAT,
+  which also charges it ([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
+- Push button on a GPIO input; its LED ring is driven from the 5 V rail through
   a transistor and dimmed with PWM ("breathing").
 - DS3231 real-time clock on I2C.
-- Power: USB-C PD trigger negotiates 9 V for the printer; a step-down
-  converter supplies 5 V to the Pi.
+- Power: 5 V from a USB-C socket for everything.
 
 ## Operation and robustness
 

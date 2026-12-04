@@ -18,5 +18,6 @@
 | [0014](0014-wifi-client-and-timed-access-point.md) | Wi-Fi client and time-limited access point for configuration | accepted |
 | [0015](0015-update-bundles.md) | Software updates as signed bundles applied atomically | accepted |
 | [0016](0016-web-interface-stack.md) | Web interface stack: Flask with server-rendered templates, served by waitress | accepted |
+| [0017](0017-battery-powered-usb-receipt-printer.md) | Battery-powered 58 mm receipt printer on USB | accepted |
 
 New ADRs start from [0000-template.md](0000-template.md).

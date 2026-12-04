@@ -82,4 +82,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runtime dependencies; the wheelhouse is built only from it, so builds of the
   same commit get the same dependency files.
 
+### Changed
+
+- Hardware: a battery-powered 58 mm receipt printer on USB (reference model
+  Netum NT-1809DD) replaces the panel-mount TTL printer; the device runs on
+  5 V from a USB-C socket, without PD trigger, step-down converter, level
+  divider and buffer capacitor (ADR 0017). Bill of materials, wiring and build
+  guide updated; the software's USB transport follows in milestone M2.
+
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

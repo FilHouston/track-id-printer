@@ -7,38 +7,45 @@ any supplier work.
 | # | Part | Specification | Example source | Qty | Price (EUR) |
 | ---: | --- | --- | --- | ---: | ---: |
 | 1 | Raspberry Pi Zero 2 WH | Zero 2 W with pre-soldered GPIO header | Berrybase, Reichelt, Pimoroni | 1 | 22.90 |
-| 2 | Ethernet/USB hub HAT | Waveshare ETH/USB HUB HAT (RJ45 100 Mbit/s + 3× USB 2.0), connects via pogo pins | Berrybase, Waveshare | 1 | 16.90 |
+| 2 | Ethernet/USB hub HAT | Waveshare ETH/USB HUB HAT (B) for the Pi Zero (RJ45 100 Mbit/s + 3× USB 2.0), connects to the Pi's USB test pads with pogo pins | Berrybase, Waveshare | 1 | 17.90 |
 | 3 | microSD card | 16–32 GB, A1, high-endurance type preferred | Reichelt | 1 | 9.90 |
-| 4 | Thermal printer | 58 mm panel-mount receipt printer, TTL serial, ESC/POS, 5–9 V supply (e.g. QR701, QR204 or compatible) | AliExpress, electronics retailers | 1 | 26.90 |
-| 5 | Thermal paper | 57 mm wide rolls that fit the printer's paper compartment (usually ≤ 30–40 mm diameter), phenol-free | Stationery shops | 5 | 4.90 |
-| 6 | Illuminated push button | 16 or 19 mm panel mount, momentary, LED ring rated 12 V (built-in resistor) | AliExpress, Reichelt | 1 | 6.50 |
+| 4 | Thermal printer | Battery-powered 58 mm receipt printer with USB, ESC/POS; reference model Netum NT-1809DD (about 78 × 103.5 × 45.5 mm) | Online retailers | 1 | 39.90 |
+| 5 | Thermal paper | 57 mm wide rolls, at most 40 mm diameter, phenol-free | Stationery shops | 5 | 4.90 |
+| 6 | Illuminated push button | 19 mm metal panel mount (M19 thread), momentary, LED ring rated 5 V or 6 V (built-in resistor) | AliExpress, Reichelt | 1 | 6.50 |
 | 7 | Real-time clock | DS3231 module, I2C, with CR2032 holder (non-charging variant, or charging diode removed) | Electronics retailers | 1 | 4.50 |
 | 8 | Coin cell | CR2032 | Any | 1 | 1.00 |
-| 9 | USB-C PD trigger | Fixed 9 V output, ≥ 2 A | AliExpress, electronics retailers | 1 | 3.90 |
-| 10 | Step-down converter | 9 V → 5 V, ≥ 2.5 A continuous, synchronous buck | AliExpress, electronics retailers | 1 | 3.50 |
-| 11 | MOSFET | Logic-level N-channel, e.g. AO3400 (SOT-23 on breakout) or IRLZ34N; plus 100 Ω gate and 100 kΩ pull-down resistors | Reichelt | 1 set | 1.50 |
-| 12 | Passive parts | 10 kΩ + 20 kΩ voltage divider (printer TX → Pi RX), 1000 µF / 16 V capacitor at the printer supply | Reichelt | 1 set | 1.50 |
-| 13 | USB-C power supply | USB Power Delivery with 9 V ≥ 3 A (27–30 W) | Electronics retailers | 1 | 14.90 |
-| 14 | RJ45 panel feed-through | Panel-mount RJ45 extension, short cable, Cat 5e or better | Electronics retailers | 1 | 5.90 |
-| 15 | Enclosure | 3D printed, PETG, about 150 g filament | Own print | 1 | 4.50 |
-| 16 | Wiring and mechanics | Stranded wire, JST-XH or Dupont connectors, M2.5 standoffs and screws, heat-set inserts | Electronics retailers | 1 set | 4.00 |
-| | **Total** | | | | **133.20** |
+| 9 | USB-C panel socket | USB-C receptacle with wire leads and snap-in latches, rated ≥ 3 A, **with 5.1 kΩ CC pull-down resistors** | Online retailers | 1 | 1.50 |
+| 10 | MOSFET | Logic-level N-channel, e.g. AO3400 (SOT-23 on breakout) or IRLZ34N; plus 100 Ω gate and 100 kΩ pull-down resistors | Reichelt | 1 set | 1.00 |
+| 11 | USB-C power supply | 5 V ≥ 3 A (15 W) | Electronics retailers | 1 | 9.90 |
+| 12 | USB cable | USB-A to the printer's USB connector, as short as possible (often supplied with the printer) | Any | 1 | – |
+| 13 | RJ45 panel feed-through | Panel-mount RJ45 extension, short cable, Cat 5e or better | Electronics retailers | 1 | 5.90 |
+| 14 | Enclosure | 3D printed, PETG, see [enclosure/](enclosure/) | Own print | 1 | 5.50 |
+| 15 | Wiring and mechanics | Stranded wire, JST-XH or Dupont connectors, M2.5 standoffs and screws, heat-set inserts, 6 × 3 mm disc magnets for the lid | Electronics retailers | 1 set | 6.00 |
+| | **Total** | | | | **137.30** |
 
 Not included: network cable to the DJ switch, tools, solder.
 
 ## Notes
 
-- **Printer supply:** thermal printers draw short peaks of about 1.5–2.5 A
-  while printing dark areas. The 9 V rail from the PD trigger feeds the printer
-  directly; the 1000 µF capacitor close to the printer buffers the peaks.
-- **Printer logic level:** many of these printers use 5 V TTL levels on their
-  TX line. The voltage divider protects the Pi's 3.3 V RX input. The Pi's TX
-  (3.3 V) is accepted by the printers listed above; verify with your model.
-- **LED ring:** a 12 V-rated ring runs visibly at 9 V and stays well within
-  ratings. A ring rated for 5 V or without built-in resistor needs a series
-  resistor.
+- **Printer:** the reference model is chosen for its size, its own paper
+  compartment and its ESC/POS support (see
+  [ADR 0017](../docs/adr/0017-battery-powered-usb-receipt-printer.md)). Other
+  battery-powered 58 mm printers with USB and ESC/POS raster support should
+  work, but need an adapted printer compartment in the enclosure.
+- **USB-C socket:** without the two 5.1 kΩ resistors on the CC pins, USB-C
+  power supplies (and USB-C to USB-C cables) deliver no voltage at all. Check
+  the product description, or measure: each CC pin to GND reads about 5.1 kΩ.
+- **Power budget:** Pi Zero 2 W and HAT draw up to about 0.6 A; the printer
+  charges its battery from the HAT's USB port. A 3 A supply leaves headroom.
+  The actual charging current is measured in milestone M2.
+- **LED ring:** a ring rated for 5 V or 6 V with built-in resistor runs
+  directly on the 5 V rail. A 12 V ring stays very dim at 5 V; a ring without
+  built-in resistor needs a series resistor.
 - **RTC module:** common DS3231 modules have a charging circuit for
   rechargeable cells; with a CR2032 remove the diode or buy a non-charging
   module.
+- **HAT variant:** the "(B)" variant connects with pogo pins and leaves the
+  GPIO header free. The variant without "(B)" is a different board.
 - **Availability:** the Raspberry Pi Zero 2 W is sometimes hard to get. Other
-  Raspberry Pi models work too, at higher cost and size.
+  Raspberry Pi models work too, at higher cost and size, but need a different
+  enclosure.
