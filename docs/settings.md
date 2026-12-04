@@ -42,6 +42,8 @@ Tools in the same area:
 | Rate limit | Maximum receipts per minute | 4 |
 | LED ring brightness | 10–100 % | 80 % |
 | LED ring breathing speed | Slow, normal, fast | normal |
+| Tracklist receipt | Double press prints the last tracks that were played; on or off | off |
+| Tracklist length | 3–20 tracks | 10 |
 
 ## Printer
 
@@ -103,9 +105,16 @@ deliberately not exposed as settings:
 - Serving the web interface on Ethernet, routing or bridging between Wi-Fi and
   Ethernet.
 
+## Tracklist receipt
+
+A double press of the button prints the tracks that were played most
+recently, newest first, when the setting is on. A track counts as played once
+it has been audible long enough: 10 seconds on air when a link-capable mixer is
+present, otherwise 60 seconds of playing time. The history is kept in RAM only
+and starts empty after power-up. The long press stays reserved for the access
+point.
+
 ## Ideas for later
 
-- **Tracklist receipt:** a different button gesture (not the long press, which
-  opens the access point) prints the last tracks that were played.
 - **Receipt counter:** a running number on the receipt; it would only count
   until power-off, because the device does not write during operation.
