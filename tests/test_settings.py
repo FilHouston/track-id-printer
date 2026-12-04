@@ -79,7 +79,7 @@ def png_bytes(size: tuple[int, int] = (20, 10)) -> bytes:
 
 def sample_settings() -> Settings:
     profile = ReceiptProfile(
-        name="Club",
+        name="Late night",
         logo_file="logo.png",
         header_text="Hello {event}",
         event_name="Night",
@@ -91,7 +91,7 @@ def sample_settings() -> Settings:
     return Settings(
         receipt=ReceiptSettings(
             profiles=(ReceiptProfile(), profile),
-            active_profile="Club",
+            active_profile="Late night",
         ),
         behaviour=BehaviourSettings(cooldown_s=30, max_tracks=1),
         tracklist=TracklistSettings(enabled=True, length=5),
