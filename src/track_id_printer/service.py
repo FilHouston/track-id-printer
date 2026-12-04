@@ -52,7 +52,12 @@ from track_id_printer.hardware.led import LedOutput, LedRing, choose_pattern
 from track_id_printer.hardware.rtc import HwClock, RealTimeClock, RtcError
 from track_id_printer.library.pdb import ExportDatabase
 from track_id_printer.network.credentials import credentials_receipt_lines
-from track_id_printer.network.manager import FakeWifiManager, NmcliWifiManager, WifiManager
+from track_id_printer.network.manager import (
+    FakeWifiManager,
+    KnownNetwork,
+    NmcliWifiManager,
+    WifiManager,
+)
 from track_id_printer.network.wifi import (
     AccessPointFailed,
     ClientConnectFailed,
@@ -600,6 +605,8 @@ class DeviceService:
         self._wifi_manager = manager
         self._wifi = WifiStateMachine(self._wifi_config)
         self._wifi_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wifi")
+        # Queued first, so the profiles exist before the first scan connects to one.
+        self._wifi_executor.submit(self._sync_profiles, settings)
         self._wifi_next_tick = now + WIFI_TICK_INTERVAL_S
         with self._wifi_lock:
             actions = self._wifi.start(now)
@@ -805,6 +812,19 @@ class DeviceService:
                 self._print_credentials(action)
             elif self._wifi_executor is not None:
                 self._wifi_executor.submit(self._run_wifi_action, action)
+
+    def _sync_profiles(self, settings: Settings) -> None:
+        """Create, update and delete the NetworkManager profiles of the known networks."""
+        assert self._wifi_manager  # noqa: S101
+        network = settings.network
+        try:
+            if network.wifi_country is not None:
+                self._wifi_manager.set_country(network.wifi_country)
+            self._wifi_manager.sync_known_networks(
+                [KnownNetwork(entry.ssid, entry.password) for entry in network.wifi]
+            )
+        except Exception:
+            _LOGGER.exception("syncing the known Wi-Fi networks failed")
 
     def _run_wifi_action(self, action: WifiAction) -> None:
         assert self._wifi_manager  # noqa: S101

@@ -769,3 +769,20 @@ def test_the_printer_choice_defaults_to_png_with_fake_hardware() -> None:
     assert ServiceOptions(fake_hardware=True).printer_kind is PrinterKind.PNG
     assert ServiceOptions().printer_kind is PrinterKind.SERIAL
     assert ServiceOptions(printer=PrinterKind.PNG).printer_kind is PrinterKind.PNG
+
+
+def test_known_networks_become_profiles_at_start(build_harness: Callable[..., Harness]) -> None:
+    harness = build_harness(
+        make_settings(
+            network=NetworkSettings(
+                wifi=(WifiNetwork("home", "password-1234"), WifiNetwork("cafe", "")),
+                wifi_country="DE",
+            )
+        )
+    )
+    harness.settle(lambda: harness.wifi.syncs == 1, "the profile sync")
+    assert [(n.ssid, n.password) for n in harness.wifi.known_networks] == [
+        ("home", "password-1234"),
+        ("cafe", ""),
+    ]
+    assert harness.wifi.country == "DE"

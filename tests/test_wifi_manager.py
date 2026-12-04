@@ -26,7 +26,10 @@ from track_id_printer.network.manager import (
     ACCESS_POINT_PROFILE,
     CommandResult,
     FakeWifiManager,
+    KnownNetwork,
     NmcliWifiManager,
+    parse_client_address,
+    parse_profile_names,
     parse_scan_output,
 )
 from track_id_printer.network.wifi import (
@@ -46,15 +49,23 @@ from track_id_printer.network.wifi import (
 class Recorder:
     """Command runner that records calls and answers from a script."""
 
-    def __init__(self, fail: tuple[str, ...] = (), stdout: str = "") -> None:
+    def __init__(
+        self,
+        fail: tuple[str, ...] = (),
+        stdout: str = "",
+        answers: dict[str, str] | None = None,
+    ) -> None:
         self.calls: list[list[str]] = []
         self._fail = fail
         self._stdout = stdout
+        self._answers = answers or {}
+        """Output per sub-command word, for example ``{"show": "..."}``."""
 
     def __call__(self, args: Sequence[str]) -> CommandResult:
         self.calls.append(list(args))
         failed = any(marker in args for marker in self._fail)
-        return CommandResult(1 if failed else 0, self._stdout)
+        stdout = next((out for word, out in self._answers.items() if word in args), self._stdout)
+        return CommandResult(1 if failed else 0, stdout)
 
 
 def manager(recorder: Recorder) -> NmcliWifiManager:
@@ -89,7 +100,7 @@ def test_connect_uses_saved_profile_on_wifi_interface() -> None:
     assert manager(recorder).connect_client("Home Net; rm -rf /")
     assert recorder.calls[-1] == [
         "nmcli", "--wait", "30", "connection", "up",
-        "id", "Home Net; rm -rf /", "ifname", "wlan0",
+        "id", "tip-wifi-Home Net; rm -rf /", "ifname", "wlan0",
     ]  # fmt: skip
 
 
@@ -283,3 +294,145 @@ def test_nftables_validates_input() -> None:
 def test_world_regulatory_domain_is_accepted() -> None:
     world = NmcliWifiManager(country="00", runner=Recorder())
     assert world.country_command() == ["iw", "reg", "set", "00"]
+
+
+# --- Profiles of known networks ----------------------------------------------------------------
+
+LIST = ["nmcli", "-t", "-f", "NAME", "connection", "show"]
+
+
+def add_psk(ssid: str, password: str) -> list[str]:
+    return [
+        "nmcli", "connection", "add", "type", "wifi", "ifname", "wlan0",
+        "con-name", f"tip-wifi-{ssid}", "ssid", ssid,
+        "connection.autoconnect", "no",
+        "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", password,
+        "ipv4.method", "auto", "ipv6.method", "disabled",
+    ]  # fmt: skip
+
+
+def test_add_profile_command_for_wpa_and_open_networks() -> None:
+    nm = manager(Recorder())
+    assert nm.add_profile_command(KnownNetwork("home", "secret-pass")) == add_psk(
+        "home", "secret-pass"
+    )
+    assert nm.add_profile_command(KnownNetwork("cafe")) == [
+        "nmcli", "connection", "add", "type", "wifi", "ifname", "wlan0",
+        "con-name", "tip-wifi-cafe", "ssid", "cafe",
+        "connection.autoconnect", "no",
+        "ipv4.method", "auto", "ipv6.method", "disabled",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "network", [KnownNetwork(""), KnownNetwork("x" * 33), KnownNetwork("a", "short")]
+)
+def test_add_profile_refuses_invalid_networks(network: KnownNetwork) -> None:
+    with pytest.raises(ValueError, match="must be"):
+        manager(Recorder()).add_profile_command(network)
+
+
+def test_sync_creates_missing_profiles_and_deletes_stale_ones() -> None:
+    recorder = Recorder(
+        stdout="tip-ethernet\ntrack-id-printer-ap\ntip-wifi-old\nWired connection 1\n"
+    )
+    manager(recorder).sync_known_networks(
+        [KnownNetwork("home", "secret-pass"), KnownNetwork("cafe")]
+    )
+    assert recorder.calls[0] == LIST
+    assert recorder.calls[1:] == [
+        ["nmcli", "connection", "delete", "id", "tip-wifi-old"],
+        add_psk("home", "secret-pass"),
+        manager(recorder).add_profile_command(KnownNetwork("cafe")),
+    ]
+
+
+def test_sync_never_touches_other_profiles() -> None:
+    recorder = Recorder(stdout="tip-ethernet\ntrack-id-printer-ap\nHome\ntip-wifix\n")
+    manager(recorder).sync_known_networks([])
+    assert recorder.calls == [LIST]
+
+
+def test_sync_recreates_a_profile_it_knows_nothing_about() -> None:
+    recorder = Recorder(stdout="tip-wifi-home\n")
+    manager(recorder).sync_known_networks([KnownNetwork("home", "secret-pass")])
+    assert recorder.calls[1:] == [
+        ["nmcli", "connection", "delete", "id", "tip-wifi-home"],
+        add_psk("home", "secret-pass"),
+    ]
+
+
+def test_sync_leaves_unchanged_profiles_alone_and_updates_changed_ones() -> None:
+    recorder = Recorder()
+    nm = manager(recorder)
+    nm.sync_known_networks([KnownNetwork("home", "secret-pass")])
+    assert recorder.calls[1:] == [add_psk("home", "secret-pass")]
+
+    recorder.calls.clear()
+    recorder._stdout = "tip-wifi-home\n"
+    nm.sync_known_networks([KnownNetwork("home", "secret-pass")])
+    assert recorder.calls == [LIST]
+
+    recorder.calls.clear()
+    nm.sync_known_networks([KnownNetwork("home", "other-secret")])
+    assert recorder.calls[1:] == [
+        ["nmcli", "connection", "delete", "id", "tip-wifi-home"],
+        add_psk("home", "other-secret"),
+    ]
+
+
+def test_sync_survives_failing_commands() -> None:
+    recorder = Recorder(fail=("add",), stdout="tip-wifi-old\n")
+    nm = manager(recorder)
+    nm.sync_known_networks([KnownNetwork("home", "secret-pass")])
+    assert len(recorder.calls) == 3  # list, delete, add (failed)
+    # The failed profile is tried again on the next sync.
+    nm.sync_known_networks([KnownNetwork("home", "secret-pass")])
+    assert recorder.calls[-1] == add_psk("home", "secret-pass")
+
+
+def test_sync_gives_up_when_listing_fails() -> None:
+    recorder = Recorder(fail=("show",))
+    manager(recorder).sync_known_networks([KnownNetwork("home", "secret-pass")])
+    assert recorder.calls == [LIST]
+
+
+def test_profile_names_are_unescaped() -> None:
+    assert parse_profile_names("tip-wifi-a\\:b\n\nplain\n") == ("tip-wifi-a:b", "plain")
+
+
+def test_delete_command_refuses_foreign_profiles() -> None:
+    nm = manager(Recorder())
+    for name in ("tip-ethernet", ACCESS_POINT_PROFILE, "Wired connection 1", ""):
+        with pytest.raises(ValueError, match="not a profile of this device"):
+            nm.delete_profile_command(name)
+
+
+def test_client_address_command_and_parsing() -> None:
+    recorder = Recorder(stdout="192.168.1.20/24\n")
+    assert manager(recorder).client_address() == "192.168.1.20"
+    assert recorder.calls == [["nmcli", "-g", "IP4.ADDRESS", "device", "show", "wlan0"]]
+    assert parse_client_address("192.168.1.20/24 | 10.0.0.3/8") == "192.168.1.20"
+    assert parse_client_address("") is None
+    assert parse_client_address("fe80::1/64") is None
+    assert parse_client_address("999.1.1.1/24") is None
+    assert manager(Recorder(fail=("show",))).client_address() is None
+
+
+def test_set_country_changes_the_regulatory_domain_command() -> None:
+    nm = manager(Recorder())
+    nm.set_country("FR")
+    assert nm.country_command() == ["iw", "reg", "set", "FR"]
+    with pytest.raises(ValueError, match="country"):
+        nm.set_country("fr")
+
+
+def test_fake_manager_reports_addresses_and_syncs() -> None:
+    fake = FakeWifiManager(connectable={"home"})
+    assert fake.client_address() is None
+    fake.connect_client("home")
+    assert fake.client_address() == "127.0.0.1"
+    fake.sync_known_networks([KnownNetwork("home", "secret-pass")])
+    assert fake.known_networks == (KnownNetwork("home", "secret-pass"),)
+    assert fake.access_point_address() == "127.0.0.1"
+    assert manager(Recorder()).access_point_address() == ACCESS_POINT_ADDRESS
