@@ -207,7 +207,7 @@ list is in the architecture document.
 
 ### Software update
 
-The System page accepts a `.tipbundle` (100 MiB at most) when the service runs
+The System page accepts a `.tipbundle` (32 MiB at most) when the service runs
 with `--updates`. It is verified with the public keys in
 `/usr/local/share/track-id-printer/keys` (`--update-keys-dir`; the directory is
 on the read-only root, `image/build.sh` copies the keys from `TIP_UPDATE_KEYS`;

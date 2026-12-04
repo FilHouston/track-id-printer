@@ -89,7 +89,7 @@ active profile cannot be deleted.
 
 Tools:
 
-- Software update by upload of a signed `.tipbundle` (up to 100 MiB; format and
+- Software update by upload of a signed `.tipbundle` (up to 32 MiB; format and
   process in [ADR 0015](adr/0015-update-bundles.md)): the file is verified,
   installed beside the running version and activated by a reboot with a trial
   boot. It is refused while Pro DJ Link devices were seen on the DJ network

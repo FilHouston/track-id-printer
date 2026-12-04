@@ -259,3 +259,13 @@ text left a gap or could not be followed literally:
   The cost is that a bundle depends on these two packages being present in the
   image; if a future version needs a different interface, the manifest's
   `image_api` is raised.
+
+- **Size limit lowered to 32 MiB.** The web server buffers an uploaded request
+  body before the application can reject it, and the device has 512 MB RAM
+  with `/tmp` in RAM. A complete bundle is about 7 MB, so the default limit is
+  32 MiB instead of 100 MiB; the web server's request body limit follows it.
+- **Data partition writable during installation.** `/data` stays read-write
+  for the whole installation (minutes, not seconds). This does not weaken the
+  power-loss guarantee: `current` is switched atomically only after `COMPLETE`
+  has been written and synced, and an incomplete release is deleted at the next
+  update or boot.

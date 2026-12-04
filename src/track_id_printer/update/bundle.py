@@ -45,7 +45,13 @@ from track_id_printer.update.manifest import (
 )
 
 BUNDLE_SUFFIX: Final = ".tipbundle"
-MAX_BUNDLE_BYTES: Final = 100 * 1024 * 1024
+MAX_BUNDLE_BYTES: Final = 32 * 1024 * 1024
+"""Upper size limit of a bundle.
+
+The web server buffers an upload before the application sees it, on a device
+with 512 MB RAM; a complete bundle (application and dependency wheels) is
+about 7 MB.
+"""
 SIGNATURE_BYTES: Final = 64
 MAX_PUBLIC_KEYS: Final = 8
 """At most this many keys in the keys directory are tried."""

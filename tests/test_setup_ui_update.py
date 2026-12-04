@@ -52,7 +52,7 @@ def make_rig(
     keys: KeyPair,
     *,
     apply: Callable[[Path, Rig], ApplyResult] | None = None,
-    max_bytes: int = 100 * 1024 * 1024,
+    max_bytes: int = 32 * 1024 * 1024,
 ) -> Rig:
     store = SettingsStore(tmp_path / "settings.json", assets_dir=tmp_path / "assets")
     store.save(configured_settings())
@@ -111,7 +111,7 @@ def test_system_page_offers_the_form_only_with_update_support(
     assert "Software update" in page
     assert 'name="bundle_file"' in page
     assert ".tipbundle" in page
-    assert "100 MiB" in page
+    assert "32 MiB" in page
 
 
 def test_system_page_without_support_has_no_form(tmp_path: Path) -> None:

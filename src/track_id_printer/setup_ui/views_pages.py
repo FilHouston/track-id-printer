@@ -502,7 +502,7 @@ def system_restart() -> ResponseReturnValue:
     return _page(
         "message.html",
         title="Restarting",
-        text="The device is restarting. This takes about a minute; then log in again.",
+        text="The service is restarting. This takes a few seconds; then log in again.",
     )
 
 
