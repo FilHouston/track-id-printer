@@ -1,0 +1,99 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Transition with a mixer: deck 1 is master and on air, deck 2 is mixed in and
+# takes over the master flag, then deck 1 is faded out but keeps playing.
+#
+# Expected:
+#   t=150 s  printed: "Night Drive (Extended Mix)" (master) and "Second Light";
+#            both are on air and mid-track
+#   t=200 s  printed: "Second Light" only; deck 1 is off air (not_on_air) although
+#            it still plays at 66 % of its track
+
+[settings]
+event_name = "Example Night"
+header_text = "NOW PLAYING\n{event}"
+footer_text = "Thanks for dancing"
+track_fields = ["album", "bpm"]
+
+[[players]]
+device_number = 1
+ip = "169.254.10.1"
+
+[[players]]
+device_number = 2
+ip = "169.254.10.2"
+
+[mixer]
+present = true
+
+[[media]]
+player = 1
+slot = "usb"
+tracks = [
+  { id = 1, title = "Night Drive (Extended Mix)", artist = "Example Artist", album = "Synthetic Album", bpm = 128.0, duration_s = 300 },
+  { id = 2, title = "Second Light", artist = "Another Artist", bpm = 128.0, duration_s = 300 },
+  { id = 3, title = "Glass Hours", artist = "Third Example", bpm = 126.0, duration_s = 300 },
+]
+
+[[events]]
+at = 0.0
+type = "load"
+deck = 1
+source_player = 1
+slot = "usb"
+track_id = 1
+
+[[events]]
+at = 1.0
+type = "play"
+deck = 1
+
+[[events]]
+at = 1.0
+type = "master"
+deck = 1
+
+[[events]]
+at = 1.0
+type = "on_air"
+deck = 1
+value = true
+
+[[events]]
+at = 100.0
+type = "load"
+deck = 2
+source_player = 1
+slot = "usb"
+track_id = 2
+
+[[events]]
+at = 110.0
+type = "play"
+deck = 2
+
+[[events]]
+at = 125.0
+type = "on_air"
+deck = 2
+value = true
+
+[[events]]
+at = 150.0
+type = "press"
+
+[[events]]
+at = 170.0
+type = "master"
+deck = 2
+
+[[events]]
+at = 170.0
+type = "on_air"
+deck = 1
+value = false
+
+[[events]]
+at = 200.0
+type = "press"

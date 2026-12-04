@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Single deck: deck 1 plays a track from the USB stick in player 1; no mixer.
+#
+# Expected:
+#   t=100 s  printed: "Night Drive (Extended Mix)" (deck 1 is about 33 % into the track)
+#   t=105 s  not printed: cooldown (the previous print was 5 s ago)
+#   t=120 s  printed: the same track again (the cooldown of 10 s is over)
+
+[settings]
+event_name = "Example Night"
+header_text = "NOW PLAYING\n{event}"
+footer_text = "Thanks for dancing"
+track_fields = ["album", "bpm"]
+
+[[players]]
+device_number = 1
+ip = "169.254.10.1"
+
+[[players]]
+device_number = 2
+ip = "169.254.10.2"
+
+[[media]]
+player = 1
+slot = "usb"
+tracks = [
+  { id = 1, title = "Night Drive (Extended Mix)", artist = "Example Artist", album = "Synthetic Album", bpm = 128.0, duration_s = 300 },
+  { id = 2, title = "Second Light", artist = "Another Artist", bpm = 128.0, duration_s = 300 },
+  { id = 3, title = "Glass Hours", artist = "Third Example", bpm = 126.0, duration_s = 300 },
+]
+
+[[events]]
+at = 0.0
+type = "load"
+deck = 1
+source_player = 1
+slot = "usb"
+track_id = 1
+
+[[events]]
+at = 1.0
+type = "play"
+deck = 1
+
+[[events]]
+at = 1.0
+type = "master"
+deck = 1
+
+[[events]]
+at = 100.0
+type = "press"
+
+[[events]]
+at = 105.0
+type = "press"
+
+[[events]]
+at = 120.0
+type = "press"
