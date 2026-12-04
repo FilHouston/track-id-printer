@@ -1,6 +1,6 @@
 # 0009: Setup via a temporary Wi-Fi access point
 
-- Status: accepted
+- Status: superseded by [0014](0014-wifi-client-and-timed-access-point.md)
 - Date: 2026-12-04
 
 ## Context

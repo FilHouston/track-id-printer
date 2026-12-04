@@ -53,10 +53,13 @@ disturbance, with correct receipts.
 
 Milestone: [M4](https://github.com/FilHouston/track-id-printer/milestone/4) · first issue: [#4](https://github.com/FilHouston/track-id-printer/issues/4)
 
-- Setup mode via button at power-up; Wi-Fi access point with printed
-  credentials.
-- Web interface: logo, header and footer, QR target, clock, test print.
-- Settings partition with atomic writes.
+- Wi-Fi client for known networks and time-limited access point
+  (ADR 0014); access point on demand with printed credentials.
+- Web interface with admin password: receipt design with live preview and
+  test print, behaviour, printer, network and system settings
+  ([settings.md](settings.md)).
+- Status page for troubleshooting on site.
+- Settings partition with atomic writes; export and import of settings.
 
 **Exit:** a fresh device is configured from a phone in under five minutes.
 
@@ -65,9 +68,10 @@ Milestone: [M4](https://github.com/FilHouston/track-id-printer/milestone/4) · f
 Milestone: [M5](https://github.com/FilHouston/track-id-printer/milestone/5) · first issue: [#5](https://github.com/FilHouston/track-id-printer/issues/5)
 
 - Reproducible Raspberry Pi OS Lite image build: read-only overlay root, RTC,
-  UART, DHCP client with link-local fallback, Wi-Fi off by default.
+  UART, DHCP client with link-local fallback, Wi-Fi client and access point
+  profiles, firewall on Ethernet.
 - Update bundle format with integrity check; update from USB stick and via the
-  setup interface.
+  web interface.
 - Power-loss test (repeated unplugging during operation and during setup).
 
 **Exit:** 100 random power cuts without corruption; update and rollback work.
