@@ -12,6 +12,9 @@ Everything in this directory is licensed under the
 | [wiring.md](wiring.md) | Wiring plan and power distribution |
 | [enclosure/](enclosure/) | Enclosure (placeholder) |
 
+Step-by-step assembly, image build and first setup: [build guide](../docs/build-guide.md)
+([Deutsch](../docs/build-guide.de.md)).
+
 Status: planned, not yet built. The first build happens in milestone M2.
 
 Building and operating the device is at your own risk. The printer draws high
