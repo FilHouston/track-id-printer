@@ -10,7 +10,7 @@ Everything in this directory is licensed under the
 | --- | --- |
 | [bom.md](bom.md) | Bill of materials with indicative prices |
 | [wiring.md](wiring.md) | Wiring plan and power distribution |
-| [enclosure/](enclosure/) | Enclosure (placeholder) |
+| [enclosure/](enclosure/) | 3D-printable enclosure: STL, STEP, print settings, hardware |
 
 Step-by-step assembly, image build and first setup: [build guide](../docs/build-guide.md)
 ([Deutsch](../docs/build-guide.de.md)).

@@ -69,7 +69,7 @@ flowchart LR
 
 ### Teile
 
-Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 137 EUR) steht in
+Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 139 EUR) steht in
 [hardware/bom.md](../hardware/bom.md). Kurzfassung:
 
 | # | Teil | Hinweis |
@@ -262,23 +262,26 @@ dieser Schritt prüft nur die Spannung. Ziehe das Netzteil wieder ab.
 
 ## 7. Gehäuse
 
-Das Gehäuse ist in Arbeit ([hardware/enclosure/](../hardware/enclosure/README.md)).
-Bis es veröffentlicht ist, baust du das Gerät auf einem Brett oder in einer fertigen Projektbox auf.
+Das Gehäuse wird ohne Stützen aus PETG gedruckt: Unterteil, Magnetdeckel und
+ein optionaler Klemmhalter für eine DJ-Booth-Wand. STL- und STEP-Dateien,
+Druckeinstellungen, die nötigen Schrauben, Einschmelzmuttern und Magnete sowie
+die Maße, die noch geschätzt sind, stehen in
+[hardware/enclosure/](../hardware/enclosure/README.md) (englisch).
 
-Anforderungen, wenn du ein eigenes entwirfst:
+**UNGETESTET:** Das Elektronikfach ist um geschätzte Maße des
+Ethernet/USB-HATs herum konstruiert. Halte deinen HAT vor dem Druck des ganzen
+Unterteils an das STEP-Modell oder an einen Testdruck.
 
-- Fach für den Drucker mit Platz für seinen USB-Stecker und einem Bonschlitz
-  über dem Papierausgang.
-- Werkzeuglos zu öffnender Deckel, sodass Papier, der Einschalter des Druckers und die
-  microSD-Karte erreichbar sind.
-- Loch für den 19-mm-Taster.
-- RJ45-Durchführung und USB-C-Buchse auf der Rückseite.
-- Abstandshalter für Pi + HAT, Halterung für die RTC und das MOSFET-Breakout.
-- Keine Wärme in der Nähe des Papiers (Thermopapier dunkelt bei Wärme nach).
-- Schraublöcher oder Kabelbinderschlitze für die Montage im DJ-Pult.
-- Druckbar ohne Stützstrukturen, z. B. in PETG.
-
-Entwürfe sind als Beitrag unter CERN-OHL-S-2.0 willkommen.
+1. Drucke Unterteil und Deckel (und bei Bedarf den Halter).
+2. Drücke die Einschmelzmuttern mit dem Lötkolben ein: vier M2,5 in die Säulen
+   des Elektronikfachs, vier M3 in den Boden.
+3. Klebe die Magnete in Unterteil und Deckel. Markiere vorher die Polung
+   paarweise, damit sich jedes Paar anzieht.
+4. Baue Taster, USB-C-Einbaubuchse und RJ45-Einbaudurchführung ein, dann HAT
+   und Pi auf die Säulen, Echtzeituhr und MOSFET-Platine mit doppelseitigem
+   Klebeband in ihre Rahmen.
+5. Lege den Drucker in sein Fach, stecke sein USB-Kabel ein und fixiere die
+   Kabelreserve mit Kabelbindern.
 
 ## 8. Image bauen
 

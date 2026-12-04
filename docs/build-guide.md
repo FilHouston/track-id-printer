@@ -67,7 +67,7 @@ flowchart LR
 
 ### Parts
 
-The full list with specifications and example prices (about 137 EUR) is in
+The full list with specifications and example prices (about 139 EUR) is in
 [hardware/bom.md](../hardware/bom.md). In short:
 
 | # | Part | Note |
@@ -261,24 +261,24 @@ only checks the voltage. Unplug again.
 
 ## 7. Enclosure
 
-The enclosure is in progress ([hardware/enclosure/](../hardware/enclosure/README.md)).
-Until it is published, build the device on a board or in a ready-made project
-box.
+The enclosure is 3D printed in PETG without supports: base, magnetic lid and
+an optional clamp bracket for a DJ booth wall. STL and STEP files, print
+settings, the screws, inserts and magnets you need, and the dimensions that are
+still estimates are in [hardware/enclosure/](../hardware/enclosure/README.md).
 
-Requirements if you design your own:
+**UNTESTED:** the electronics compartment is designed around estimated
+dimensions of the Ethernet/USB HAT. Hold your HAT against the STEP model or a
+test print before printing the whole base.
 
-- Compartment for the printer with room for its USB plug, and a receipt slot
-  above the paper exit.
-- Lid without tools, so paper, the printer's power switch and the microSD
-  card are reachable.
-- Hole for the 19 mm button.
-- RJ45 feed-through and USB-C socket on the back.
-- Standoffs for Pi + HAT, mounting for the RTC and the MOSFET breakout.
-- No heat near the paper (thermal paper darkens with heat).
-- Screw holes or cable-tie slots for mounting in a DJ booth.
-- Printable without supports, e.g. in PETG.
-
-Designs are welcome as a contribution under CERN-OHL-S-2.0.
+1. Print base and lid (and the bracket if you need it).
+2. Press the heat-set inserts in with the soldering iron: four M2.5 in the
+   columns of the electronics compartment, four M3 in the floor.
+3. Glue the magnets into base and lid. Mark the polarity pairwise first, so
+   that each pair attracts.
+4. Mount button, USB-C socket and RJ45 feed-through, then HAT and Pi on the
+   columns, RTC and MOSFET breakout with double-sided tape in their frames.
+5. Lay the printer into its compartment, plug in its USB cable and fix the
+   spare cable length with cable ties.
 
 ## 8. Build the image
 

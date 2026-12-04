@@ -94,7 +94,7 @@ Link. Brand and product names are used only to describe compatibility.
 - 5 V supply through a USB-C socket
 - 3D-printed enclosure with a magnetic lid
 
-Bill of materials (about 137 EUR), wiring and enclosure: [hardware/](hardware/).
+Bill of materials (about 139 EUR), wiring and enclosure: [hardware/](hardware/).
 Step by step from the parts to the first receipt: [build guide](docs/build-guide.md).
 
 ## Development
