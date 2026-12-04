@@ -33,5 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   footer are drawn as a 1-bit image of the printer width with the bundled IBM
   Plex Sans font (OFL-1.1); `PngPrinter` writes it to PNG files for the
   simulation. New dependencies: Pillow and segno.
+- Print controller for button, cooldown and LED state: it selects the tracks,
+  renders the receipt, sends it to a printer and ignores the button during the
+  cooldown after a print.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
