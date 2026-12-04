@@ -19,6 +19,25 @@ track-id-printer simulate examples/scenarios/transition.toml --out out
 
 Each file starts with a comment that states the expected result.
 
+## Interactive mode
+
+```sh
+track-id-printer simulate examples/scenarios/tracklist.toml --out out --interactive
+```
+
+The scenario runs in real time and its `press` and `press_double` events are
+ignored; you type the gestures instead (each followed by Enter), the same
+mapping as `track-id-printer run --fake-hardware`:
+
+| Input | Gesture | Result |
+| --- | --- | --- |
+| Enter | single press | the track receipt |
+| `d` | double press | the tracklist receipt (if the scenario sets `tracklist = true`) |
+| `l` | long press | the credentials receipt, with a pretend access point (`track-id-printer-SIM1` and a fixed sample password) |
+| `q` | quit | ends the run |
+
+Other input is ignored.
+
 ## Format
 
 ```toml

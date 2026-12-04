@@ -194,7 +194,8 @@ def build_parser() -> argparse.ArgumentParser:
     simulate.add_argument(
         "--interactive",
         action="store_true",
-        help="run in real time; Enter presses the button, q and Enter quits",
+        help="run in real time; Enter presses the button, d = double press, l = long press "
+        "(credentials receipt with a pretend access point), q = quit",
     )
     web = commands.add_parser(
         "web",
@@ -327,7 +328,11 @@ def _simulate(scenario_path: Path, out_dir: Path, *, interactive: bool) -> int:
         return EXIT_SCENARIO_ERROR
     simulator = Simulator(scenario, out_dir)
     if interactive:
-        print("Enter = press the button, q + Enter = quit", file=sys.stderr)
+        print(
+            "Enter = press the button, d = double press, l = long press, q = quit "
+            "(each followed by Enter)",
+            file=sys.stderr,
+        )
         result = simulator.run_interactive(_stdin_keys())
     else:
         result = simulator.run()
