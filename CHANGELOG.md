@@ -17,5 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hardware bill of materials, wiring plan and enclosure placeholder.
 - License review of planned third-party components.
 - Parser for Pro DJ Link keep-alive, player status and mixer status packets.
+- Deck state tracking: latest status per player, mixer presence, playing time per
+  loaded track and position estimate from the beat number.
+- Track selection rule (ADR 0013): audible, mid-track decks with tempo master
+  first, a fallback to the playing master and a reason for every deck.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
