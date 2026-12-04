@@ -29,5 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TrackSource` interface with a Pro DJ Link source that combines deck state with
   `export.pdb` metadata per medium (serialised, paused while a deck loads,
   retried with backoff) and maps decks to selection inputs.
+- Receipt renderer: logo, header, track blocks, date and time, QR code and
+  footer are drawn as a 1-bit image of the printer width with the bundled IBM
+  Plex Sans font (OFL-1.1); `PngPrinter` writes it to PNG files for the
+  simulation. New dependencies: Pillow and segno.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
