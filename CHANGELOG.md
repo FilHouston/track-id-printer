@@ -21,5 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   loaded track and position estimate from the beat number.
 - Track selection rule (ADR 0013): audible, mid-track decks with tempo master
   first, a fallback to the playing master and a reason for every deck.
+- Parser for rekordbox `export.pdb` databases that resolves a track ID to
+  title, artist, album, BPM and duration, tested with synthetic databases.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
