@@ -233,7 +233,9 @@ def test_download_sizes(size: int) -> None:
         assert fetch(fake, pacer=pacer) == data
         assert fake.violations == []
         expected_reads = -(-size // 8192)
-        assert pacer.calls == len(fake.read_offsets) == expected_reads
+        assert len(fake.read_offsets) == expected_reads
+        # Paced: MNT, three LOOKUPs and every READ; UMNT is exempt.
+        assert pacer.calls == 1 + 3 + expected_reads
         assert fake.read_offsets == [i * 8192 for i in range(expected_reads)]
 
 
@@ -300,6 +302,17 @@ def test_stale_handle_recovery_continues_at_same_offset() -> None:
         # Reads 1, 2 succeed, 3 is stale and retried at the same offset after re-mounting.
         assert fake.read_offsets[:4] == [0, 8192, 16384, 16384]
         assert len(fake.mounts) == len(fake.umounts) > 1
+
+
+def test_frequent_stale_handles_with_progress_do_not_abort() -> None:
+    # Every second READ is stale: far more recoveries than the limit in total,
+    # but each one makes progress, as players do during long downloads.
+    data = make_data(30 * 8192)
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        fake.stale_every = 2
+        assert fetch(fake) == data
+        assert len(fake.mounts) > nfs.MAX_STALE_RECOVERIES + 1
+        assert len(fake.umounts) == len(fake.mounts)
 
 
 def test_stale_recovery_is_bounded() -> None:

@@ -164,7 +164,11 @@ def parse_file_size(attributes: bytes) -> int:
 
 
 class Pacer(Protocol):
-    """Called before every ``READ``; may block to rate limit or pause."""
+    """Called before every request to the player except ``UMNT``.
+
+    May block to rate limit, or to pause while a player is loading a track
+    (invariant 5). ``UMNT`` is exempt because it must always follow a mount.
+    """
 
     def before_request(self) -> None:
         """Return when the next request may be sent."""
@@ -275,6 +279,7 @@ class NfsClient:
     def mount(self, export_path: str) -> bytes:
         """Mount an export and return the root file handle."""
         ports = self._resolve_ports()
+        self._pacer.before_request()
         results = RpcClient(self._host, ports.mount, self._rpc_options).call(
             MOUNT_PROGRAM,
             MOUNT_VERSION,
@@ -316,6 +321,7 @@ class NfsClient:
 
     def _nfs_call(self, procedure: NfsProc, args: bytes, what: str) -> XdrReader:
         ports = self._resolve_ports()
+        self._pacer.before_request()
         results = RpcClient(self._host, ports.nfs, self._rpc_options).call(
             NFS_PROGRAM,
             NFS_VERSION,
@@ -358,8 +364,7 @@ class NfsClient:
             raise NfsProtocolError(f"malformed getattr reply: {error}") from error
 
     def read(self, handle: bytes, offset: int, count: int) -> bytes:
-        """Read up to ``count`` bytes at ``offset``; the pacer is consulted first."""
-        self._pacer.before_request()
+        """Read up to ``count`` bytes at ``offset``."""
         args = (
             pack_fixed_opaque(handle, FILE_HANDLE_SIZE)
             + pack_u32(offset)
@@ -394,14 +399,16 @@ class NfsClient:
         """Download the file at ``names`` below an export.
 
         On a stale handle the export is unmounted and mounted again and
-        reading continues at the same offset, at most
-        :data:`MAX_STALE_RECOVERIES` times.
+        reading continues at the same offset. Players invalidate handles
+        regularly during long downloads, so only consecutive stale handles
+        without progress are limited, to :data:`MAX_STALE_RECOVERIES`.
         """
         if not names:
             raise ValueError("names must not be empty")
         buffer = bytearray()
         expected_size: int | None = None
         recoveries = 0
+        progress_at_last_stale = -1
         while True:
             try:
                 with self._mounted(export_path) as root:
@@ -422,6 +429,9 @@ class NfsClient:
                         buffer += data
                     return bytes(buffer)
             except StaleHandleError:
+                if len(buffer) > progress_at_last_stale:
+                    recoveries = 0
+                progress_at_last_stale = len(buffer)
                 recoveries += 1
                 if recoveries > MAX_STALE_RECOVERIES:
                     raise
