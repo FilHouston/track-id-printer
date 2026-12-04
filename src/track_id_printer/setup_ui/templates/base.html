@@ -1,0 +1,38 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% set show_nav = is_authenticated() %}
+{% set current = request.endpoint %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Track ID Printer{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ url_for('pages.home') }}">Track ID Printer</a>
+    {% if show_nav %}
+    <nav aria-label="Main">
+      <a href="{{ url_for('pages.home') }}"{% if current == 'pages.home' %} aria-current="page"{% endif %}>Home</a>
+      {# PLACEHOLDER: receipt designer, issue #12 #}
+      <a href="{{ url_for('pages.receipt') }}"{% if current == 'pages.receipt' %} aria-current="page"{% endif %}>Receipt</a>
+      {# PLACEHOLDER: status page, issue #14 #}
+      <a href="{{ url_for('pages.status') }}"{% if current == 'pages.status' %} aria-current="page"{% endif %}>Status</a>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link">Log out</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+  <main>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="notice {{ category }}" role="status">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

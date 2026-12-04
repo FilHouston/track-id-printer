@@ -1,0 +1,20 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, summary %}
+{% block title %}First-time setup{% endblock %}
+{% block content %}
+<h1>First-time setup</h1>
+<p>Choose the admin password and tell the device where it is. Everything else can be changed later.</p>
+{{ summary(errors, true) }}
+<form method="post" action="{{ url_for('auth.first_run_submit') }}">
+  {{ csrf() }}
+  {{ field("password", "Admin password", values, errors, type="password", hint="10 to 128 characters.", autocomplete="new-password", required="required", minlength="10", maxlength="128") }}
+  {{ field("password_confirm", "Repeat the password", values, errors, type="password", autocomplete="new-password", required="required") }}
+  {{ field("wifi_country", "Wi-Fi country", values, errors, hint="Two-letter country code, for example DE, GB or US. It selects the legal Wi-Fi channels and power.", required="required", maxlength="2", pattern="[A-Za-z]{2}", autocapitalize="characters", autocomplete="off") }}
+  {{ field("time_zone", "Time zone", values, errors, hint="For example Europe/Berlin.", list="time-zones", required="required", autocomplete="off") }}
+  <datalist id="time-zones">{% for name in time_zones %}<option value="{{ name }}">{% endfor %}</datalist>
+  <button type="button" class="secondary" data-fill-time-zone="time_zone">Use this device's time zone</button>
+  <button type="submit">Save and continue</button>
+</form>
+{% endblock %}

@@ -1,0 +1,292 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Application factory: session, CSRF protection, access control and security headers."""
+
+from __future__ import annotations
+
+import secrets
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Final
+
+from flask import (
+    Flask,
+    Response,
+    current_app,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from flask.typing import ResponseReturnValue
+from werkzeug.exceptions import HTTPException
+
+from track_id_printer.settings import (
+    LoadStatus,
+    Settings,
+    SettingsStore,
+)
+from track_id_printer.settings.transfer import MAX_IMPORT_BYTES
+from track_id_printer.setup_ui.hooks import SetupHooks
+from track_id_printer.setup_ui.security import (
+    LoginThrottle,
+    new_token,
+    password_fingerprint,
+    tokens_match,
+)
+from track_id_printer.setup_ui.server import DEFAULT_HOST, check_bind_host
+
+SESSION_TIMEOUT_S: Final = 30 * 60.0
+"""A session ends after this many seconds without a request."""
+MAX_REQUEST_BYTES: Final = MAX_IMPORT_BYTES + 64 * 1024
+"""The largest upload is a settings export with embedded assets; plus form overhead."""
+
+CONTENT_SECURITY_POLICY: Final = (
+    "default-src 'self'; img-src 'self' data:; base-uri 'none'; "
+    "form-action 'self'; frame-ancestors 'none'"
+)
+SECURITY_HEADERS: Final = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+CSRF_FIELD: Final = "csrf_token"
+
+# Endpoints reachable without a login (first-run page and login page).
+_PUBLIC_ENDPOINTS: Final = frozenset({"auth.login", "auth.login_submit"})
+_FIRST_RUN_ENDPOINTS: Final = frozenset({"auth.first_run", "auth.first_run_submit"})
+
+_ERROR_TEXTS: Final = {
+    400: "The request could not be understood.",
+    403: "The request was rejected. Reload the page and try again.",
+    404: "This page does not exist.",
+    405: "This action is not allowed here.",
+    413: "The upload is too large.",
+    429: "Too many attempts. Wait a moment and try again.",
+}
+
+
+class SettingsUnavailableError(RuntimeError):
+    """The settings file exists but cannot be used; nothing may be configured meanwhile."""
+
+
+@dataclass(slots=True)
+class Services:
+    """Everything the views share; stored in ``app.extensions``."""
+
+    store: SettingsStore
+    hooks: SetupHooks
+    assets_dir: Path
+    clock: Callable[[], float]
+    throttle: LoginThrottle
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    """Serialises read-modify-write cycles of the settings file."""
+
+    def load(self) -> Settings:
+        """Return the current settings, read once per request."""
+        cached: Settings | None = g.get("settings")
+        if cached is not None:
+            return cached
+        result = self.store.load()
+        if result.status is LoadStatus.DEFAULTS_INVALID:
+            raise SettingsUnavailableError("; ".join(result.problems))
+        g.settings = result.settings
+        return result.settings
+
+    def update(self, change: Callable[[Settings], Settings]) -> Settings:
+        """Apply ``change`` to the stored settings and save the result.
+
+        Raises :class:`SettingsValidationError` for invalid settings and
+        :class:`OSError` if the file cannot be written; whatever ``change``
+        raises is passed on. Nothing is written in these cases.
+        """
+        with self.lock:
+            result = self.store.load()
+            if result.status is LoadStatus.DEFAULTS_INVALID:
+                raise SettingsUnavailableError("; ".join(result.problems))
+            new = change(result.settings)
+            self.store.save(new)
+        g.settings = new
+        self.hooks.settings_changed(new)
+        return new
+
+
+def services() -> Services:
+    """Return the services of the current application."""
+    result: Services = current_app.extensions["setup_ui"]
+    return result
+
+
+def csrf_token() -> str:
+    """Return the CSRF token of the session, creating it if needed."""
+    token: str | None = session.get("csrf")
+    if token is None:
+        token = new_token()
+        session["csrf"] = token
+    return token
+
+
+def start_session(settings: Settings) -> None:
+    """Begin an authenticated session with a fresh CSRF token (no session fixation)."""
+    session.clear()
+    session["auth"] = password_fingerprint(settings.system.admin_password_hash)
+    session["seen"] = services().clock()
+    session["csrf"] = new_token()
+
+
+def is_authenticated() -> bool:
+    """Whether the request belongs to a valid, unexpired session."""
+    return bool(g.get("authenticated"))
+
+
+def create_app(
+    store: SettingsStore,
+    *,
+    assets_dir: Path,
+    hooks: SetupHooks,
+    host: str = DEFAULT_HOST,
+    force_all_interfaces: bool = False,
+    clock: Callable[[], float] = time.monotonic,
+) -> Flask:
+    """Build the web interface.
+
+    ``host`` is the address :func:`~track_id_printer.setup_ui.server.serve` will
+    bind to (the Wi-Fi interface); the wildcard addresses are refused unless
+    ``force_all_interfaces`` is set. ``clock`` supplies seconds for session
+    timeout and login throttling and can be replaced in tests.
+    """
+    check_bind_host(host, force=force_all_interfaces)
+    app = Flask(__name__)
+    app.config.update(
+        # A new key at every start: a restart ends all sessions.
+        SECRET_KEY=secrets.token_bytes(32),
+        SESSION_COOKIE_NAME="tip_session",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Strict",
+        # The interface is served over plain HTTP on a WPA2 network (ADR 0016).
+        SESSION_COOKIE_SECURE=False,
+        MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES,
+        SETUP_UI_HOST=host,
+        SETUP_UI_FORCE_BIND=force_all_interfaces,
+    )
+    app.extensions["setup_ui"] = Services(
+        store=store,
+        hooks=hooks,
+        assets_dir=assets_dir,
+        clock=clock,
+        throttle=LoginThrottle(clock),
+    )
+    app.jinja_env.globals["csrf_token"] = csrf_token
+    app.jinja_env.globals["hooks"] = hooks
+    app.jinja_env.globals["is_authenticated"] = is_authenticated
+
+    # Imported here because the views import this module.
+    from track_id_printer.setup_ui.views_auth import auth
+    from track_id_printer.setup_ui.views_pages import pages
+
+    app.register_blueprint(auth)
+    app.register_blueprint(pages)
+    app.before_request(_guard)
+    app.after_request(_add_headers)
+    app.register_error_handler(HTTPException, _http_error)
+    app.register_error_handler(SettingsUnavailableError, _settings_unavailable)
+    return app
+
+
+def _guard() -> ResponseReturnValue | None:
+    """Apply CSRF protection, first-run redirect, login requirement and timeout."""
+    endpoint = request.endpoint
+    if endpoint is None or endpoint == "static":
+        return None
+    shared = services()
+    settings = shared.load()
+    _check_session(settings, shared)
+    if request.method == "POST":
+        sent = request.form.get(CSRF_FIELD, "")
+        expected = session.get("csrf")
+        if not isinstance(expected, str) or not tokens_match(expected, sent):
+            return error_page(403)
+        shared.hooks.note_activity()
+    if settings.system.admin_password_hash is None:
+        if endpoint in _FIRST_RUN_ENDPOINTS:
+            return None
+        return redirect(url_for("auth.first_run"))
+    if endpoint in _FIRST_RUN_ENDPOINTS:
+        return redirect(url_for("pages.home"))
+    if endpoint in _PUBLIC_ENDPOINTS:
+        return None
+    if not is_authenticated():
+        return redirect(url_for("auth.login"))
+    return None
+
+
+def _check_session(settings: Settings, shared: Services) -> None:
+    """Set ``g.authenticated``; end sessions that expired or belong to an old password."""
+    g.authenticated = False
+    fingerprint = session.get("auth")
+    if fingerprint is None:
+        return
+    seen = session.get("seen")
+    now = shared.clock()
+    expected = password_fingerprint(settings.system.admin_password_hash)
+    valid = isinstance(fingerprint, str) and tokens_match(expected, fingerprint)
+    if not valid or not isinstance(seen, (int, float)):
+        session.clear()
+        return
+    if now - seen > SESSION_TIMEOUT_S or now < seen:
+        session.clear()
+        flash("Your session expired. Log in again.", "error")
+        return
+    session["seen"] = now
+    g.authenticated = True
+
+
+def _add_headers(response: Response) -> Response:
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def error_page(status: int, message: str | None = None) -> Response:
+    """Render the error page with the given status."""
+    text = message or _ERROR_TEXTS.get(status, "Something went wrong.")
+    return Response(render_template("error.html", status=status, message=text), status=status)
+
+
+def _http_error(error: HTTPException) -> Response:
+    return error_page(error.code or 500)
+
+
+def _settings_unavailable(error: SettingsUnavailableError) -> Response:
+    del error  # the problem is logged by the device service, not shown to the network
+    return error_page(
+        503,
+        "The settings file cannot be read. Nothing can be configured until it is "
+        "repaired or removed on the device.",
+    )
+
+
+__all__ = [
+    "CSRF_FIELD",
+    "MAX_REQUEST_BYTES",
+    "SESSION_TIMEOUT_S",
+    "Services",
+    "SettingsUnavailableError",
+    "create_app",
+    "csrf_token",
+    "error_page",
+    "is_authenticated",
+    "services",
+    "start_session",
+]

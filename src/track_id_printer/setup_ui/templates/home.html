@@ -1,0 +1,14 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends "base.html" %}
+{% block title %}Track ID Printer{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<ul class="cards">
+  {# PLACEHOLDER: receipt designer, issue #12 #}
+  <li><a href="{{ url_for('pages.receipt') }}"><strong>Receipt</strong><span>Logo, texts and layout (coming soon)</span></a></li>
+  {# PLACEHOLDER: status page, issue #14 #}
+  <li><a href="{{ url_for('pages.status') }}"><strong>Status</strong><span>Players, media, printer (coming soon)</span></a></li>
+</ul>
+<p class="muted">Software version {{ hooks.version }}</p>
+{% endblock %}
