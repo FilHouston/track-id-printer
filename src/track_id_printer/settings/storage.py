@@ -17,7 +17,7 @@ import enum
 import json
 import os
 import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -127,6 +127,27 @@ class SettingsStore:
     def write_assets(self, assets: Mapping[str, bytes]) -> None:
         """Write asset files (logo, fonts) atomically, one by one, in one write window."""
         self._write([(self.assets_dir / name, data) for name, data in assets.items()])
+
+    def remove_assets(self, names: Iterable[str]) -> None:
+        """Delete asset files that no profile refers to any more, in one write window.
+
+        Names must be plain file names; a missing file is not an error.
+        """
+        wanted = [self.assets_dir / name for name in names]
+        if any(path.parent != self.assets_dir for path in wanted):
+            raise ValueError("asset names must be plain file names")
+        if not wanted:
+            return
+        if self._before_write is not None:
+            self._before_write()
+        try:
+            for path in wanted:
+                path.unlink(missing_ok=True)
+            if self.assets_dir.is_dir():
+                _fsync_directory(self.assets_dir)
+        finally:
+            if self._after_write is not None:
+                self._after_write()
 
     def _write(self, files: list[tuple[Path, bytes]]) -> None:
         """Run the hooks around atomic writes."""

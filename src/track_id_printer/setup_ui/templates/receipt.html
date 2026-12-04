@@ -1,0 +1,184 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, select, checkbox, textarea, summary %}
+{% block title %}Receipt{% endblock %}
+{% block content %}
+<h1>Receipt</h1>
+
+<h2>Profiles</h2>
+<p>A profile is a named receipt layout. The active profile is the one that is printed.</p>
+<ul class="profiles">
+  {% for name in profile_names %}
+  <li>
+    <a href="{{ url_for('designer.index', profile=name) }}"{% if name == profile.name %} aria-current="page"{% endif %}>{{ name }}</a>
+    {% if name == active_profile %}<span class="badge">active</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if profile_names | length < max_profiles %}
+<form method="post" action="{{ url_for('designer.profile_new') }}" class="inline-form">
+  {{ csrf() }}
+  <input type="hidden" name="profile" value="{{ profile.name }}">
+  <label for="new-profile-name">New profile</label>
+  <input id="new-profile-name" name="new_name" type="text" maxlength="40" required autocomplete="off">
+  <button type="submit" class="secondary">Create</button>
+</form>
+{% else %}
+<p class="muted">There are {{ max_profiles }} profiles, the most there can be. Delete one to add another.</p>
+{% endif %}
+
+<h2>Profile "{{ profile.name }}"</h2>
+<div class="actions">
+  {% if profile.name != active_profile %}
+  <form method="post" action="{{ url_for('designer.profile_activate') }}">
+    {{ csrf() }}
+    <input type="hidden" name="profile" value="{{ profile.name }}">
+    <button type="submit">Make active</button>
+  </form>
+  {% endif %}
+  <form method="post" action="{{ url_for('designer.profile_rename') }}" class="inline-form">
+    {{ csrf() }}
+    <input type="hidden" name="profile" value="{{ profile.name }}">
+    <label for="rename-name">New name</label>
+    <input id="rename-name" name="new_name" type="text" maxlength="40" required autocomplete="off">
+    <button type="submit" class="secondary">Rename</button>
+  </form>
+  {% if profile_names | length < max_profiles %}
+  <form method="post" action="{{ url_for('designer.profile_duplicate') }}" class="inline-form">
+    {{ csrf() }}
+    <input type="hidden" name="profile" value="{{ profile.name }}">
+    <label for="duplicate-name">Name of the copy</label>
+    <input id="duplicate-name" name="new_name" type="text" maxlength="40" autocomplete="off" placeholder="{{ profile.name }} copy">
+    <button type="submit" class="secondary">Duplicate</button>
+  </form>
+  {% endif %}
+  {% if profile.name != active_profile %}
+  <form method="post" action="{{ url_for('designer.profile_delete') }}" data-confirm="Delete the profile &quot;{{ profile.name }}&quot;?">
+    {{ csrf() }}
+    <input type="hidden" name="profile" value="{{ profile.name }}">
+    <button type="submit" class="danger">Delete</button>
+  </form>
+  {% endif %}
+</div>
+
+<h2>Preview</h2>
+<p class="muted">Drawn by the same code that prints, with invented tracks, at the paper width of the printer ({{ paper_width_mm }} mm, {{ paper_width_dots }} dots). It follows your changes before you save them.</p>
+<div class="previews">
+  <figure>
+    <img id="preview-receipt" class="receipt-preview" data-preview data-preview-url="{{ url_for('designer.preview', profile=profile.name) }}"
+      src="{{ url_for('designer.preview', profile=profile.name) }}" width="{{ paper_width_dots }}" alt="Preview of the track receipt">
+    <figcaption>Track receipt</figcaption>
+  </figure>
+  {% if tracklist_enabled %}
+  <figure>
+    <img id="preview-tracklist" class="receipt-preview" data-preview data-preview-url="{{ url_for('designer.preview', profile=profile.name, kind='tracklist') }}"
+      src="{{ url_for('designer.preview', profile=profile.name, kind='tracklist') }}" width="{{ paper_width_dots }}" alt="Preview of the tracklist receipt">
+    <figcaption>Tracklist receipt</figcaption>
+  </figure>
+  {% endif %}
+</div>
+<p id="preview-message" class="error" role="status" hidden></p>
+
+<h2>Logo and font files</h2>
+<fieldset>
+  <legend>Logo</legend>
+  {% if profile.logo_file %}<p>A logo is set. It is shown in the preview.</p>{% else %}<p class="muted">No logo.</p>{% endif %}
+  <form method="post" action="{{ url_for('designer.logo_upload') }}" enctype="multipart/form-data">
+    {{ csrf() }}
+    <input type="hidden" name="profile" value="{{ profile.name }}">
+    <div class="field">
+      <label for="logo">Upload a logo</label>
+      <input id="logo" name="logo" type="file" accept="image/png,image/jpeg" required>
+      <small>PNG or JPEG, up to {{ logo_limit_kib }} KiB and 4 million pixels. SVG is not supported on the device: export the logo as PNG first. It is converted to black and white when printed, see below.</small>
+    </div>
+    <button type="submit" class="secondary">Upload logo</button>
+  </form>
+  {% if profile.logo_file %}
+  <form method="post" action="{{ url_for('designer.logo_remove') }}">
+    {{ csrf() }}
+    <input type="hidden" name="profile" value="{{ profile.name }}">
+    <button type="submit" class="danger">Remove logo</button>
+  </form>
+  {% endif %}
+</fieldset>
+<fieldset>
+  <legend>Own font</legend>
+  {% if profile.font_file %}<p>An uploaded font is used for all text of this profile.</p>{% else %}<p class="muted">The bundled font is used.</p>{% endif %}
+  <form method="post" action="{{ url_for('designer.font_upload') }}" enctype="multipart/form-data">
+    {{ csrf() }}
+    <input type="hidden" name="profile" value="{{ profile.name }}">
+    <div class="field">
+      <label for="font-file">Upload a font</label>
+      <input id="font-file" name="font" type="file" accept=".ttf,.otf,font/ttf,font/otf" required>
+      <small>TrueType (.ttf) or OpenType (.otf), up to {{ font_limit_kib }} KiB. The one file is used for regular and bold text. Make sure it has the characters you need and that its license allows this use.</small>
+    </div>
+    <button type="submit" class="secondary">Upload font</button>
+  </form>
+  {% if profile.font_file %}
+  <form method="post" action="{{ url_for('designer.font_remove') }}">
+    {{ csrf() }}
+    <input type="hidden" name="profile" value="{{ profile.name }}">
+    <button type="submit" class="danger">Use the bundled font</button>
+  </form>
+  {% endif %}
+</fieldset>
+
+<h2>Layout</h2>
+{{ summary(errors, failed_form) }}
+<form method="post" action="{{ url_for('designer.save') }}" data-preview-form>
+  {{ csrf() }}
+  <input type="hidden" name="profile" value="{{ profile.name }}">
+  <fieldset>
+    <legend>Logo conversion</legend>
+    {{ select("logo_mode", "Conversion to black and white", [("threshold", "Threshold (sharp, for line art)"), ("dither", "Dithering (for photos)")], values, errors) }}
+    {{ field("logo_threshold", "Threshold", values, errors, type="number", hint="0 to 255. Darker pixels than this print black.", min="0", max="255", inputmode="numeric") }}
+    {{ field("logo_width_percent", "Logo width (percent of the paper)", values, errors, type="number", hint="1 to 100.", min="1", max="100", inputmode="numeric") }}
+    {{ checkbox("logo_invert", "Invert (swap black and white)", values, errors) }}
+  </fieldset>
+  <fieldset>
+    <legend>Texts</legend>
+    {{ field("event_name", "Event name", values, errors, hint="Printed wherever {event} is used.", maxlength="100") }}
+    {{ textarea("header_text", "Header text", values, errors, hint="Up to 10 lines. Placeholders: {date}, {time}, {event}.") }}
+    {{ textarea("footer_text", "Footer text", values, errors, hint="Up to 10 lines. Placeholders: {date}, {time}, {event}.") }}
+  </fieldset>
+  <fieldset>
+    <legend>Track fields</legend>
+    <p class="muted">Title and artist are always printed. Fields that the track does not have are left out.</p>
+    {% for which, label in track_fields %}
+    {{ checkbox("field_" ~ which.value, label, values, errors) }}
+    {% endfor %}
+    {{ checkbox("master_mark", "Mark the tempo-master track when two tracks are printed", values, errors) }}
+  </fieldset>
+  <fieldset>
+    <legend>Fonts and sizes</legend>
+    {{ select("font", "Bundled font", font_options, values, errors, hint="An uploaded font replaces it.") }}
+    {{ field("title_size", "Title size", values, errors, type="number", hint="6 to 64.", min="6", max="64", inputmode="numeric") }}
+    {{ field("artist_size", "Artist size", values, errors, type="number", hint="6 to 64.", min="6", max="64", inputmode="numeric") }}
+    {{ field("text_size", "Other text size", values, errors, type="number", hint="6 to 64. Also used for header, footer and date.", min="6", max="64", inputmode="numeric") }}
+  </fieldset>
+  <fieldset>
+    <legend>Date, time and language</legend>
+    {{ field("date_format", "Date format", values, errors, hint="Python strftime codes, for example %Y-%m-%d (2026-01-31) or %d.%m.%Y (31.01.2026).", list="date-formats", maxlength="40", autocomplete="off") }}
+    <datalist id="date-formats">{% for item in date_formats %}<option value="{{ item }}">{% endfor %}</datalist>
+    {{ checkbox("clock_24h", "24-hour clock", values, errors) }}
+    {{ select("language", "Language of fixed labels", language_options, values, errors, hint="Labels like MASTER, Key or TRACKLIST. Track data are printed as they are.") }}
+  </fieldset>
+  <fieldset>
+    <legend>QR code</legend>
+    {{ select("qr_mode", "QR code", [("off", "Off"), ("fixed", "Fixed address"), ("template", "Address with track placeholders")], values, errors) }}
+    {{ field("qr_url", "Address", values, errors, hint="Must start with http or https. In the template mode, {artist}, {title}, {album} and {label} are replaced by the first track, for example in the search address of a music store or video platform.", maxlength="500", autocomplete="off", autocapitalize="none") }}
+    {{ select("qr_size", "Size", [("small", "Small"), ("medium", "Medium"), ("large", "Large")], values, errors) }}
+    {{ checkbox("qr_show_url", "Print the address as text below the code", values, errors) }}
+  </fieldset>
+  <button type="submit">Save</button>
+</form>
+
+<h2>Test print</h2>
+<p>Prints a sample receipt with the <strong>saved</strong> active profile ({{ active_profile }}). Save your changes and make the profile active first.</p>
+<form method="post" action="{{ url_for('designer.test_print') }}">
+  {{ csrf() }}
+  <input type="hidden" name="profile" value="{{ profile.name }}">
+  <button type="submit" class="secondary">Test print</button>
+</form>
+{% endblock %}

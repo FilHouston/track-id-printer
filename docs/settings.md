@@ -13,13 +13,13 @@ configuration.
 
 | Setting | Values | Default |
 | --- | --- | --- |
-| Logo | Upload (PNG, JPEG, SVG); conversion to black and white by threshold or dithering, with preview; width; invert | none |
+| Logo | Upload (PNG, JPEG); conversion to black and white by threshold or dithering, with preview; width; invert | none |
 | Header text | Multi-line text with placeholders (`{date}`, `{time}`, `{event}`) | empty |
 | Footer text | Multi-line text with placeholders | empty |
 | Event name | Text, used by the `{event}` placeholder | empty |
 | Track fields | Title and artist always; optionally album, label, genre, BPM, key, year (from `export.pdb`) | title, artist |
 | Master mark | Mark the tempo-master track when two tracks are printed | on |
-| Fonts | Choice of bundled fonts; optional font upload; separate sizes for title, artist and other text | bundled default |
+| Fonts | Choice of bundled fonts; optional font upload (TTF or OTF, replaces the bundled font for the profile); separate sizes for title, artist and other text | bundled default |
 | Date and time | Format, 24-hour clock, language of fixed labels | ISO date, 24 h, English |
 | QR code | Off, fixed URL, or URL template with track placeholders (`{artist}`, `{title}`, `{album}`, `{label}`), for example a search on a music store or video platform | off |
 | QR code size | Small, medium, large | medium |
@@ -29,8 +29,17 @@ configuration.
 Tools in the same area:
 
 - **Live preview** of the receipt in the browser, rendered by the same code as
-  the print.
-- **Test print** of the current preview.
+  the print, with invented sample tracks (two tracks, one with the master
+  mark) at the paper width of the printer. It follows the form fields before
+  they are saved. A tracklist preview is shown when the tracklist receipt is
+  on.
+- **Test print** of the saved active profile (save and activate first).
+
+SVG logos are not accepted: Pillow cannot draw SVG, and no pure-Python SVG
+renderer that is safe against hostile files and GPL-compatible is available
+for the device. The designer says so and asks for a PNG export instead.
+Profiles can be created, renamed, duplicated, deleted and activated; the
+active profile cannot be deleted.
 
 ## Behaviour
 
@@ -107,8 +116,11 @@ Limits that the tables above do not state:
   scrypt hash.
 - Profiles: at most 20, names 1–40 characters; font sizes 6–64.
 - Wi-Fi country: two-letter ISO 3166 code.
-- Uploads: logo (PNG or JPEG) up to 1 MiB, font (TTF or OTF) up to 2 MiB, all
-  assets together up to 6 MiB.
+- Uploads: logo (PNG or JPEG) up to 1 MiB and 4 million pixels, font (TTF or
+  OTF) up to 2 MiB, all assets together up to 6 MiB. A file is checked
+  completely (decoded, or loaded as a font) before anything is written; the
+  stored name is generated from the content type and never taken from the
+  upload, and files that no profile refers to any more are deleted.
 
 Settings are stored as JSON with a schema version (`{"schema_version": 1,
 "settings": {…}}`), file mode 0600. An export contains everything except

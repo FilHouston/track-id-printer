@@ -6,9 +6,10 @@
 from __future__ import annotations
 
 import logging
+from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageFont, UnidentifiedImageError
 
 from track_id_printer.selection import SelectionSettings
 from track_id_printer.settings.schema import ReceiptProfile, Settings
@@ -16,6 +17,7 @@ from track_id_printer.ticket import ReceiptLayout
 
 _LOGGER = logging.getLogger(__name__)
 _MAX_LOGO_PIXELS = 4_000_000
+_MAX_FONT_BYTES = 2 * 1024 * 1024
 
 
 def to_selection_settings(settings: Settings) -> SelectionSettings:
@@ -53,14 +55,32 @@ def load_logo(assets_dir: Path | None, name: str | None) -> Image.Image | None:
         return None
 
 
+def load_font_file(assets_dir: Path | None, name: str | None) -> bytes | None:
+    """Read an uploaded font from the assets directory; ``None`` if absent or unusable."""
+    if assets_dir is None or name is None:
+        return None
+    try:
+        with (assets_dir / name).open("rb") as handle:
+            data = handle.read(_MAX_FONT_BYTES + 1)
+        if len(data) > _MAX_FONT_BYTES:
+            _LOGGER.warning("font %s is too large and is ignored", name)
+            return None
+        ImageFont.truetype(BytesIO(data), 12)
+    except OSError as error:
+        _LOGGER.warning("font %s cannot be loaded: %s", name, error)
+        return None
+    return data
+
+
 def to_receipt_layout(
     settings: Settings, assets_dir: Path | None = None, profile: ReceiptProfile | None = None
 ) -> ReceiptLayout:
     """Layout of the given profile (default: the active one) with the logo loaded.
 
-    A missing or broken logo file results in a receipt without logo instead of
-    an error, so a damaged settings partition never stops printing. The font
-    settings are not applied yet because the layout only knows the bundled font.
+    A missing or broken logo or font file results in a receipt without logo or
+    with the bundled font instead of an error, so a damaged settings partition
+    never stops printing. An uploaded font overrides the bundled font choice
+    (the only bundled font is the default).
     """
     chosen = profile if profile is not None else settings.receipt.active
     return ReceiptLayout(
@@ -83,4 +103,6 @@ def to_receipt_layout(
         title_size=chosen.title_size,
         artist_size=chosen.artist_size,
         text_size=chosen.text_size,
+        font_data=load_font_file(assets_dir, chosen.font_file),
+        language=chosen.language,
     )

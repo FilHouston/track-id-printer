@@ -48,3 +48,14 @@
     {{ errors_for(errors, name) }}
   </div>
 {% endmacro %}
+
+{% macro textarea(name, label, values, errors, hint="", rows=3) %}
+  <div class="field{% if errors.get(name) %} invalid{% endif %}">
+    <label for="{{ name }}">{{ label }}</label>
+    <textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}"
+      {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+      {% for key, value in kwargs.items() %}{{ key }}="{{ value }}" {% endfor %}>{{ values.get(name, '') }}</textarea>
+    {% if hint %}<small>{{ hint }}</small>{% endif %}
+    {{ errors_for(errors, name) }}
+  </div>
+{% endmacro %}

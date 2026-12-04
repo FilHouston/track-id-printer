@@ -10,6 +10,7 @@ the runtime objects of the selection rule and the receipt layout.
 """
 
 from track_id_printer.settings.convert import (
+    load_font_file,
     load_logo,
     to_cooldown_s,
     to_event_name,
@@ -80,6 +81,7 @@ __all__ = [
     "hash_password",
     "import_json",
     "import_settings",
+    "load_font_file",
     "load_logo",
     "migrate_document",
     "provision_first_start",

@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The pages behind the login: home, behaviour, printer, network and system."""
+"""The pages behind the login: home, behaviour, printer, network and system.
+
+The receipt designer has its own module.
+"""
 
 from __future__ import annotations
 
@@ -117,7 +120,7 @@ def _form_context(
 
 
 # ---------------------------------------------------------------------------
-# Home and placeholders
+# Home
 # ---------------------------------------------------------------------------
 
 
@@ -125,16 +128,6 @@ def _form_context(
 def home() -> ResponseReturnValue:
     """Overview with links to the sections."""
     return _page("home.html")
-
-
-@pages.get("/receipt")
-def receipt() -> ResponseReturnValue:
-    """Show a placeholder until the receipt designer exists (issue #12)."""
-    return _page(
-        "placeholder.html",
-        title="Receipt",
-        text="The receipt designer with live preview is not available yet.",
-    )
 
 
 @pages.get("/status")

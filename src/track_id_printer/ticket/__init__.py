@@ -8,6 +8,7 @@ footer text, QR target) into a 1-bit raster image of the printer width.
 """
 
 from track_id_printer.ticket.layout import (
+    LABEL_LANGUAGES,
     MAX_TRACKLIST_LENGTH,
     MIN_TRACKLIST_LENGTH,
     PAPER_58MM_DOTS,
@@ -29,6 +30,7 @@ from track_id_printer.ticket.layout import (
 )
 
 __all__ = [
+    "LABEL_LANGUAGES",
     "MAX_TRACKLIST_LENGTH",
     "MIN_TRACKLIST_LENGTH",
     "PAPER_58MM_DOTS",

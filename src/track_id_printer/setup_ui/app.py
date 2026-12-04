@@ -90,6 +90,8 @@ class Services:
     throttle: LoginThrottle
     lock: threading.Lock = field(default_factory=threading.Lock)
     """Serialises read-modify-write cycles of the settings file."""
+    preview_lock: threading.Lock = field(default_factory=threading.Lock)
+    """One receipt preview is rendered at a time, so the previews cannot starve the device."""
 
     def load(self) -> Settings:
         """Return the current settings, read once per request."""
@@ -192,9 +194,11 @@ def create_app(
     # Imported here because the views import this module.
     from track_id_printer.setup_ui.views_auth import auth
     from track_id_printer.setup_ui.views_pages import pages
+    from track_id_printer.setup_ui.views_receipt import designer
 
     app.register_blueprint(auth)
     app.register_blueprint(pages)
+    app.register_blueprint(designer)
     app.before_request(_guard)
     app.after_request(_add_headers)
     app.register_error_handler(HTTPException, _http_error)

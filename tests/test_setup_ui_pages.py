@@ -97,7 +97,7 @@ def test_settings_posts_need_a_login_and_a_token(tmp_path: Path, path: str) -> N
     assert not set(logged_in.hooks.calls) - {"note_activity"}
 
 
-def test_every_page_renders_with_navigation_and_placeholders(tmp_path: Path) -> None:
+def test_every_page_renders_with_navigation(tmp_path: Path) -> None:
     env = make_logged_in(tmp_path)
     for path in PAGES:
         response = env.client.get(path)
@@ -105,7 +105,6 @@ def test_every_page_renders_with_navigation_and_placeholders(tmp_path: Path) -> 
         html = html_of(response)
         for label in ("Receipt", "Behaviour", "Printer", "Network", "System", "Status"):
             assert f">{label}</a>" in html
-    assert "not available yet" in html_of(env.client.get("/receipt"))
     assert "not available yet" in html_of(env.client.get("/status"))
 
 
