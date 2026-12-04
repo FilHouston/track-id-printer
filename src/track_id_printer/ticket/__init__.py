@@ -24,6 +24,7 @@ from track_id_printer.ticket.layout import (
     fill_text_placeholders,
     prepare_logo,
     render_receipt,
+    render_text_receipt,
     render_tracklist,
 )
 
@@ -44,5 +45,6 @@ __all__ = [
     "fill_text_placeholders",
     "prepare_logo",
     "render_receipt",
+    "render_text_receipt",
     "render_tracklist",
 ]

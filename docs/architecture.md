@@ -91,6 +91,56 @@ selection and layout are pure functions without I/O, so they can be tested in
 isolation. Blocking I/O (serial port, GPIO) runs in worker threads behind small
 interfaces with fake implementations.
 
+## Service
+
+`track-id-printer run` starts `DeviceService` (`service.py`). It loads the
+settings, initialises the hardware, starts the listener and then reports
+healthy once through an injectable `report_healthy()` callback (a no-op by
+default; the update mechanism of [ADR 0015](adr/0015-update-bundles.md)
+supplies the real one). After that it ticks at 20 Hz until SIGTERM or SIGINT,
+then closes the sockets, the fetcher and the GPIO pins and resumes the media
+pacer.
+
+| Thread | Does | Never does |
+| --- | --- | --- |
+| asyncio loop (main) | Tick: button gestures, `controller.observe`, track selection, LED pattern, Wi-Fi state machine, rate limit; rendering of receipts | Block on the network, the serial port or `nmcli` |
+| `prodj-listener` | Receive UDP on ports 50000 and 50002, parse, hand packets to the source | Send (the sockets are wrapped and have no send method) |
+| `export-pdb` | Read `export.pdb` over NFS, one medium at a time, paced; paused while a deck is loading | Run more than one read at once |
+| `printer` | Write receipts to the serial port or a PNG file, one job at a time | Decide what to print |
+| `wifi` | Run `nmcli` actions and the link check, one at a time; the results are queued as events for the loop | Change the state machine directly |
+| GPIO callbacks | Turn button edges into gesture input | Anything else |
+
+The controller is only used from the loop. It gets a printer that queues the
+image and returns at once, so a 40 second print never delays the tick; the
+cooldown starts at the press, and while a receipt is still printing, further
+presses are ignored and the LED ring does not breathe. The LED follows the
+rule "breathe exactly when a press would print": a printable selection, no
+cooldown, no print running and the rate limit not reached; an open access point
+shows the blink instead.
+
+Gestures: a single press prints the track receipt; a double press prints the
+tracklist (only if enabled, otherwise the recogniser does not wait for a second
+press); a long press requests the access point and prints the credentials
+receipt. The rate limit (receipts per minute, from the settings) applies to
+track and tracklist receipts.
+
+Wi-Fi: the state machine of [ADR 0014](adr/0014-wifi-client-and-timed-access-point.md)
+runs on the loop; its actions are executed by a `WifiManager` (`nmcli` on the
+device, a fake with `--fake-hardware`) and the results are fed back as events.
+A connected client link is polled every 5 seconds. Until a regulatory country is
+set, the world domain `00` is used.
+
+Time: the system time is loaded from the RTC at start (best effort, failures are
+logged). `set_clock()` sets the system clock (needs root) and writes it to the
+RTC. All timing in the service uses the monotonic clock, so setting the clock
+cannot disturb cooldowns, staleness or history.
+
+For the web interface, the service offers `status()` (decks with the reason of
+the selection rule, mixer, media read state, printer, Wi-Fi, version, uptime),
+`test_print()`, `note_activity()` (keeps the access point open) and
+`set_clock()`; all are safe to call from another thread. Settings are read once
+at start.
+
 ## Data path
 
 The first and currently only data path reads Pro DJ Link status packets and

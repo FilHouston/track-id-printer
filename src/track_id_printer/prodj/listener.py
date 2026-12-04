@@ -127,9 +127,7 @@ def open_receive_only(
 def _bind_to_interface(sock: socket.socket, interface: str, is_root: Callable[[], bool]) -> None:
     option = getattr(socket, "SO_BINDTODEVICE", None)
     if option is None or not is_root():
-        _LOGGER.info(
-            "not binding to interface %s (needs root); listening on all", interface
-        )
+        _LOGGER.info("not binding to interface %s (needs root); listening on all", interface)
         return
     try:
         sock.setsockopt(socket.SOL_SOCKET, option, interface.encode())

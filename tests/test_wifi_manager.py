@@ -278,3 +278,8 @@ def test_nftables_validates_input() -> None:
         nftables_ruleset(wifi_interface="wlan0", ethernet_interface="wlan0")
     with pytest.raises(ValueError, match="port"):
         nftables_ruleset(web_port=0)
+
+
+def test_world_regulatory_domain_is_accepted() -> None:
+    world = NmcliWifiManager(country="00", runner=Recorder())
+    assert world.country_command() == ["iw", "reg", "set", "00"]

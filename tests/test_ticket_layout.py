@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from PIL import Image, ImageDraw
 
+from track_id_printer.network.credentials import credentials_receipt_lines
 from track_id_printer.ticket import (
     PAPER_58MM_DOTS,
     PAPER_80MM_DOTS,
@@ -29,6 +30,7 @@ from track_id_printer.ticket import (
     fill_text_placeholders,
     prepare_logo,
     render_receipt,
+    render_text_receipt,
     render_tracklist,
 )
 from track_id_printer.ticket.layout import load_font, wrap_text
@@ -457,3 +459,21 @@ def test_tracklist_needs_entries_and_a_valid_length() -> None:
     for length in (2, 21):
         with pytest.raises(ValueError, match="length"):
             render_tracklist(tracklist_entries(3), ReceiptLayout(), length)
+
+
+def test_text_receipt_has_paper_width_and_grows_with_its_content() -> None:
+    layout = ReceiptLayout()
+    short = render_text_receipt(["Heading"], layout)
+    lines = credentials_receipt_lines("track-id-printer-AB12", "abcd-efgh-jkmn-pqrs")
+    full = render_text_receipt(lines, layout)
+    assert short.size[0] == full.size[0] == layout.paper_width_dots
+    assert full.mode == "1"
+    assert full.height > short.height
+    # A password wider than the paper is wrapped instead of cut off.
+    wide = render_text_receipt(["Setup", "", "Password", "x" * 80], layout)
+    assert wide.height > render_text_receipt(["Setup", "", "Password", "x"], layout).height
+
+
+def test_text_receipt_needs_a_line() -> None:
+    with pytest.raises(ValueError, match="at least one"):
+        render_text_receipt(["", " "], ReceiptLayout())

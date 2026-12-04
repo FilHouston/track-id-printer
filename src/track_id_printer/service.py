@@ -1,0 +1,917 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""The device service: wires everything together and runs the main loop.
+
+:class:`DeviceService` is what ``track-id-printer run`` starts. See
+docs/architecture.md, section "Service", for the threads and what runs where.
+In short: one asyncio loop ticks about 20 times per second and does all the
+cheap work (gestures, track selection, LED, Wi-Fi state machine). Everything
+that can block runs on a worker thread: receiving packets, reading
+``export.pdb`` over NFS, printing and ``nmcli``.
+
+Health: once the settings are loaded, the hardware is initialised and the
+listener is running, the service calls ``report_healthy()`` exactly once, before
+it enters the loop. The default does nothing. The update mechanism
+(ADR 0015) provides a callback that signals the boot guard, and may delay the
+signal itself if it wants the loop to have run for a while first.
+
+The service never sends anything on the Pro DJ Link ports: the only sockets it
+opens for them belong to :class:`~track_id_printer.prodj.listener.ProDjListener`,
+which cannot send; the NFS client talks to the players' own NFS ports.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import enum
+import logging
+import queue
+import signal
+import threading
+import time
+from collections import deque
+from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Final
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from PIL import Image
+
+from track_id_printer import __version__
+from track_id_printer.controller import PrintController
+from track_id_printer.hardware.button import Gesture, GestureRecogniser, GestureSource
+from track_id_printer.hardware.fake import FakeButton, FakeLed, FakeRtc
+from track_id_printer.hardware.gpio import GpioButton, GpioLed
+from track_id_printer.hardware.led import BreathingSpeed as LedSpeed
+from track_id_printer.hardware.led import LedOutput, LedRing, choose_pattern
+from track_id_printer.hardware.rtc import HwClock, RealTimeClock, RtcError
+from track_id_printer.library.pdb import ExportDatabase
+from track_id_printer.network.credentials import credentials_receipt_lines
+from track_id_printer.network.manager import FakeWifiManager, NmcliWifiManager, WifiManager
+from track_id_printer.network.wifi import (
+    AccessPointFailed,
+    ClientConnectFailed,
+    ClientLost,
+    ConnectClient,
+    PrintCredentials,
+    ScanFinished,
+    StartAccessPoint,
+    StartScan,
+    WifiAction,
+    WifiConfig,
+    WifiEvent,
+    WifiState,
+    WifiStateMachine,
+)
+from track_id_printer.printer import PngPrinter, ReceiptPrinter, SerialPrinter
+from track_id_printer.printer.escpos import PrintDensity
+from track_id_printer.printer.serial_printer import DEFAULT_PORT, FlowControl
+from track_id_printer.prodj.listener import ListenerPorts, ProDjListener
+from track_id_printer.prodj.packets import Packet
+from track_id_printer.selection import select_tracks
+from track_id_printer.settings import (
+    LoadStatus,
+    Settings,
+    SettingsStore,
+    SettingsValidationError,
+    provision_first_start,
+    to_cooldown_s,
+    to_event_name,
+    to_receipt_layout,
+    to_selection_settings,
+)
+from track_id_printer.sources import (
+    ExportPdbFetcher,
+    MetadataFetcher,
+    ProDjLinkPdbSource,
+    to_selection_inputs,
+)
+from track_id_printer.sources.prodj_pdb import DeliverFunction, FetchResult, MediumKey
+from track_id_printer.status import (
+    DeckStatus,
+    MediaReadState,
+    MediaStatus,
+    PrinterStatus,
+    PrintStatus,
+    ServiceStatus,
+    WifiStatus,
+)
+from track_id_printer.ticket import (
+    ReceiptContent,
+    ReceiptTrack,
+    render_receipt,
+    render_text_receipt,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+DEFAULT_SETTINGS_PATH: Final = Path("/data/settings/settings.json")
+DEFAULT_ASSETS_DIR: Final = Path("/data/settings/assets")
+"""Where the logo and other assets live next to the default settings file."""
+
+TICK_INTERVAL_S: Final = 0.05
+"""Main loop period, 20 Hz: smooth LED fades and responsive gestures."""
+
+WIFI_TICK_INTERVAL_S: Final = 1.0
+LINK_POLL_INTERVAL_S: Final = 5.0
+"""How often a connected Wi-Fi client link is checked for loss."""
+
+RATE_WINDOW_S: Final = 60.0
+
+_DEFAULT_HEATING_DOTS: Final = 11
+_DEFAULT_HEATING_TIME: Final = 80
+_DEFAULT_HEATING_INTERVAL: Final = 2
+
+
+class PrinterKind(enum.Enum):
+    """Which printer back end to use."""
+
+    SERIAL = "serial"
+    PNG = "png"
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceOptions:
+    """Command line level choices; everything else comes from the settings."""
+
+    settings_path: Path = DEFAULT_SETTINGS_PATH
+    assets_dir: Path | None = None
+    """``None``: the ``assets`` directory next to the settings file."""
+    printer: PrinterKind | None = None
+    """``None``: PNG with fake hardware, serial otherwise."""
+    png_dir: Path = Path("receipts")
+    serial_port: str = DEFAULT_PORT
+    fake_hardware: bool = False
+    wifi: bool = True
+    interface: str | None = None
+    """Network interface of the DJ network; the listener binds to it when running as root."""
+
+    @property
+    def printer_kind(self) -> PrinterKind:
+        """The back end after applying the default."""
+        if self.printer is not None:
+            return self.printer
+        return PrinterKind.PNG if self.fake_hardware else PrinterKind.SERIAL
+
+
+@dataclass(slots=True)
+class Hardware:
+    """The peripherals of the device."""
+
+    button: GestureSource
+    led: LedOutput
+    rtc: RealTimeClock
+    close: Callable[[], None] = field(default=lambda: None)
+    """Releases pins; called at shutdown."""
+
+
+HardwareFactory = Callable[[Settings], Hardware]
+
+
+def create_fake_hardware(settings: Settings) -> Hardware:
+    """Peripherals without hardware; gestures come from :meth:`DeviceService.inject_gesture`."""
+    now = datetime.now()  # the fake clock pair only has to agree with itself
+    recogniser = GestureRecogniser(double_press_enabled=settings.tracklist.enabled)
+    return Hardware(FakeButton(recogniser), FakeLed(), FakeRtc(now, now))
+
+
+def create_gpio_hardware(settings: Settings) -> Hardware:
+    """GPIO button and LED ring and the ``hwclock`` RTC (needs the ``pi`` extra)."""
+    recogniser = GestureRecogniser(double_press_enabled=settings.tracklist.enabled)
+    button = GpioButton(recogniser)
+    try:
+        led = GpioLed()
+    except BaseException:
+        button.close()
+        raise
+
+    def close() -> None:
+        led.close()
+        button.close()
+
+    return Hardware(button, led, HwClock(), close)
+
+
+# --- Printing off the loop ---------------------------------------------------------------
+
+
+class PrintWorker:
+    """Prints on its own thread, one job at a time; errors are recorded, not raised.
+
+    Implements :class:`~track_id_printer.printer.ReceiptPrinter`, but returns a
+    future immediately, so the controller (and with it the main loop) never
+    waits for the serial port.
+    """
+
+    def __init__(self, printer: ReceiptPrinter, wall_clock: Callable[[], datetime]) -> None:
+        """Wrap ``printer``; the thread starts with the first job."""
+        self._printer = printer
+        self._wall_clock = wall_clock
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="printer")
+        self._lock = threading.Lock()
+        self._pending = 0
+        self._last: PrintStatus | None = None
+
+    @property
+    def busy(self) -> bool:
+        """Whether a job is queued or running."""
+        with self._lock:
+            return self._pending > 0
+
+    @property
+    def last(self) -> PrintStatus | None:
+        """The outcome of the last finished job."""
+        with self._lock:
+            return self._last
+
+    def print_receipt(self, image: Image.Image) -> Future[PrintStatus]:
+        """Queue the receipt; the future yields the outcome and never raises."""
+        with self._lock:
+            self._pending += 1
+        try:
+            return self._executor.submit(self._run, image)
+        except BaseException:
+            with self._lock:
+                self._pending -= 1
+            raise
+
+    def close(self) -> None:
+        """Drop queued jobs; a running one ends on its own."""
+        self._executor.shutdown(wait=False, cancel_futures=True)
+
+    def _run(self, image: Image.Image) -> PrintStatus:
+        try:
+            result = self._printer.print_receipt(image)
+            outcome = PrintStatus(True, self._wall_clock(), str(result))
+        except Exception as error:  # A broken printer must not stop the service.
+            _LOGGER.exception("printing failed")
+            outcome = PrintStatus(False, self._wall_clock(), f"{type(error).__name__}: {error}")
+        with self._lock:
+            self._pending -= 1
+            self._last = outcome
+        return outcome
+
+
+class RateLimiter:
+    """At most ``limit`` receipts within any ``window_s`` seconds."""
+
+    def __init__(self, limit: int, window_s: float = RATE_WINDOW_S) -> None:
+        """Create a limiter that has seen nothing yet."""
+        if limit < 1:
+            raise ValueError("the limit must be at least 1")
+        self._limit = limit
+        self._window_s = window_s
+        self._times: deque[float] = deque()
+
+    def allow(self, now: float) -> bool:
+        """Whether another receipt may be printed at ``now``."""
+        while self._times and now - self._times[0] >= self._window_s:
+            self._times.popleft()
+        return len(self._times) < self._limit
+
+    def record(self, now: float) -> None:
+        """Count a printed receipt."""
+        self._times.append(now)
+
+
+# --- Media read state --------------------------------------------------------------------
+
+
+class _TrackingFetcher:
+    """Passes everything to the real fetcher and remembers what happened to each medium."""
+
+    def __init__(self, inner: MetadataFetcher) -> None:
+        self._inner = inner
+        self._lock = threading.Lock()
+        self._states: dict[MediumKey, tuple[MediaReadState, str | None]] = {}
+        self._loading = False
+
+    @property
+    def loading(self) -> bool:
+        with self._lock:
+            return self._loading
+
+    def media(self) -> tuple[MediaStatus, ...]:
+        with self._lock:
+            return tuple(
+                MediaStatus(key[0], key[1], state, error)
+                for key, (state, error) in sorted(self._states.items())
+            )
+
+    def bind(self, deliver: DeliverFunction) -> None:
+        def record(key: MediumKey, result: FetchResult, now: float) -> None:
+            with self._lock:
+                if isinstance(result, ExportDatabase):
+                    self._states[key] = (MediaReadState.READY, None)
+                else:
+                    self._states[key] = (
+                        MediaReadState.FAILED,
+                        f"{type(result).__name__}: {result}",
+                    )
+            deliver(key, result, now)
+
+        self._inner.bind(record)
+
+    def request(self, host: str, slot: int, key: MediumKey) -> None:
+        with self._lock:
+            previous = self._states.get(key)
+            # A refetch keeps showing the database that is already loaded.
+            if previous is None or previous[0] is not MediaReadState.READY:
+                self._states[key] = (MediaReadState.READING, None)
+        self._inner.request(host, slot, key)
+
+    def set_loading(self, loading: bool) -> None:
+        with self._lock:
+            self._loading = loading
+        self._inner.set_loading(loading)
+
+    def close(self) -> None:
+        self._inner.set_loading(False)  # A paused pacer would keep the worker thread waiting.
+        close = getattr(self._inner, "close", None)
+        if callable(close):
+            close()
+
+
+# --- The service -------------------------------------------------------------------------
+
+
+def _noop() -> None:
+    return None
+
+
+def _set_realtime_clock(moment: datetime) -> None:
+    time.clock_settime(time.CLOCK_REALTIME, moment.timestamp())
+
+
+def _zone(name: str) -> ZoneInfo | None:
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        _LOGGER.warning("time zone %s is unknown here; using UTC", name)
+        return None
+
+
+_FAILURE_EVENTS: Final[dict[type[WifiAction], WifiEvent]] = {
+    StartScan: ScanFinished(()),
+    ConnectClient: ClientConnectFailed(),
+    StartAccessPoint: AccessPointFailed(),
+}
+
+
+class DeviceService:
+    """Runs the device: see the module docstring.
+
+    All arguments after ``options`` are for tests and the later web interface;
+    the defaults are the real device.
+    """
+
+    def __init__(
+        self,
+        options: ServiceOptions = ServiceOptions(),
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        wall_clock: Callable[[], datetime] | None = None,
+        hardware_factory: HardwareFactory | None = None,
+        printer: ReceiptPrinter | None = None,
+        wifi_manager: WifiManager | None = None,
+        fetcher: MetadataFetcher | None = None,
+        listener_ports: ListenerPorts | None = None,
+        report_healthy: Callable[[], None] = _noop,
+        set_system_clock: Callable[[datetime], None] = _set_realtime_clock,
+    ) -> None:
+        """Create the service; nothing is opened until :meth:`start` (or :meth:`run`)."""
+        self._options = options
+        self._clock = clock
+        self._wall_clock_override = wall_clock
+        self._hardware_factory = hardware_factory or (
+            create_fake_hardware if options.fake_hardware else create_gpio_hardware
+        )
+        self._printer_override = printer
+        self._wifi_manager_override = wifi_manager
+        self._fetcher_override = fetcher
+        self._listener_ports = listener_ports or ListenerPorts()
+        self._report_healthy = report_healthy
+        self._set_system_clock = set_system_clock
+
+        self._started = False
+        self._shut_down = False
+        self._healthy_reported = False
+        self._started_at = 0.0
+        self._gestures: queue.SimpleQueue[Gesture] = queue.SimpleQueue()
+        self._tick_errors: set[str] = set()
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._stop_event: asyncio.Event | None = None
+        self._stop_requested = threading.Event()
+
+        # Set up by start().
+        self.store = SettingsStore(options.settings_path, assets_dir=options.assets_dir)
+        self._settings: Settings | None = None
+        self._hardware: Hardware | None = None
+        self._ring: LedRing | None = None
+        self._fetch: _TrackingFetcher | None = None
+        self._source: ProDjLinkPdbSource | None = None
+        self._controller: PrintController | None = None
+        self._print_worker: PrintWorker | None = None
+        self._limiter: RateLimiter | None = None
+        self._listener: ProDjListener | None = None
+        self._wifi_manager: WifiManager | None = None
+        self._wifi: WifiStateMachine | None = None
+        self._wifi_config: WifiConfig | None = None
+        self._wifi_lock = threading.Lock()
+        self._wifi_events: queue.SimpleQueue[WifiEvent] = queue.SimpleQueue()
+        self._wifi_executor: ThreadPoolExecutor | None = None
+        self._wifi_next_tick = 0.0
+        self._link_next_poll = 0.0
+        self._link_poll_running = False
+
+    # --- lifecycle -----------------------------------------------------------------------
+
+    @property
+    def settings(self) -> Settings:
+        """The settings the service runs with."""
+        if self._settings is None:
+            raise RuntimeError("the service is not started")
+        return self._settings
+
+    @property
+    def listener_ports(self) -> ListenerPorts:
+        """The UDP ports the listener is bound to."""
+        if self._listener is None:
+            raise RuntimeError("the service is not started")
+        return self._listener.bound_ports
+
+    def start(self) -> None:
+        """Load the settings, set up everything, start the threads and report healthy."""
+        if self._started:
+            raise RuntimeError("the service is already started")
+        self._started = True
+        now = self._clock()
+        self._started_at = now
+        try:
+            self._start(now)
+        except BaseException:
+            self.shutdown()
+            raise
+
+    def _start(self, now: float) -> None:
+        settings = self._load_settings()
+        self._settings = settings
+        hardware = self._hardware_factory(settings)
+        self._hardware = hardware
+        self._load_rtc(hardware.rtc)
+
+        zone = _zone(settings.system.time_zone)
+        wall_clock = self._wall_clock_override or (
+            lambda: datetime.now(zone).replace(tzinfo=None)  # naive local time
+        )
+        self._wall_clock = wall_clock
+
+        behaviour = settings.behaviour
+        self._ring = LedRing(
+            hardware.led,
+            brightness=behaviour.led_brightness_percent / 100,
+            speed=LedSpeed[behaviour.led_breathing.name],
+        )
+        self._limiter = RateLimiter(behaviour.rate_limit_per_minute)
+
+        self._layout = to_receipt_layout(settings, self.store.assets_dir)
+        self._print_worker = PrintWorker(self._build_printer(settings), wall_clock)
+        self._fetch = _TrackingFetcher(self._fetcher_override or ExportPdbFetcher())
+        self._source = ProDjLinkPdbSource(self._fetch)
+        self._selection_settings = to_selection_settings(settings)
+        self._controller = PrintController(
+            self._source,
+            self._print_worker,
+            self._layout,
+            self._selection_settings,
+            to_cooldown_s(settings),
+            event_name=to_event_name(settings),
+            wall_clock=wall_clock,
+            tracklist_enabled=settings.tracklist.enabled,
+            tracklist_length=settings.tracklist.length,
+        )
+
+        self._listener = ProDjListener(
+            self._on_packet,
+            ports=self._listener_ports,
+            interface=self._options.interface,
+            clock=self._clock,
+        )
+        self._listener.start()
+        _LOGGER.info("listening on UDP ports %s", self._listener.bound_ports)
+
+        self._report_health()
+
+        if self._options.wifi:
+            self._start_wifi(settings, now)
+        else:
+            _LOGGER.info("Wi-Fi is disabled")
+
+    def _load_settings(self) -> Settings:
+        result = self.store.load()
+        _LOGGER.info("settings: %s", result.status.value)
+        for problem in result.problems:
+            _LOGGER.warning("settings problem: %s", problem)
+        settings = provision_first_start(result.settings)
+        # Never overwrite a file that could not be read, and leave a migrated file
+        # alone until the user saves, so that a rollback can still read it (ADR 0015).
+        writable = result.status in (LoadStatus.LOADED, LoadStatus.DEFAULTS_NO_FILE)
+        if settings != result.settings and writable:
+            try:
+                self.store.save(settings)
+                _LOGGER.info("generated and saved the first-start values")
+            except (OSError, SettingsValidationError) as error:
+                _LOGGER.warning("cannot save the first-start values: %s", error)
+        return settings
+
+    def _load_rtc(self, rtc: RealTimeClock) -> None:
+        try:
+            rtc.load_system_time()
+            _LOGGER.info("system time loaded from the real-time clock")
+        except RtcError as error:
+            _LOGGER.warning("cannot load the time from the real-time clock: %s", error)
+
+    def _build_printer(self, settings: Settings) -> ReceiptPrinter:
+        if self._printer_override is not None:
+            return self._printer_override
+        if self._options.printer_kind is PrinterKind.PNG:
+            _LOGGER.info("printer: PNG files in %s", self._options.png_dir)
+            return PngPrinter(self._options.png_dir)
+        printer = settings.printer
+        density = None
+        if printer.heating_time is not None and printer.heating_dots is not None:
+            density = PrintDensity(
+                heating_dots=printer.heating_dots,
+                heating_time=printer.heating_time,
+                heating_interval=_DEFAULT_HEATING_INTERVAL,
+            )
+        _LOGGER.info(
+            "printer: serial %s at %d baud", self._options.serial_port, printer.serial_speed_baud
+        )
+        return SerialPrinter(
+            port=self._options.serial_port,
+            baud_rate=printer.serial_speed_baud,
+            flow_control=FlowControl.NONE,
+            paper_width_dots=printer.paper_width_dots,
+            density=density,
+            feed_lines=printer.feed_lines,
+            with_cut=printer.cutter,
+        )
+
+    def _start_wifi(self, settings: Settings, now: float) -> None:
+        network = settings.network
+        country = network.wifi_country
+        if country is None:
+            _LOGGER.warning("no Wi-Fi country set; using the world regulatory domain (00)")
+        known = sorted(network.wifi, key=lambda entry: -entry.priority)
+        self._wifi_config = WifiConfig(
+            known_ssids=tuple(entry.ssid for entry in known),
+            access_point_ssid=network.ap_name,
+            access_point_password=network.ap_password,
+            access_point_window_s=network.ap_window_min * 60.0,
+        )
+        manager = self._wifi_manager_override
+        if manager is None:
+            if self._options.fake_hardware:
+                manager = FakeWifiManager()
+            else:
+                manager = NmcliWifiManager(country=country or "00")
+        self._wifi_manager = manager
+        self._wifi = WifiStateMachine(self._wifi_config)
+        self._wifi_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wifi")
+        self._wifi_next_tick = now + WIFI_TICK_INTERVAL_S
+        with self._wifi_lock:
+            actions = self._wifi.start(now)
+        self._dispatch_wifi(actions)
+
+    def _report_health(self) -> None:
+        try:
+            self._report_healthy()
+        except Exception:
+            _LOGGER.exception("report_healthy failed")
+        self._healthy_reported = True
+
+    async def run(self, *, install_signal_handlers: bool = True) -> None:
+        """Start, run the main loop until SIGTERM, SIGINT or :meth:`request_stop`, shut down."""
+        self.start()
+        loop = asyncio.get_running_loop()
+        stop = asyncio.Event()
+        self._loop, self._stop_event = loop, stop
+        if self._stop_requested.is_set():
+            stop.set()
+        installed: list[signal.Signals] = []
+        if install_signal_handlers:
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                loop.add_signal_handler(sig, self._on_signal, sig)
+                installed.append(sig)
+        _LOGGER.info("running")
+        try:
+            while not stop.is_set():
+                began = self._clock()
+                self._safe_tick(began)
+                delay = max(0.0, TICK_INTERVAL_S - (self._clock() - began))
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), timeout=delay)
+        finally:
+            for sig in installed:
+                loop.remove_signal_handler(sig)
+            self._loop = self._stop_event = None
+            self.shutdown()
+
+    def request_stop(self) -> None:
+        """Ask the loop to end; safe to call from any thread."""
+        self._stop_requested.set()
+        loop, stop = self._loop, self._stop_event
+        if loop is not None and stop is not None:
+            with contextlib.suppress(RuntimeError):  # The loop is already closed.
+                loop.call_soon_threadsafe(stop.set)
+
+    def _on_signal(self, sig: signal.Signals) -> None:
+        _LOGGER.info("received %s, shutting down", sig.name)
+        self.request_stop()
+
+    def shutdown(self) -> None:
+        """Release everything; safe to call more than once."""
+        if self._shut_down:
+            return
+        self._shut_down = True
+        if self._listener is not None:
+            self._listener.stop()
+        if self._fetch is not None:
+            self._fetch.close()
+        if self._wifi_executor is not None:
+            self._wifi_executor.shutdown(wait=False, cancel_futures=True)
+        if self._print_worker is not None:
+            # A receipt that is already being printed is finished (the interpreter waits for it).
+            self._print_worker.close()
+        if self._hardware is not None:
+            try:
+                self._hardware.led.set_brightness(0.0)
+                self._hardware.close()
+            except Exception:
+                _LOGGER.exception("releasing the hardware failed")
+        _LOGGER.info("stopped")
+
+    # --- the tick ------------------------------------------------------------------------
+
+    def _safe_tick(self, now: float) -> None:
+        try:
+            self.tick(now)
+        except Exception as error:
+            # A bug in one tick must not stop the device; log each distinct error once.
+            message = f"{type(error).__name__}: {error}"
+            if message not in self._tick_errors:
+                self._tick_errors.add(message)
+                _LOGGER.exception("tick failed")
+
+    def tick(self, now: float) -> None:
+        """One pass of the main loop at monotonic time ``now``; the loop calls it at 20 Hz."""
+        controller, hardware = self._require_started()
+        gestures = list(self._drain_injected())
+        gestures.extend(hardware.button.poll())
+        for gesture in gestures:
+            try:
+                self._handle_gesture(gesture, now)
+            except Exception:
+                _LOGGER.exception("handling %s failed", gesture.value)
+        controller.observe(now)
+        self._tick_wifi(now)
+        self._tick_led(now)
+
+    def _require_started(self) -> tuple[PrintController, Hardware]:
+        if self._controller is None or self._hardware is None:
+            raise RuntimeError("the service is not started")
+        return self._controller, self._hardware
+
+    def _drain_injected(self) -> list[Gesture]:
+        drained: list[Gesture] = []
+        while True:
+            try:
+                drained.append(self._gestures.get_nowait())
+            except queue.Empty:
+                return drained
+
+    def _handle_gesture(self, gesture: Gesture, now: float) -> None:
+        _LOGGER.info("button: %s", gesture.value)
+        if gesture is Gesture.SINGLE:
+            self._press(now, tracklist=False)
+        elif gesture is Gesture.DOUBLE:
+            if self.settings.tracklist.enabled:
+                self._press(now, tracklist=True)
+        elif self._wifi is None:
+            _LOGGER.info("Wi-Fi is disabled; the long press does nothing")
+        else:
+            with self._wifi_lock:
+                actions = self._wifi.request_access_point(now)
+            self._dispatch_wifi(actions)
+
+    def _press(self, now: float, *, tracklist: bool) -> None:
+        assert self._controller and self._limiter and self._print_worker  # noqa: S101
+        if self._print_worker.busy:
+            _LOGGER.info("press ignored: the printer is still printing")
+            return
+        if not self._limiter.allow(now):
+            _LOGGER.info("press ignored: rate limit reached")
+            return
+        if tracklist:
+            result = self._controller.press_tracklist(now)
+            outcome, printed = result.outcome, result.printed
+        else:
+            press = self._controller.press(now)
+            outcome, printed = press.outcome, press.printed
+        _LOGGER.info("press: %s", outcome.value)
+        if printed:
+            self._limiter.record(now)
+
+    def inject_gesture(self, gesture: Gesture) -> None:
+        """Handle ``gesture`` at the next tick, as if the button had produced it (any thread)."""
+        self._gestures.put(gesture)
+
+    def _tick_led(self, now: float) -> None:
+        assert self._controller and self._limiter and self._print_worker and self._ring  # noqa: S101
+        wifi_state = self._wifi.state if self._wifi is not None else None
+        self._ring.pattern = choose_pattern(
+            printable=bool(self._controller.selection(now).tracks),
+            cooldown=(
+                self._controller.cooldown_running(now)
+                or self._print_worker.busy
+                or not self._limiter.allow(now)
+            ),
+            access_point_open=wifi_state is WifiState.ACCESS_POINT,
+            paper_out=False,  # The serial printer has no paper sensor.
+        )
+        self._ring.update(now)
+
+    # --- Wi-Fi ---------------------------------------------------------------------------
+
+    def _tick_wifi(self, now: float) -> None:
+        wifi = self._wifi
+        if wifi is None:
+            return
+        actions: list[WifiAction] = []
+        poll = False
+        with self._wifi_lock:
+            while True:
+                try:
+                    event = self._wifi_events.get_nowait()
+                except queue.Empty:
+                    break
+                actions.extend(wifi.on_event(event, now))
+            if now >= self._wifi_next_tick:
+                self._wifi_next_tick = now + WIFI_TICK_INTERVAL_S
+                actions.extend(wifi.tick(now))
+            if (
+                wifi.state is WifiState.CLIENT_CONNECTED
+                and not self._link_poll_running
+                and now >= self._link_next_poll
+            ):
+                self._link_next_poll = now + LINK_POLL_INTERVAL_S
+                self._link_poll_running = poll = True
+        self._dispatch_wifi(actions)
+        if poll and self._wifi_executor is not None:
+            self._wifi_executor.submit(self._poll_link)
+
+    def _dispatch_wifi(self, actions: list[WifiAction]) -> None:
+        for action in actions:
+            _LOGGER.info("wifi: %s", type(action).__name__)
+            if isinstance(action, PrintCredentials):
+                self._print_credentials(action)
+            elif self._wifi_executor is not None:
+                self._wifi_executor.submit(self._run_wifi_action, action)
+
+    def _run_wifi_action(self, action: WifiAction) -> None:
+        assert self._wifi_manager  # noqa: S101
+        try:
+            events = self._wifi_manager.execute(action)
+        except Exception:
+            _LOGGER.exception("wifi action %s failed", type(action).__name__)
+            failure = _FAILURE_EVENTS.get(type(action))
+            events = (failure,) if failure is not None else ()
+        for event in events:
+            self._wifi_events.put(event)
+
+    def _poll_link(self) -> None:
+        assert self._wifi_manager  # noqa: S101
+        try:
+            if not self._wifi_manager.link_is_up():
+                self._wifi_events.put(ClientLost())
+        except Exception:
+            _LOGGER.exception("checking the Wi-Fi link failed")
+        finally:
+            self._link_poll_running = False
+
+    def _print_credentials(self, action: PrintCredentials) -> None:
+        assert self._print_worker  # noqa: S101
+        lines = credentials_receipt_lines(action.ssid, action.password, action.address)
+        self._print_worker.print_receipt(render_text_receipt(lines, self._layout))
+
+    def note_activity(self) -> None:
+        """Report web interface use: keeps the open access point open for another window."""
+        if self._wifi is not None:
+            with self._wifi_lock:
+                self._wifi.note_activity(self._clock())
+
+    # --- for the web interface -----------------------------------------------------------
+
+    def status(self) -> ServiceStatus:
+        """Return the current status; safe to call from another thread."""
+        assert self._source and self._controller and self._print_worker  # noqa: S101
+        assert self._fetch and self._limiter  # noqa: S101
+        now = self._clock()
+        snapshot = self._source.snapshot(now)
+        selection = select_tracks(
+            to_selection_inputs(snapshot),
+            mixer_present=snapshot.mixer_present,
+            settings=self._selection_settings,
+        )
+        selected = {track.device_number for track in selection.tracks}
+        decks = tuple(
+            DeckStatus(
+                device_number=enriched.deck.device_number,
+                reason=selection.reasons[enriched.deck.device_number],
+                selected=enriched.deck.device_number in selected,
+                playing=enriched.deck.status.is_playing,
+                on_air=enriched.deck.status.on_air,
+                tempo_master=enriched.deck.status.tempo_master,
+                title=enriched.track.title if enriched.track else None,
+                artist=enriched.track.artist if enriched.track else None,
+            )
+            for enriched in snapshot.decks
+        )
+        return ServiceStatus(
+            version=__version__,
+            uptime_s=now - self._started_at,
+            decks=decks,
+            mixer_present=snapshot.mixer_present,
+            printable=bool(selection.tracks),
+            cooldown_running=self._controller.cooldown_running(now),
+            rate_limited=not self._limiter.allow(now),
+            media=self._fetch.media(),
+            media_paused=self._fetch.loading,
+            printer=PrinterStatus(
+                backend=self._options.printer_kind.value,
+                busy=self._print_worker.busy,
+                last=self._print_worker.last,
+            ),
+            wifi=self._wifi_status(now),
+            healthy_reported=self._healthy_reported,
+        )
+
+    def _wifi_status(self, now: float) -> WifiStatus:
+        wifi, config = self._wifi, self._wifi_config
+        if wifi is None or config is None:
+            return WifiStatus(enabled=False, state="disabled")
+        deadline = wifi.access_point_deadline
+        return WifiStatus(
+            enabled=True,
+            state=wifi.state.value,
+            access_point_ssid=config.access_point_ssid if deadline is not None else None,
+            access_point_remaining_s=max(0.0, deadline - now) if deadline is not None else None,
+        )
+
+    def test_print(self) -> Future[PrintStatus]:
+        """Print a sample receipt with the current layout; the future yields the outcome."""
+        assert self._print_worker  # noqa: S101
+        content = ReceiptContent(
+            tracks=(
+                ReceiptTrack(title="Test Print", artist="Sample Artist", bpm=128.0, is_master=True),
+            ),
+            printed_at=self._wall_clock(),
+            event_name=self.settings.receipt.active.event_name,
+        )
+        return self._print_worker.print_receipt(render_receipt(content, self._layout))
+
+    def set_clock(self, moment: datetime) -> bool:
+        """Set the system clock to ``moment`` (timezone-aware) and store it in the RTC.
+
+        Raises :class:`ValueError` for a naive time and :class:`OSError` if the
+        system clock cannot be set (needs root). Returns whether the RTC was
+        written; a failure there is logged but does not undo the system clock.
+        """
+        if moment.tzinfo is None:
+            raise ValueError("the time must carry a time zone")
+        self._set_system_clock(moment)
+        _LOGGER.info("system clock set")
+        return self.store_clock_to_rtc()
+
+    def store_clock_to_rtc(self) -> bool:
+        """Write the system clock to the RTC (also after an NTP sync); return success."""
+        if self._hardware is None:
+            raise RuntimeError("the service is not started")
+        try:
+            self._hardware.rtc.store_system_time()
+        except RtcError as error:
+            _LOGGER.warning("cannot store the time in the real-time clock: %s", error)
+            return False
+        return True
+
+    # --- packets -------------------------------------------------------------------------
+
+    def _on_packet(self, packet: Packet, now: float) -> None:
+        assert self._source  # noqa: S101
+        self._source.handle_packet(packet, now)

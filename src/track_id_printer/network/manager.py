@@ -54,7 +54,8 @@ CONNECT_WAIT_S: Final = 30
 
 _COMMAND_TIMEOUT_S: Final = 60.0
 _WIFI_INTERFACE: Final = re.compile(r"^wl[a-z0-9]+$")
-_COUNTRY: Final = re.compile(r"^[A-Z]{2}$")
+_COUNTRY: Final = re.compile(r"^([A-Z]{2}|00)$")
+"""Two capital letters, or ``00`` (world regulatory domain, used until a country is set)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,7 +153,7 @@ class NmcliWifiManager(WifiManager):
         if not _WIFI_INTERFACE.fullmatch(interface):
             raise ValueError(f"not a Wi-Fi interface name: {interface!r}")
         if not _COUNTRY.fullmatch(country):
-            raise ValueError(f"country must be two capital letters: {country!r}")
+            raise ValueError(f"country must be two capital letters or 00: {country!r}")
         self._interface = interface
         self._country = country
         self._run = runner
