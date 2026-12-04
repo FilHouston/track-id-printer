@@ -12,8 +12,12 @@ playing right now: title, artist, time, an optional logo and a QR code.
 It needs no laptop, no cloud service and no other infrastructure: one network
 cable to the DJ switch, one USB-C power supply.
 
-> **Status: early development.** Nothing works yet. This repository currently
-> contains the architecture, the project skeleton and the hardware plan. See the
+> **Status: early development — not yet tested on real hardware.** The
+> software is complete and runs end to end in the simulation: packet parsing,
+> metadata from `export.pdb` over NFS, track selection, receipt rendering,
+> ESC/POS printing, button and LED logic, Wi-Fi and web interface, signed
+> updates and the image configuration. Printing on a real printer and the
+> test on real players (milestones M2–M6) are still open. See the
 > [roadmap](docs/roadmap.md).
 
 <p align="center">
@@ -119,6 +123,26 @@ Every press is logged with the simulated time, whether a receipt was printed
 and why each deck was or was not selected. With `--interactive` the scenario
 runs in real time and every Enter key is a button press (`q` quits). Scenario
 format and the example scenarios: [examples/scenarios/](examples/scenarios/).
+
+### Device service and web interface on a computer
+
+The device service runs on a normal computer as well, with fake hardware,
+PNG output instead of the printer and the web interface on localhost:
+
+```sh
+track-id-printer run --fake-hardware --no-wifi --settings /tmp/tip/settings.json \
+    --assets /tmp/tip/assets --png-dir out
+```
+
+On stdin, Enter is a button press, `d` a double press and `l` a long press.
+It listens for real Pro DJ Link packets on UDP 50000 and 50002 if the computer
+is connected to a DJ network, and never sends on these ports. The web
+interface alone: `track-id-printer web --settings /tmp/tip/settings.json`.
+
+### Image
+
+The Raspberry Pi OS image is described in [image/](image/) (pi-gen stage,
+read-only root, firewall, systemd units, update boot guard).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 

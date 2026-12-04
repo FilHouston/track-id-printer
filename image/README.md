@@ -366,5 +366,10 @@ above; none of these behaviours has been observed.
 
 ## Open points
 
-- **Trixie:** images based on pi-gen `master` (Trixie) are not covered; package
-  names and the overlay mechanism were only checked for Bookworm.
+- None in the software. Everything marked UNTESTED above is verified when
+  milestone M5 is run on a device.
+
+The image deliberately targets Raspberry Pi OS Bookworm (pi-gen branch
+`bookworm-arm64`). Trixie is not supported until the Bookworm image has passed
+M5; package names (`python3-lgpio`) and the overlay mechanism were only
+checked for Bookworm.

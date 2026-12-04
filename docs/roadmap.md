@@ -1,5 +1,19 @@
 # Roadmap
 
+## Status (December 2026)
+
+| Milestone | Software | On hardware |
+| --- | --- | --- |
+| M1 Simulation | done | — |
+| M2 Printing on real hardware | done (ESC/POS over UART, button, LED, RTC) | open |
+| M3 Operation with CDJ-900NXS | done (listener, service, test protocol) | open |
+| M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | open |
+| M5 Robust image | done (image configuration, signed updates, boot guard) | open |
+| M6 Compatibility test | — | open |
+
+The remaining work needs the hardware from [hardware/bom.md](../hardware/bom.md)
+and real players; every open issue describes what has to be verified.
+
 Each milestone exists as a
 [GitHub milestone](https://github.com/FilHouston/track-id-printer/milestones)
 with its issues. Milestones are done when their exit criteria are met, not on
