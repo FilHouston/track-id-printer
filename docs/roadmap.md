@@ -16,12 +16,13 @@ receipt as a PNG file, on any computer.
 - Synthetic `export.pdb` fixture builder; PDB parser for tracks and artists.
 - Read-only NFSv2 client tested against an in-process fake server.
 - `TrackSource` interface and the Pro DJ Link + `export.pdb` implementation.
-- Selection rule (ADR 0007) with table-driven tests.
+- Selection rule (ADR 0013) with table-driven tests.
 - Receipt layout and PNG output; font choice.
 - Simulation CLI: replay a scenario, press "button" on the keyboard, get PNGs.
 
 **Exit:** `track-id-printer simulate <scenario>` produces correct receipts for
-the scenarios single deck, transition, on-air with mixer, no metadata.
+the scenarios single deck, transition, mixed-out master with and without
+mixer, track just started, no metadata.
 
 ## M2 – Printing on real hardware
 
