@@ -16,5 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python package skeleton with smoke tests, strict type checking and CI.
 - Hardware bill of materials, wiring plan and enclosure placeholder.
 - License review of planned third-party components.
+- Parser for Pro DJ Link keep-alive, player status and mixer status packets.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
