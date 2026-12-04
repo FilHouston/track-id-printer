@@ -21,8 +21,8 @@ Werkzeug, Verdrahtung, Image-Build, Flashen, Ersteinrichtung und Einsatz am DJ-P
 
 Die englische Fassung ist maßgeblich; bei Abweichungen gilt sie.
 
-Bau und Betrieb des Geräts erfolgen auf eigene Gefahr. Der Drucker zieht hohe
-Spitzenströme, und ein Verdrahtungsfehler auf der 9-V-Schiene kann den Raspberry Pi zerstören.
+Bau und Betrieb des Geräts erfolgen auf eigene Gefahr. Ein Verdrahtungsfehler
+an der 5-V-Versorgung kann den Raspberry Pi zerstören.
 
 ## Inhalt
 
@@ -42,16 +42,16 @@ Spitzenströme, und ein Verdrahtungsfehler auf der 9-V-Schiene kann den Raspberr
 
 ## 1. Was du baust
 
-Eine kleine Box mit einem 58-mm-Thermodrucker in der Frontplatte, einem beleuchteten
-Taster, einer Netzwerkbuchse und einem USB-C-Stromeingang auf der Rückseite. Im Inneren:
+Eine kleine Box mit einem akkubetriebenen 58-mm-Bondrucker unter einem magnetischen
+Deckel, einem beleuchteten Taster auf der Vorderseite, einer Netzwerkbuchse und einem
+USB-C-Stromeingang auf der Rückseite. Im Inneren:
 
 ```mermaid
 flowchart LR
-    PSU[USB-C-PD-Netzteil] --> PD[PD-Trigger 9 V]
-    PD --> PRN[Thermodrucker]
-    PD --> BUCK[Step-down 9 V → 5 V] --> PI[Raspberry Pi Zero 2 W<br/>+ Ethernet/USB-HAT]
-    PD --> LED[LED-Ring des Tasters]
-    PI -->|UART| PRN
+    PSU[USB-C-Netzteil 5 V] --> SOCK[USB-C-Einbaubuchse]
+    SOCK --> PI[Raspberry Pi Zero 2 W<br/>+ Ethernet/USB-HAT]
+    SOCK --> LED[LED-Ring des Tasters]
+    PI -->|USB: Daten + Laden| PRN[Akku-Bondrucker]
     PI -->|GPIO| BTN[Taster + LED-Ring]
     PI -->|I2C| RTC[DS3231 Echtzeituhr]
     PI -->|Ethernet| SW[Switch im DJ-Netzwerk]
@@ -69,34 +69,32 @@ flowchart LR
 
 ### Teile
 
-Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 133 EUR) steht in
+Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 137 EUR) steht in
 [hardware/bom.md](../hardware/bom.md). Kurzfassung:
 
 | # | Teil | Hinweis |
 | ---: | --- | --- |
 | 1 | Raspberry Pi Zero 2 WH | „H“ = GPIO-Leiste bereits angelötet |
-| 2 | Waveshare ETH/USB HUB HAT | Ethernet-Anschluss für das DJ-Netzwerk |
+| 2 | Waveshare ETH/USB HUB HAT (B) | Ethernet-Anschluss für das DJ-Netzwerk, USB-Anschluss für den Drucker |
 | 3 | microSD-Karte 16–32 GB | Typ mit hoher Haltbarkeit (High Endurance) bevorzugt |
-| 4 | 58-mm-Thermodrucker zum Einbau, TTL-seriell, ESC/POS | z. B. QR701, QR204 oder kompatibel |
-| 5 | Thermopapierrollen 57 mm | Maximalen Rollendurchmesser deines Druckers prüfen |
-| 6 | Beleuchteter Taster 16 oder 19 mm, Tastfunktion, LED-Ring 12 V | |
-| 7–8 | DS3231-RTC-Modul + CR2032-Zelle | Variante ohne Ladeschaltung, siehe [3.3](#33-echtzeituhr) |
-| 9 | USB-C-PD-Trigger, fest 9 V, ≥ 2 A | |
-| 10 | Step-down-Wandler 9 V → 5 V, ≥ 2,5 A | Einstellbar oder fest 5 V |
-| 11 | Logic-Level-N-Kanal-MOSFET, Widerstände 100 Ω und 100 kΩ | Schaltet den LED-Ring |
-| 12 | Widerstände 10 kΩ und 20 kΩ, Elko 1000 µF / 16 V | Spannungsteiler und Pufferung der Versorgung |
-| 13 | USB-C-Netzteil mit Power Delivery, 9 V ≥ 3 A | 27–30 W |
-| 14 | RJ45-Einbaudurchführung | |
-| 15 | Gehäuse | 3D-gedruckt, siehe [7](#7-gehäuse) |
-| 16 | Draht, Steckverbinder, M2.5-Abstandshalter und Schrauben, Gewindeeinsätze zum Einschmelzen | |
+| 4 | Akkubetriebener 58-mm-Bondrucker mit USB, ESC/POS | Referenzmodell Netum NT-1809DD |
+| 5 | Thermopapierrollen 57 mm | Höchstens 40 mm Durchmesser |
+| 6 | Beleuchteter Taster 19 mm, Tastfunktion, LED-Ring 5 V oder 6 V | |
+| 7–8 | DS3231-RTC-Modul + CR2032-Zelle | Variante ohne Ladeschaltung, siehe [3.2](#32-echtzeituhr) |
+| 9 | USB-C-Einbaubuchse mit CC-Widerständen | Siehe [3.1](#31-usb-c-einbaubuchse) |
+| 10 | Logic-Level-N-Kanal-MOSFET, Widerstände 100 Ω und 100 kΩ | Schaltet den LED-Ring |
+| 11 | USB-C-Netzteil, 5 V ≥ 3 A | |
+| 12 | USB-Kabel von USB-A zum Drucker | Kurz; liegt dem Drucker oft bei |
+| 13 | RJ45-Einbaudurchführung | |
+| 14 | Gehäuse | 3D-gedruckt, siehe [7](#7-gehäuse) |
+| 15 | Draht, Steckverbinder, M2.5-Abstandshalter und Schrauben, Gewindeeinsätze zum Einschmelzen, Magnete | |
 
 Dazu brauchst du ein Netzwerkkabel zum DJ-Switch.
 
 ### Werkzeug
 
 - Lötkolben, Lötzinn, Seitenschneider, Abisolierzange, Schrumpfschlauch
-- Multimeter (Spannung und Durchgang) – Pflicht, nicht optional
-- Kleiner Schraubendreher für das Trimmpoti des Step-down-Wandlers
+- Multimeter (Spannung, Widerstand und Durchgang) – Pflicht, nicht optional
 - 3D-Drucker (oder ein Druckservice) für das Gehäuse
 - Für die Software: ein Linux-Rechner (x86-64 oder ARM) mit Docker, git,
   Python 3.11 oder neuer und einem microSD-Kartenleser. Auf einem x86-64-Rechner zusätzlich
@@ -109,27 +107,19 @@ Dazu brauchst du ein Netzwerkkabel zum DJ-Switch.
 Teste jedes Teil einzeln, bevor etwas mit dem Pi verbunden wird. Ein Fehler,
 der hier auffällt, kostet Minuten; später kann er den Pi kosten.
 
-### 3.1 USB-C-PD-Trigger
-
-1. Stecke den PD-Trigger in das USB-C-Netzteil.
-2. Miss den Ausgang: Er muss etwa 9 V zeigen. Manche Trigger haben eine Lötbrücke
-   oder einen kleinen Schalter für die Spannung; stelle sie auf 9 V.
-3. Misst du 5 V, bietet das Netzteil keine 9 V an oder der Trigger ist
-   falsch eingestellt. Mach erst weiter, wenn du 9 V siehst.
-
-### 3.2 Step-down-Wandler
+### 3.1 USB-C-Einbaubuchse
 
 Der Pi wird direkt über Pin 2 der Stiftleiste versorgt. Das umgeht seinen Eingangsschutz,
-deshalb muss die Spannung stimmen, **bevor** der Pi angeschlossen wird.
+deshalb muss die Buchse saubere 5 V mit der richtigen Polarität liefern.
 
-1. Verbinde den Eingang des Wandlers mit dem 9-V-Ausgang des PD-Triggers
-   (Polarität beachten).
-2. Miss ohne Last den Ausgang und drehe am Trimmpoti, bis er
-   **5,1 V** anzeigt. Ein Modul mit festen 5 V braucht keine Einstellung; miss trotzdem nach.
-3. Markiere das Trimmpoti mit einem Farb- oder Nagellacktupfer, damit es nicht versehentlich
-   verstellt wird.
+1. Miss den Widerstand von jedem CC-Pin (falls zugänglich) nach GND: etwa
+   5,1 kΩ. Ohne diese Widerstände schaltet ein USB-C-Netzteil keine Spannung
+   auf.
+2. Stecke die Buchse in das USB-C-Netzteil und miss zwischen der roten
+   (VBUS) und der schwarzen (GND) Leitung: etwa 5 V. Markiere die Leitungen,
+   wenn die Farben unklar sind.
 
-### 3.3 Echtzeituhr
+### 3.2 Echtzeituhr
 
 Der DS3231 hält die Uhrzeit, solange das Gerät vom Strom getrennt ist; das Gerät hat
 im DJ-Netzwerk kein Internet.
@@ -141,23 +131,22 @@ im DJ-Netzwerk kein Internet.
 2. Setze die CR2032 ein.
 3. Das Modul wird später über den Pi getestet (`/dev/rtc0`, I2C-Adresse 0x68).
 
-### 3.4 Thermodrucker
+### 3.3 Thermodrucker
 
-1. Lege eine Papierrolle ein, wie am Drucker abgebildet.
-2. Verbinde den Stromanschluss des Druckers (oft mit VH und GND beschriftet) mit dem 9-V-Ausgang
-   des PD-Triggers.
-3. Die meisten dieser Drucker drucken eine Selbsttestseite, wenn beim Einschalten die
-   Vorschubtaste gehalten wird. Die Seite zeigt meist die eingestellte
-   **Baudrate**. Notiere sie; du trägst sie später in der Weboberfläche ein
-   (Standard in der Software: 9600).
-4. Notiere die Pin-Beschriftungen des Datensteckers (typischerweise RX, TX, GND, manchmal
-   DTR). Die Beschriftungen unterscheiden sich je nach Modell; maßgeblich ist das Datenblatt
-   des Druckers.
+1. Lade den Drucker und lege eine Papierrolle ein, wie in seiner Anleitung beschrieben.
+2. Drucke die Selbsttestseite des Druckers (meist: Vorschubtaste beim Einschalten
+   halten). Sie zeigt die Firmware und oft den unterstützten Befehlssatz; ESC/POS
+   ist Pflicht.
+3. Notiere, wie lange der Drucker ohne Benutzung eingeschaltet bleibt und ob er sich
+   abschaltet, während er an USB-Strom hängt. Hat dein Modell eine
+   Auto-Aus-Einstellung, schalte sie aus oder wähle die längste Zeit.
 
-Der Drucker zieht beim Drucken dunkler Flächen kurze Spitzen von 1,5–2,5 A. Verwende
-für seine Versorgung Leitungen von mindestens 0,5 mm² (AWG 20).
+**UNGETESTET:** Wie der Drucker am Pi erscheint (`/dev/usb/lp0` oder
+`/dev/ttyACM0`) und ob sein Ladestrom für den USB-Anschluss des HATs in Ordnung ist,
+wird im Meilenstein M2 geklärt
+([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
 
-### 3.5 Taster und LED-Ring
+### 3.4 Taster und LED-Ring
 
 Ein beleuchteter Taster hat zwei getrennte Teile: die Schaltkontakte und den LED-Ring.
 
@@ -165,36 +154,30 @@ Ein beleuchteter Taster hat zwei getrennte Teile: die Schaltkontakte und den LED
    das bei gedrücktem Taster Durchgang hat (oft mit C und NO beschriftet). Der
    NC-Kontakt wird nicht benutzt.
 2. Finde die LED-Kontakte (oft mit + und − markiert) und verbinde sie kurz mit
-   9 V: Der Ring muss leuchten. Ein Ring für 12 V mit eingebautem Vorwiderstand
-   läuft an 9 V etwas dunkler, das ist gewollt. Ein Ring für 5 V oder
-   ohne eingebauten Vorwiderstand braucht einen zusätzlichen Vorwiderstand.
+   5 V: Der Ring muss leuchten. Ein Ring für 5 V oder 6 V mit eingebautem
+   Vorwiderstand ist richtig. Ein Ring ohne eingebauten Vorwiderstand braucht
+   einen zusätzlichen Vorwiderstand; ein 12-V-Ring bleibt sehr dunkel.
 
 ## 4. Stromversorgung verdrahten
 
-Alle Massen werden zu **einer gemeinsamen Masse** verbunden: PD-Trigger, Step-down-Wandler,
-Drucker, Pi und der Source-Anschluss des MOSFETs.
+Alle Massen werden zu **einer gemeinsamen Masse** verbunden: USB-C-Buchse, Pi und der
+Source-Anschluss des MOSFETs.
 
 ```mermaid
 flowchart LR
-    PSU[USB-C-PD-Netzteil<br/>9 V ≥ 3 A] -->|USB-C| PD[PD-Trigger<br/>fest 9 V]
-    PD -->|9 V| CAP[1000 µF] --> PRN[Thermodrucker<br/>VH / GND]
-    PD -->|9 V| BUCK[Step-down<br/>9 V → 5 V]
-    PD -->|9 V| LEDP[LED-Ring +]
-    BUCK -->|5,1 V| PI[Raspberry Pi<br/>Pin 2 5 V, Pin 6 GND]
+    PSU[USB-C-Netzteil<br/>5 V ≥ 3 A] -->|USB-C| SOCK[USB-C-Einbaubuchse]
+    SOCK -->|5 V| PI[Raspberry Pi<br/>Pin 2 5 V, Pin 6 GND]
+    SOCK -->|5 V| LEDP[LED-Ring +]
 ```
 
-1. **Drucker:** 9 V und GND vom PD-Trigger an den Stromanschluss des Druckers.
-   Löte den 1000-µF-Elko direkt am Stromanschluss des Druckers an:
-   der **Minusstreifen an GND**, das andere Bein an 9 V. Ein falsch gepolter Elko
-   kann platzen.
-2. **Step-down-Wandler:** Eingang an 9 V und GND des PD-Triggers.
-3. **LED-Ring Plus:** an 9 V. Die Minusseite des Rings wird vom
+1. **LED-Ring Plus:** an 5 V der Buchse. Die Minusseite des Rings wird vom
    MOSFET geschaltet (Abschnitt 5).
-4. **Schließe den Pi noch nicht an.** Seine Versorgung (Pin 2 = 5 V, Pin 6 = GND) kommt
-   zuletzt, nach der Prüfung in Abschnitt 6.
+2. **Schließe den Pi noch nicht an.** Seine Versorgung (Pin 2 = 5 V, Pin 6 = GND) kommt
+   zuletzt, nach der Prüfung in Abschnitt 6. Verwende Leitungen von mindestens 0,5 mm²
+   (AWG 20); der Ladestrom des Druckers fließt ebenfalls darüber.
 
-Versorge den Pi nie über seinen eigenen Micro-USB-Anschluss, solange er mit dem
-Step-down-Wandler verdrahtet ist.
+Versorge den Pi nie über seinen eigenen Micro-USB-Anschluss, solange er mit der
+USB-C-Buchse verdrahtet ist.
 
 ## 5. Signale verdrahten
 
@@ -205,43 +188,27 @@ Referenz: [hardware/wiring.md](../hardware/wiring.md).
 
 | Was | Pi-Pin | GPIO | Wohin |
 | --- | ---: | --- | --- |
-| Druckerdaten aus | 8 | GPIO14 (TXD) | Drucker-RX |
-| Druckerdaten ein | 10 | GPIO15 (RXD) | Drucker-TX über Spannungsteiler |
 | Taster | 11 | GPIO17 | Tasterkontakt; anderer Kontakt an GND |
 | LED-Ring | 12 | GPIO18 | 100 Ω → MOSFET-Gate |
 | RTC-Daten | 3 | GPIO2 (SDA) | DS3231 SDA |
 | RTC-Takt | 5 | GPIO3 (SCL) | DS3231 SCL |
 | RTC-Versorgung | 1 | 3,3 V | DS3231 VCC |
 | Masse | 6, 9, 14 | GND | Gemeinsame Masse |
-| Pi-Versorgung | 2 | 5 V | Ausgang des Step-down-Wandlers (5,1 V) |
+| Pi-Versorgung | 2 | 5 V | VBUS der USB-C-Buchse |
 
 ### 5.1 Ethernet/USB-HAT
 
-Der Waveshare-HAT sitzt **unter** dem Pi Zero und kontaktiert dessen USB-Testpads
+Der Waveshare-HAT (B) sitzt **unter** dem Pi Zero und kontaktiert dessen USB-Testpads
 mit Federkontaktstiften (Pogo-Pins); er benutzt die GPIO-Leiste nicht.
 
 1. Verschraube Pi und HAT mit den M2.5-Abstandshaltern, die dem HAT beiliegen,
    sodass die Pogo-Pins gleichmäßig auf die Pads drücken.
 2. Verbinde die RJ45-Einbaudurchführung mit der Netzwerkbuchse des HATs.
 
-### 5.2 Datenleitung zum Drucker (UART)
+### 5.2 Drucker
 
-1. Pi-Pin 8 (TXD) → Drucker-**RX**.
-2. Drucker-**TX** → Spannungsteiler → Pi-Pin 10 (RXD). Der Teiler schützt den
-   3,3-V-Eingang des Pi vor dem 5-V-Signal des Druckers:
-
-   ```text
-   Drucker-TX ──[ 10 kΩ ]──┬──── Pi-Pin 10 (RXD)
-                           │
-                        [ 20 kΩ ]
-                           │
-                          GND
-   ```
-
-3. Daten-GND des Druckers → gemeinsame Masse.
-
-Hat der Drucker einen DTR- oder Busy-Pin, lass ihn unbeschaltet; die Software
-funktioniert auch ohne.
+Stecke das USB-Kabel des Druckers in einen der USB-A-Anschlüsse des HATs. Mehr ist
+nicht nötig: Daten und Laden laufen über dieses Kabel.
 
 ### 5.3 Taster
 
@@ -252,11 +219,11 @@ Ein Widerstand ist nicht nötig: Die Software schaltet den internen Pull-up des 
 
 ### 5.4 LED-Ring mit MOSFET
 
-Der Pi kann einen 9-V-LED-Ring nicht direkt treiben. Der MOSFET schaltet die Minusseite
+Ein GPIO-Pin kann den LED-Ring nicht direkt treiben. Der MOSFET schaltet die Minusseite
 des Rings; der Pi steuert den MOSFET und dimmt den Ring per PWM.
 
 ```text
-9 V ────────────── LED-Ring +
+5 V ────────────── LED-Ring +
                    LED-Ring − ──── MOSFET-Drain
 Pi-Pin 12 ──[100 Ω]──┬────────── MOSFET-Gate
                      │
@@ -284,32 +251,30 @@ bei 3,3 V in Ordnung.
 
 Ziehe das Netzteil ab und gehe diese Liste mit dem Multimeter durch:
 
-- [ ] Kein Durchgang zwischen 9 V und GND.
 - [ ] Kein Durchgang zwischen 5 V (Pin 2) und GND.
-- [ ] Keine Verbindung zwischen der 9-V-Schiene und irgendeinem Pi-Pin.
-- [ ] Polarität des Elkos: Minusstreifen an GND.
-- [ ] Spannungsteiler: 10 kΩ auf der Druckerseite, 20 kΩ nach GND.
+- [ ] 5 V der Buchse an Pin 2, GND an Pin 6 – nicht vertauscht.
 - [ ] RTC an 3,3 V (Pin 1), nicht an 5 V.
 - [ ] Der Micro-USB-Stromanschluss des Pi ist frei.
 
-Stecke dann das Netzteil **ohne** microSD-Karte ein und miss erneut:
-9 V am Drucker, 5,1 V zwischen Pin 2 und Pin 6. Ohne Karte bootet der Pi nicht;
-dieser Schritt prüft nur die Spannungen. Ziehe das Netzteil wieder ab.
+Stecke dann das Netzteil **ohne** microSD-Karte ein und miss etwa
+5 V zwischen Pin 2 und Pin 6. Ohne Karte bootet der Pi nicht;
+dieser Schritt prüft nur die Spannung. Ziehe das Netzteil wieder ab.
 
 ## 7. Gehäuse
 
-Das Gehäuse ist noch nicht entworfen; es folgt nach dem ersten Hardware-Aufbau,
-wenn die Maße feststehen ([hardware/enclosure/](../hardware/enclosure/README.md)).
-Bis dahin baust du das Gerät auf einem Brett oder in einer fertigen Projektbox auf.
+Das Gehäuse ist in Arbeit ([hardware/enclosure/](../hardware/enclosure/README.md)).
+Bis es veröffentlicht ist, baust du das Gerät auf einem Brett oder in einer fertigen Projektbox auf.
 
 Anforderungen, wenn du ein eigenes entwirfst:
 
-- Ausschnitt für den Einbaudrucker mit Zugang zum Papierfach.
-- Loch für den Taster mit 16 oder 19 mm.
-- RJ45-Durchführung und USB-C-Eingang auf der Rückseite.
-- Abstandshalter für Pi + HAT, Halterung für Step-down-Wandler, PD-Trigger und RTC.
-- Belüftung für den Step-down-Wandler; keine Wärme in der Nähe des Papiers (Thermopapier
-  dunkelt bei Wärme nach).
+- Fach für den Drucker mit Platz für seinen USB-Stecker und einem Bonschlitz
+  über dem Papierausgang.
+- Werkzeuglos zu öffnender Deckel, sodass Papier, der Einschalter des Druckers und die
+  microSD-Karte erreichbar sind.
+- Loch für den 19-mm-Taster.
+- RJ45-Durchführung und USB-C-Buchse auf der Rückseite.
+- Abstandshalter für Pi + HAT, Halterung für die RTC und das MOSFET-Breakout.
+- Keine Wärme in der Nähe des Papiers (Thermopapier dunkelt bei Wärme nach).
 - Schraublöcher oder Kabelbinderschlitze für die Montage im DJ-Pult.
 - Druckbar ohne Stützstrukturen, z. B. in PETG.
 
@@ -456,7 +421,7 @@ heraus, siehe [Fehlersuche](#13-fehlersuche).
 
 | Seite | Was zu tun ist |
 | --- | --- |
-| Printer | Setze die **serial speed** auf die Baudrate von der Selbsttestseite (3.4). Papierbreite 58 mm. Drucke das **test pattern**; ist der Druck zu blass oder zu dunkel, stelle Heizzeit und Heizpunkte (heating time, heating dots) ein, speichere und teste erneut. |
+| Printer | Papierbreite 58 mm. Drucke das **test pattern**; ist der Druck zu blass oder zu dunkel, stelle Heizzeit und Heizpunkte (heating time, heating dots) ein, speichere und teste erneut. |
 | Receipt | Gestalte den Bon: Logo (PNG oder JPEG), Kopf- und Fußzeile, Trackfelder, optional ein QR-Code. Die Live-Vorschau zeigt das Ergebnis vor dem Speichern. Danach **test print**. |
 | Network | Füge dein Heim-WLAN als bekanntes Netzwerk hinzu, damit du das Gerät später ohne den Access Point konfigurieren kannst. Ändere das Passwort des Access Points, wenn du willst. |
 | System | Stelle die Uhr über den Browser, wenn das Gerät keinen Internetzugang hat; danach hält die RTC die Zeit. Exportiere die Einstellungen als Backup. |
@@ -519,12 +484,11 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
 
 | Problem | Wahrscheinliche Ursache und Abhilfe |
 | --- | --- |
-| Pi startet nicht, grüne LED bleibt aus | Keine 5 V an Pin 2: Prüfe den Ausgang des Step-down-Wandlers und den PD-Trigger (9 V?). |
-| Pi startet beim Drucken neu | Spannungseinbruch durch Druckerspitzen: Elko am Drucker fehlt oder ist falsch gepolt, Leitungen zu dünn, Netzteil unter 27 W oder ohne 9 V. |
-| Langer Druck druckt nichts | Drucker-TX/RX vertauscht, falsche Baudrate (Standard des Druckers weicht von 9600 ab), Daten-GND des Druckers fehlt, kein Papier. |
-| Druck zeigt zufällige Zeichen | Baudrate passt nicht: Stelle auf der Seite Printer den Wert von der Selbsttestseite ein. |
-| Druck zu blass | Erhöhe auf der Seite Printer die Heizzeit; prüfe die Versorgungsspannung unter Last. |
-| LED-Ring leuchtet nie | MOSFET-Pins vertauscht, Gate-Widerstand fehlt, Ring-Plus nicht an 9 V. |
+| Pi startet nicht, grüne LED bleibt aus | Keine 5 V an Pin 2: CC-Widerstände in der USB-C-Buchse fehlen, Leitungen vertauscht oder Netzteil aus. |
+| Pi startet beim Drucken oder Laden neu | Spannungseinbruch: Leitungen zu dünn, Netzteil unter 3 A. |
+| Langer Druck druckt nichts | Drucker ausgeschaltet oder Akku leer, USB-Kabel nicht im HAT, kein Papier. |
+| Druck zu blass | Erhöhe auf der Seite Printer die Heizzeit; lade den Drucker. |
+| LED-Ring leuchtet nie | MOSFET-Pins vertauscht, Gate-Widerstand fehlt, Ring-Plus nicht an 5 V, 12-V-Ring an 5 V. |
 | LED-Ring immer an | MOSFET-Drain und -Source vertauscht, oder der MOSFET ist defekt. |
 | Taster tut nichts | Kontakt an NC statt NO, oder nicht mit Pin 11 / GND verbunden. |
 | Falsche Uhrzeit nach dem Einschalten | RTC-Batterie leer oder fehlt, Ladediode nicht entfernt (Batterie entladen), SDA/SCL vertauscht. Stelle die Uhr auf der Seite System. |

@@ -17,6 +17,5 @@ Step-by-step assembly, image build and first setup: [build guide](../docs/build-
 
 Status: planned, not yet built. The first build happens in milestone M2.
 
-Building and operating the device is at your own risk. The printer draws high
-peak currents; use a proper power supply and keep the paper compartment away
-from heat sources.
+Building and operating the device is at your own risk. Use a proper power
+supply, and keep the printer's battery and the paper away from heat sources.

@@ -5,7 +5,7 @@
 | Milestone | Software | On hardware |
 | --- | --- | --- |
 | M1 Simulation | done | — |
-| M2 Printing on real hardware | done (ESC/POS over UART, button, LED, RTC) | open |
+| M2 Printing on real hardware | done (ESC/POS over UART, button, LED, RTC); USB transport open | open |
 | M3 Operation with CDJ-900NXS | done (listener, service, test protocol) | open |
 | M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | open |
 | M5 Robust image | done (image configuration, signed updates, boot guard) | open |
@@ -42,7 +42,8 @@ mixer, track just started, no metadata.
 
 Milestone: [M2](https://github.com/FilHouston/track-id-printer/milestone/2) · first issue: [#2](https://github.com/FilHouston/track-id-printer/issues/2)
 
-- ESC/POS raster output over UART; band size and speed measured.
+- ESC/POS raster output to the USB printer (ADR 0017); band size and speed
+  measured.
 - Button and breathing LED ring on GPIO; DS3231 time.
 - First wiring built and documented in `hardware/`.
 

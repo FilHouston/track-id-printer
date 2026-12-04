@@ -19,8 +19,8 @@ tools, wiring, image build, flashing, first setup and use at the DJ booth.
 > an [issue](https://github.com/FilHouston/track-id-printer/issues) – that is
 > exactly the information the open milestones need.
 
-Building and operating the device is at your own risk. The printer draws high
-peak currents, and a wiring mistake on the 9 V rail can destroy the Raspberry Pi.
+Building and operating the device is at your own risk. A wiring mistake on the
+5 V supply can destroy the Raspberry Pi.
 
 ## Contents
 
@@ -40,16 +40,16 @@ peak currents, and a wiring mistake on the 9 V rail can destroy the Raspberry Pi
 
 ## 1. What you will build
 
-A small box with a 58 mm thermal printer in the front panel, one illuminated
-button, a network socket and a USB-C power input on the back. Inside:
+A small box with a battery-powered 58 mm receipt printer under a magnetic lid,
+one illuminated button on the front, a network socket and a USB-C power input
+on the back. Inside:
 
 ```mermaid
 flowchart LR
-    PSU[USB-C PD power supply] --> PD[PD trigger 9 V]
-    PD --> PRN[Thermal printer]
-    PD --> BUCK[Step-down 9 V → 5 V] --> PI[Raspberry Pi Zero 2 W<br/>+ Ethernet/USB HAT]
-    PD --> LED[LED ring of the button]
-    PI -->|UART| PRN
+    PSU[USB-C power supply 5 V] --> SOCK[USB-C panel socket]
+    SOCK --> PI[Raspberry Pi Zero 2 W<br/>+ Ethernet/USB HAT]
+    SOCK --> LED[LED ring of the button]
+    PI -->|USB: data + charging| PRN[Battery receipt printer]
     PI -->|GPIO| BTN[Button + LED ring]
     PI -->|I2C| RTC[DS3231 real-time clock]
     PI -->|Ethernet| SW[DJ network switch]
@@ -67,34 +67,32 @@ flowchart LR
 
 ### Parts
 
-The full list with specifications and example prices (about 133 EUR) is in
+The full list with specifications and example prices (about 137 EUR) is in
 [hardware/bom.md](../hardware/bom.md). In short:
 
 | # | Part | Note |
 | ---: | --- | --- |
 | 1 | Raspberry Pi Zero 2 WH | "H" = GPIO header already soldered |
-| 2 | Waveshare ETH/USB HUB HAT | Ethernet port for the DJ network |
+| 2 | Waveshare ETH/USB HUB HAT (B) | Ethernet port for the DJ network, USB port for the printer |
 | 3 | microSD card 16–32 GB | High-endurance type preferred |
-| 4 | 58 mm panel-mount thermal printer, TTL serial, ESC/POS | e.g. QR701, QR204 or compatible |
-| 5 | 57 mm thermal paper rolls | Check the maximum roll diameter of your printer |
-| 6 | Illuminated push button 16 or 19 mm, momentary, LED ring 12 V | |
-| 7–8 | DS3231 RTC module + CR2032 cell | Non-charging variant, see [3.3](#33-real-time-clock) |
-| 9 | USB-C PD trigger, fixed 9 V, ≥ 2 A | |
-| 10 | Step-down converter 9 V → 5 V, ≥ 2.5 A | Adjustable or fixed 5 V |
-| 11 | Logic-level N-channel MOSFET, 100 Ω and 100 kΩ resistors | Switches the LED ring |
-| 12 | 10 kΩ and 20 kΩ resistors, 1000 µF / 16 V capacitor | Level divider and supply buffer |
-| 13 | USB-C power supply with Power Delivery, 9 V ≥ 3 A | 27–30 W |
-| 14 | RJ45 panel feed-through | |
-| 15 | Enclosure | 3D printed, see [7](#7-enclosure) |
-| 16 | Wire, connectors, M2.5 standoffs and screws, heat-set inserts | |
+| 4 | Battery-powered 58 mm receipt printer with USB, ESC/POS | Reference model Netum NT-1809DD |
+| 5 | 57 mm thermal paper rolls | At most 40 mm diameter |
+| 6 | Illuminated push button 19 mm, momentary, LED ring 5 V or 6 V | |
+| 7–8 | DS3231 RTC module + CR2032 cell | Non-charging variant, see [3.2](#32-real-time-clock) |
+| 9 | USB-C panel socket with CC resistors | See [3.1](#31-usb-c-panel-socket) |
+| 10 | Logic-level N-channel MOSFET, 100 Ω and 100 kΩ resistors | Switches the LED ring |
+| 11 | USB-C power supply, 5 V ≥ 3 A | |
+| 12 | USB cable from USB-A to the printer | Short; often supplied with the printer |
+| 13 | RJ45 panel feed-through | |
+| 14 | Enclosure | 3D printed, see [7](#7-enclosure) |
+| 15 | Wire, connectors, M2.5 standoffs and screws, heat-set inserts, magnets | |
 
 You also need a network cable to the DJ switch.
 
 ### Tools
 
 - Soldering iron, solder, side cutter, wire stripper, heat-shrink tubing
-- Multimeter (voltage and continuity) – required, not optional
-- Small screwdriver for the trimmer of the step-down converter
+- Multimeter (voltage, resistance and continuity) – required, not optional
 - 3D printer (or a print service) for the enclosure
 - For the software: a Linux computer (x86-64 or ARM) with Docker, git,
   Python 3.11 or newer and a microSD card reader. On an x86-64 computer also
@@ -107,27 +105,19 @@ You also need a network cable to the DJ switch.
 Test every part on its own before anything is connected to the Pi. A fault
 found here costs minutes; found later, it can cost the Pi.
 
-### 3.1 USB-C PD trigger
-
-1. Plug the PD trigger into the USB-C power supply.
-2. Measure the output: it must show about 9 V. Some triggers have a solder
-   jumper or a small switch for the voltage; set it to 9 V.
-3. If you measure 5 V, the power supply does not offer 9 V or the trigger is
-   not set correctly. Do not continue until you see 9 V.
-
-### 3.2 Step-down converter
+### 3.1 USB-C panel socket
 
 The Pi is fed directly through header pin 2. That bypasses its input
-protection, so the voltage must be right **before** the Pi is connected.
+protection, so the socket must deliver clean 5 V with the right polarity.
 
-1. Connect the converter input to the 9 V output of the PD trigger
-   (observe polarity).
-2. Without a load, measure the output and turn the trimmer until it reads
-   **5.1 V**. A fixed 5 V module needs no adjustment; still measure it.
-3. Mark the trimmer with a dot of paint or nail polish so it is not moved by
-   accident.
+1. Measure the resistance from each CC pin (if accessible) to GND: about
+   5.1 kΩ. Without these resistors a USB-C power supply switches no voltage
+   on.
+2. Plug the socket into the USB-C power supply and measure between the red
+   (VBUS) and black (GND) lead: about 5 V. Mark the leads if their colours are
+   unclear.
 
-### 3.3 Real-time clock
+### 3.2 Real-time clock
 
 The DS3231 keeps the time while the device is unplugged; the device has no
 internet on the DJ network.
@@ -139,23 +129,22 @@ internet on the DJ network.
 2. Insert the CR2032.
 3. The module is tested later through the Pi (`/dev/rtc0`, I2C address 0x68).
 
-### 3.4 Thermal printer
+### 3.3 Thermal printer
 
-1. Insert a paper roll as shown on the printer.
-2. Connect the printer's power input (often labelled VH and GND) to the 9 V
-   output of the PD trigger.
-3. Most of these printers print a self-test page when the feed button is held
-   while the power is switched on. The page usually shows the configured
-   **baud rate**. Note it; you will enter it in the web interface later
-   (default in the software: 9600).
-4. Note the pin labels of the data connector (typically RX, TX, GND, sometimes
-   DTR). Labels differ between models; the printer's data sheet is the
-   reference.
+1. Charge the printer and insert a paper roll as shown in its manual.
+2. Print the printer's self-test page (usually: hold the feed button while
+   switching it on). It shows the firmware and often the supported command
+   set; ESC/POS is required.
+3. Note how long the printer stays on without use and whether it switches off
+   while it is connected to USB power. If your model has an auto-off setting,
+   switch it off or set the longest time.
 
-The printer draws short peaks of 1.5–2.5 A while printing dark areas. Use
-wires of at least 0.5 mm² (AWG 20) for its supply.
+**UNTESTED:** how the printer appears on the Pi (`/dev/usb/lp0` or
+`/dev/ttyACM0`) and whether its charging current is fine for the HAT's USB
+port is determined in milestone M2
+([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
 
-### 3.5 Button and LED ring
+### 3.4 Button and LED ring
 
 An illuminated button has two separate parts: the switch contacts and the LED
 ring.
@@ -164,36 +153,30 @@ ring.
    that connects while the button is pressed (often labelled C and NO). The
    NC contact is not used.
 2. Find the LED contacts (often marked + and −) and briefly connect them to
-   9 V: the ring must light up. A ring rated for 12 V with a built-in resistor
-   runs at 9 V slightly dimmer, which is intended. A ring rated for 5 V or
-   without a built-in resistor needs an additional series resistor.
+   5 V: the ring must light up. A ring rated for 5 V or 6 V with a built-in
+   resistor is right. A ring without a built-in resistor needs an additional
+   series resistor; a 12 V ring stays very dim.
 
 ## 4. Wire the power supply
 
-All grounds are connected to **one common ground**: PD trigger, step-down
-converter, printer, Pi and the MOSFET source.
+All grounds are connected to **one common ground**: USB-C socket, Pi and the
+MOSFET source.
 
 ```mermaid
 flowchart LR
-    PSU[USB-C PD power supply<br/>9 V ≥ 3 A] -->|USB-C| PD[PD trigger<br/>fixed 9 V]
-    PD -->|9 V| CAP[1000 µF] --> PRN[Thermal printer<br/>VH / GND]
-    PD -->|9 V| BUCK[Step-down<br/>9 V → 5 V]
-    PD -->|9 V| LEDP[LED ring +]
-    BUCK -->|5.1 V| PI[Raspberry Pi<br/>pin 2 5 V, pin 6 GND]
+    PSU[USB-C power supply<br/>5 V ≥ 3 A] -->|USB-C| SOCK[USB-C panel socket]
+    SOCK -->|5 V| PI[Raspberry Pi<br/>pin 2 5 V, pin 6 GND]
+    SOCK -->|5 V| LEDP[LED ring +]
 ```
 
-1. **Printer:** 9 V and GND from the PD trigger to the printer's power input.
-   Solder the 1000 µF capacitor directly at the printer's power connector:
-   the **minus stripe to GND**, the other leg to 9 V. A reversed electrolytic
-   capacitor can burst.
-2. **Step-down converter:** input from 9 V and GND of the PD trigger.
-3. **LED ring plus:** to 9 V. The minus side of the ring is switched by the
-   MOSFET (section 5).
-4. **Do not connect the Pi yet.** Its supply (pin 2 = 5 V, pin 6 = GND) comes
-   last, after the check in section 6.
+1. **LED ring plus:** to 5 V of the socket. The minus side of the ring is
+   switched by the MOSFET (section 5).
+2. **Do not connect the Pi yet.** Its supply (pin 2 = 5 V, pin 6 = GND) comes
+   last, after the check in section 6. Use wires of at least 0.5 mm²
+   (AWG 20); the printer's charging current flows through them as well.
 
 Never power the Pi through its own micro-USB port while it is wired to the
-step-down converter.
+USB-C socket.
 
 ## 5. Wire the signals
 
@@ -204,43 +187,27 @@ reference: [hardware/wiring.md](../hardware/wiring.md).
 
 | What | Pi pin | GPIO | To |
 | --- | ---: | --- | --- |
-| Printer data out | 8 | GPIO14 (TXD) | Printer RX |
-| Printer data in | 10 | GPIO15 (RXD) | Printer TX via voltage divider |
 | Button | 11 | GPIO17 | Button contact; other contact to GND |
 | LED ring | 12 | GPIO18 | 100 Ω → MOSFET gate |
 | RTC data | 3 | GPIO2 (SDA) | DS3231 SDA |
 | RTC clock | 5 | GPIO3 (SCL) | DS3231 SCL |
 | RTC supply | 1 | 3.3 V | DS3231 VCC |
 | Ground | 6, 9, 14 | GND | Common ground |
-| Pi supply | 2 | 5 V | Step-down output (5.1 V) |
+| Pi supply | 2 | 5 V | USB-C socket VBUS |
 
 ### 5.1 Ethernet/USB HAT
 
-The Waveshare HAT sits **under** the Pi Zero and contacts its USB test pads
-with spring (pogo) pins; it does not use the GPIO header.
+The Waveshare HAT (B) sits **under** the Pi Zero and contacts its USB test
+pads with spring (pogo) pins; it does not use the GPIO header.
 
 1. Screw the Pi and the HAT together with the M2.5 standoffs supplied with the
    HAT, so that the pogo pins press evenly on the pads.
 2. Connect the RJ45 panel feed-through to the HAT's network socket.
 
-### 5.2 Printer data line (UART)
+### 5.2 Printer
 
-1. Pi pin 8 (TXD) → printer **RX**.
-2. Printer **TX** → voltage divider → Pi pin 10 (RXD). The divider protects the
-   3.3 V input of the Pi from the 5 V signal of the printer:
-
-   ```text
-   Printer TX ──[ 10 kΩ ]──┬──── Pi pin 10 (RXD)
-                           │
-                        [ 20 kΩ ]
-                           │
-                          GND
-   ```
-
-3. Printer data GND → common ground.
-
-If the printer has a DTR or busy pin, leave it unconnected; the software
-works without it.
+Connect the printer's USB cable to one of the HAT's USB-A ports. That is all:
+data and charging run over this cable.
 
 ### 5.3 Button
 
@@ -251,11 +218,11 @@ No resistor is needed: the software switches on the Pi's internal pull-up.
 
 ### 5.4 LED ring with MOSFET
 
-The Pi cannot drive a 9 V LED ring directly. The MOSFET switches the ring's
+A GPIO pin cannot drive the LED ring directly. The MOSFET switches the ring's
 minus side; the Pi controls the MOSFET and dims the ring with PWM.
 
 ```text
-9 V ────────────── LED ring +
+5 V ────────────── LED ring +
                    LED ring − ──── MOSFET drain
 Pi pin 12 ──[100 Ω]──┬────────── MOSFET gate
                      │
@@ -283,32 +250,31 @@ fine at 3.3 V.
 
 Unplug the power supply and go through this list with the multimeter:
 
-- [ ] No continuity between 9 V and GND.
 - [ ] No continuity between 5 V (pin 2) and GND.
-- [ ] No connection between the 9 V rail and any Pi pin.
-- [ ] Capacitor polarity: minus stripe on GND.
-- [ ] Voltage divider: 10 kΩ on the printer side, 20 kΩ to GND.
+- [ ] 5 V from the socket on pin 2, GND on pin 6 – not swapped.
 - [ ] RTC on 3.3 V (pin 1), not on 5 V.
 - [ ] The micro-USB power port of the Pi is free.
 
-Then plug in the power supply **without** the microSD card and measure again:
-9 V at the printer, 5.1 V between pin 2 and pin 6. Without a card the Pi does
-not boot; this step only checks the voltages. Unplug again.
+Then plug in the power supply **without** the microSD card and measure about
+5 V between pin 2 and pin 6. Without a card the Pi does not boot; this step
+only checks the voltage. Unplug again.
 
 ## 7. Enclosure
 
-The enclosure has not been designed yet; it follows after the first hardware
-build, when the dimensions are fixed ([hardware/enclosure/](../hardware/enclosure/README.md)).
-Until then, build the device on a board or in a ready-made project box.
+The enclosure is in progress ([hardware/enclosure/](../hardware/enclosure/README.md)).
+Until it is published, build the device on a board or in a ready-made project
+box.
 
 Requirements if you design your own:
 
-- Cut-out for the panel-mount printer with access to the paper compartment.
-- Hole for the 16 or 19 mm button.
-- RJ45 feed-through and USB-C input on the back.
-- Standoffs for Pi + HAT, mounting for step-down converter, PD trigger and RTC.
-- Ventilation for the step-down converter; no heat near the paper (thermal
-  paper darkens with heat).
+- Compartment for the printer with room for its USB plug, and a receipt slot
+  above the paper exit.
+- Lid without tools, so paper, the printer's power switch and the microSD
+  card are reachable.
+- Hole for the 19 mm button.
+- RJ45 feed-through and USB-C socket on the back.
+- Standoffs for Pi + HAT, mounting for the RTC and the MOSFET breakout.
+- No heat near the paper (thermal paper darkens with heat).
 - Screw holes or cable-tie slots for mounting in a DJ booth.
 - Printable without supports, e.g. in PETG.
 
@@ -455,7 +421,7 @@ comes out, see [troubleshooting](#13-troubleshooting).
 
 | Page | What to do |
 | --- | --- |
-| Printer | Set the **serial speed** to the baud rate from the self-test page (3.4). Paper width 58 mm. Print the **test pattern**; if the print is too faint or too dark, set heating time and heating dots, save, test again. |
+| Printer | Paper width 58 mm. Print the **test pattern**; if the print is too faint or too dark, set heating time and heating dots, save, test again. |
 | Receipt | Design the receipt: logo (PNG or JPEG), header and footer, track fields, optional QR code. The live preview shows the result before saving. Then **test print**. |
 | Network | Add your home Wi-Fi as a known network, so you can configure the device later without the access point. Change the access point password if you like. |
 | System | Set the clock from the browser if the device has no internet access; after that the RTC keeps the time. Export the settings as a backup. |
@@ -518,12 +484,11 @@ Details: [README – Safety promise](../README.md#safety-promise).
 
 | Problem | Likely cause and fix |
 | --- | --- |
-| Pi does not start, green LED stays off | No 5 V at pin 2: check the step-down output and the PD trigger (9 V?). |
-| Pi restarts while printing | Voltage drop from printer peaks: capacitor at the printer missing or reversed, wires too thin, power supply below 27 W or without 9 V. |
-| Long press prints nothing | Printer TX/RX swapped, wrong baud rate (printer default differs from 9600), printer data GND missing, no paper. |
-| Print shows random characters | Baud rate does not match: set the value from the self-test page on the Printer page. |
-| Print too faint | Increase heating time on the Printer page; check the supply voltage under load. |
-| LED ring never lights | MOSFET pins swapped, gate resistor missing, ring plus not on 9 V. |
+| Pi does not start, green LED stays off | No 5 V at pin 2: CC resistors missing in the USB-C socket, leads swapped, or power supply off. |
+| Pi restarts while printing or charging | Voltage drop: wires too thin, power supply below 3 A. |
+| Long press prints nothing | Printer switched off or battery empty, USB cable not in the HAT, no paper. |
+| Print too faint | Increase heating time on the Printer page; charge the printer. |
+| LED ring never lights | MOSFET pins swapped, gate resistor missing, ring plus not on 5 V, 12 V ring at 5 V. |
 | LED ring always on | MOSFET drain and source swapped, or the MOSFET is defective. |
 | Button does nothing | Contact on NC instead of NO, or not connected to pin 11 / GND. |
 | Wrong time after power-up | RTC battery empty or missing, charging diode not removed (battery drained), SDA/SCL swapped. Set the clock on the System page. |
