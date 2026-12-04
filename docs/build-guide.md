@@ -369,19 +369,23 @@ The application and its Python dependencies go onto the data partition as
 wheels for 64-bit ARM and Python 3.11 (the system Python of Bookworm).
 `gpiozero` and `lgpio` must **not** be included; the image provides them.
 
-The project does not document this step yet (it belongs to the release process
-that is still to be written). One way that should work, **UNTESTED**, uses an
-ARM container through qemu:
-
 ```sh
-docker run --rm --platform linux/arm64 -v "$PWD":/src -w /src \
-    python:3.11-slim-bookworm \
-    pip wheel --wheel-dir /src/build/wheelhouse .
+image/scripts/build-wheelhouse.sh
 ```
 
-Afterwards `build/wheelhouse/` must contain a `track_id_printer-….whl` and one
-wheel each for Flask, Pillow, pyserial, segno, waitress and their
-dependencies.
+On a 64-bit ARM computer with Python 3.11 the script uses pip directly; on any
+other computer it runs pip in the public container image
+`python:3.11-slim-bookworm` for ARM (Docker with `qemu-user-static`, see
+[tools](#tools)). The result lands in `build/wheelhouse/` and is checked
+automatically: every wheel must fit the image, and the application wheel must
+be there exactly once.
+
+Alternatively, download the artifact `wheelhouse-aarch64-cp311` of the latest
+successful run of the
+[Wheelhouse workflow](https://github.com/FilHouston/track-id-printer/actions/workflows/wheelhouse.yml)
+(a GitHub account is needed to download artifacts) and unpack it to
+`build/wheelhouse/`. The workflow builds the same wheels on GitHub-hosted ARM
+runners and tests that they install and start.
 
 ### 8.5 Add the data partition
 

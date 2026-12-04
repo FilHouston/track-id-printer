@@ -73,5 +73,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accepts signed updates; an nftables guard drops forbidden traffic on Ethernet.
 - Build guide from parts to first receipt (`docs/build-guide.md`) and German
   translations of the README and the build guide.
+- `image/scripts/build-wheelhouse.sh` and `check-wheelhouse.py` build and check
+  the wheels for the device; the workflow `wheelhouse.yml` builds them on
+  GitHub-hosted ARM runners, tests an offline install and publishes them as an
+  artifact. CI reminds about German translations when only the English
+  document changed.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

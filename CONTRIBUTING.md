@@ -14,7 +14,8 @@ running DJ set. Changes that weaken an invariant will not be merged.
   The only exceptions are the German translations `README.de.md` and
   `docs/build-guide.de.md`. The English version is authoritative; when you
   change `README.md` or `docs/build-guide.md`, update the German file in the
-  same pull request or say in the pull request that it needs updating.
+  same pull request or say in the pull request that it needs updating. CI
+  posts a warning (never a failure) when only the English file changed.
 - Never commit manufacturer data: no firmware, no memory or network dumps of
   proprietary software, no real `export.pdb` files or music libraries. Test
   fixtures are generated synthetically by code in `tests/`.
