@@ -222,3 +222,29 @@ raises `min_version` in the manifest.
   the start.
 - **Installing wheels into the running environment:** impossible on a
   read-only root, and not atomic on the data partition.
+
+## Implementation notes
+
+The prototype (`src/track_id_printer/update/`) follows the decision. Where the
+text left a gap or could not be followed literally:
+
+- **Key selection.** The signature must be verified before the manifest is
+  parsed, but `key_id` is inside the manifest. The verifier therefore tries
+  every key in the keys directory (`<key_id>.pem`, at most eight) and then
+  requires that the manifest names the key that verified.
+- **Order of the size and space checks.** The free-space check needs the
+  sizes from the manifest, so it runs after the signature and manifest
+  checks and before the payload is read.
+- **State before the switch.** The update writes `previous`, then the state
+  `trial` (counter 0), then replaces `current`. A crash in between leaves a
+  harmless trial of the old release instead of an untracked new one. Releases
+  other than `current` and `previous` are removed right after the switch, so
+  at most three exist while an update runs and two afterwards.
+- **First installation.** Without a `current` release there is nothing to fall
+  back to, so no trial is started; the state is `confirmed`.
+- **Guard.** `update/state.py` holds the decision functions and the file
+  handling in the standard library only. The guard on the read-only root has
+  to carry its own copy (vendored or mirrored), because it must not import
+  code from the data partition.
+- **Self-check.** `apply` runs `python -m track_id_printer --self-check` by
+  default; the option itself is not part of the application yet.
