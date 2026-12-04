@@ -30,7 +30,10 @@ classifiers = [
 ]
 # Runtime dependencies are added together with the code that needs them.
 # Every addition must be listed in docs/licenses.md first.
-dependencies = []
+dependencies = [
+  "Pillow>=11.0",
+  "segno>=1.6",
+]
 
 [project.optional-dependencies]
 dev = [
