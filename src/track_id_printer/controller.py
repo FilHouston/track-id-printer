@@ -9,6 +9,12 @@ selection rule (ADR 0013), renders the receipt and sends it to a printer. It
 has no clock of its own: the caller passes ``now`` (seconds, same origin as the
 source) and a wall-clock function supplies the time printed on the receipt. The
 simulation and the real device use the same controller.
+
+The played-track history for the tracklist receipt is fed from the snapshots
+the controller reads anyway: every press evaluates one, and the service calls
+:meth:`PrintController.observe` once per tick, so that playing time is counted
+between presses. :meth:`PrintController.press_tracklist` is the action of the
+double press.
 """
 
 from __future__ import annotations
@@ -16,8 +22,9 @@ from __future__ import annotations
 import enum
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from track_id_printer.history import HistoryEntry, TrackHistory
 from track_id_printer.printer import ReceiptPrinter
 from track_id_printer.selection import (
     SelectionInput,
@@ -26,10 +33,22 @@ from track_id_printer.selection import (
     select_tracks,
 )
 from track_id_printer.sources import EnrichedDeck, SourceSnapshot, TrackSource, to_selection_inputs
-from track_id_printer.ticket import ReceiptContent, ReceiptLayout, ReceiptTrack, render_receipt
+from track_id_printer.ticket import (
+    MAX_TRACKLIST_LENGTH,
+    MIN_TRACKLIST_LENGTH,
+    ReceiptContent,
+    ReceiptLayout,
+    ReceiptTrack,
+    TracklistEntry,
+    render_receipt,
+    render_tracklist,
+)
 
 DEFAULT_COOLDOWN_S = 10.0
 """Seconds after a print during which the button is ignored (ADR 0013)."""
+
+DEFAULT_TRACKLIST_LENGTH = 10
+"""Tracks on the tracklist receipt unless configured otherwise."""
 
 
 class PressOutcome(enum.Enum):
@@ -58,6 +77,22 @@ class PressResult:
         return self.outcome is PressOutcome.PRINTED
 
 
+@dataclass(frozen=True, slots=True)
+class TracklistResult:
+    """The result of one tracklist press (double press)."""
+
+    outcome: PressOutcome
+    entries: tuple[TracklistEntry, ...] = ()
+    """The printed entries, newest first; empty if nothing was printed."""
+    printer_result: object | None = None
+    """Whatever the printer returned; ``None`` if nothing was printed."""
+
+    @property
+    def printed(self) -> bool:
+        """Whether a receipt was sent to the printer."""
+        return self.outcome is PressOutcome.PRINTED
+
+
 def _local_now() -> datetime:
     return datetime.now()
 
@@ -75,10 +110,16 @@ class PrintController:
         *,
         event_name: str = "",
         wall_clock: Callable[[], datetime] = _local_now,
+        tracklist_enabled: bool = False,
+        tracklist_length: int = DEFAULT_TRACKLIST_LENGTH,
     ) -> None:
         """Create a controller; ``wall_clock`` supplies the time printed on receipts."""
         if cooldown_s < 0:
             raise ValueError("cooldown must not be negative")
+        if not MIN_TRACKLIST_LENGTH <= tracklist_length <= MAX_TRACKLIST_LENGTH:
+            raise ValueError(
+                f"tracklist length must be {MIN_TRACKLIST_LENGTH} to {MAX_TRACKLIST_LENGTH}"
+            )
         self._source = source
         self._printer = printer
         self._layout = layout
@@ -87,6 +128,14 @@ class PrintController:
         self._event_name = event_name
         self._wall_clock = wall_clock
         self._cooldown_until: float | None = None
+        self._tracklist_enabled = tracklist_enabled
+        self._tracklist_length = tracklist_length
+        self._history = TrackHistory()
+
+    @property
+    def history(self) -> TrackHistory:
+        """The played-track history behind the tracklist receipt."""
+        return self._history
 
     def cooldown_running(self, now: float) -> bool:
         """Whether the last print is still within the cooldown."""
@@ -116,14 +165,53 @@ class PrintController:
         self._cooldown_until = now + self._cooldown_s
         return PressResult(PressOutcome.PRINTED, selection, content, printer_result)
 
+    def observe(self, now: float) -> None:
+        """Feed the played-track history; the service calls this once per tick."""
+        self._history.update(self._source.snapshot(now), now)
+
+    def press_tracklist(self, now: float) -> TracklistResult:
+        """Handle a double press at time ``now``; print the tracklist if there is one.
+
+        Nothing is printed while the feature is off or the history is empty;
+        the cooldown of the normal press applies and a print starts it.
+        """
+        self.observe(now)
+        if self.cooldown_running(now):
+            return TracklistResult(PressOutcome.COOLDOWN)
+        recent = self._history.recent(self._tracklist_length)
+        if not self._tracklist_enabled or not recent:
+            return TracklistResult(PressOutcome.NOTHING_TO_PRINT)
+        printed_at = self._wall_clock()
+        entries = tuple(_tracklist_entry(entry, printed_at, now) for entry in recent)
+        image = render_tracklist(
+            entries,
+            self._layout,
+            self._tracklist_length,
+            printed_at=printed_at,
+            event_name=self._event_name,
+        )
+        printer_result = self._printer.print_receipt(image)
+        self._cooldown_until = now + self._cooldown_s
+        return TracklistResult(PressOutcome.PRINTED, entries, printer_result)
+
     def _evaluate(self, now: float) -> tuple[SourceSnapshot, SelectionResult]:
         snapshot = self._source.snapshot(now)
+        self._history.update(snapshot, now)
         selection = select_tracks(
             to_selection_inputs(snapshot),
             mixer_present=snapshot.mixer_present,
             settings=self._selection_settings,
         )
         return snapshot, selection
+
+
+def _tracklist_entry(entry: HistoryEntry, printed_at: datetime, now: float) -> TracklistEntry:
+    """Convert a history entry; its wall-clock time is derived from the age at ``now``."""
+    return TracklistEntry(
+        played_at=printed_at - timedelta(seconds=now - entry.first_played),
+        title=entry.track.title,
+        artist=entry.track.artist or "",
+    )
 
 
 def _receipt_track(snapshot: SourceSnapshot, selected: SelectionInput) -> ReceiptTrack:

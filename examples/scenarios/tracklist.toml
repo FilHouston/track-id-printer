@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Tracklist receipt: one deck, no mixer, three tracks played one after another,
+# each for more than 60 s of playing time, then a double press.
+#
+# Expected:
+#   t=225 s  tracklist printed with three entries, newest first:
+#            1. "Glass Hours" (played since t=151 s), 2. "Second Light" (t=76 s),
+#            3. "Night Drive (Extended Mix)" (t=1 s). Without a mixer a track
+#            counts as played after 60 s of playing time; "Glass Hours" has
+#            been playing for 74 s.
+
+[settings]
+event_name = "Example Night"
+header_text = "{event}"
+footer_text = "Thanks for dancing"
+tracklist = true
+tracklist_length = 10
+
+[[players]]
+device_number = 1
+ip = "169.254.10.1"
+
+[[media]]
+player = 1
+slot = "usb"
+tracks = [
+  { id = 1, title = "Night Drive (Extended Mix)", artist = "Example Artist", bpm = 128.0, duration_s = 300 },
+  { id = 2, title = "Second Light", artist = "Another Artist", bpm = 128.0, duration_s = 300 },
+  { id = 3, title = "Glass Hours", artist = "Third Example", bpm = 126.0, duration_s = 300 },
+]
+
+[[events]]
+at = 0.0
+type = "load"
+deck = 1
+source_player = 1
+slot = "usb"
+track_id = 1
+
+[[events]]
+at = 1.0
+type = "play"
+deck = 1
+
+[[events]]
+at = 75.0
+type = "load"
+deck = 1
+source_player = 1
+slot = "usb"
+track_id = 2
+
+[[events]]
+at = 76.0
+type = "play"
+deck = 1
+
+[[events]]
+at = 150.0
+type = "load"
+deck = 1
+source_player = 1
+slot = "usb"
+track_id = 3
+
+[[events]]
+at = 151.0
+type = "play"
+deck = 1
+
+[[events]]
+at = 225.0
+type = "press_double"

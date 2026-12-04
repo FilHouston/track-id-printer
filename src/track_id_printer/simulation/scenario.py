@@ -18,10 +18,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
+from track_id_printer.controller import DEFAULT_TRACKLIST_LENGTH
 from track_id_printer.library.pdb import ExportDatabase, PdbFormatError, TrackInfo, parse_export
 from track_id_printer.prodj.packets import MIXER_DEVICE_NUMBER_MIN, TrackSlot
 from track_id_printer.selection import SelectionSettings
 from track_id_printer.ticket import (
+    MAX_TRACKLIST_LENGTH,
+    MIN_TRACKLIST_LENGTH,
     PAPER_58MM_DOTS,
     PAPER_80MM_DOTS,
     QrMode,
@@ -53,6 +56,9 @@ class ScenarioSettings:
     cooldown_s: float = DEFAULT_COOLDOWN_S
     layout: ReceiptLayout = field(default_factory=ReceiptLayout)
     event_name: str = ""
+    tracklist: bool = False
+    """Whether the double press prints the tracklist receipt."""
+    tracklist_length: int = DEFAULT_TRACKLIST_LENGTH
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,13 +131,29 @@ class PressEvent:
 
 
 @dataclass(frozen=True, slots=True)
+class DoublePressEvent:
+    """The button is pressed twice: the tracklist receipt."""
+
+    at: float
+
+
+@dataclass(frozen=True, slots=True)
 class EndEvent:
     """The simulation ends."""
 
     at: float
 
 
-Event = LoadEvent | PlayEvent | PauseEvent | OnAirEvent | MasterEvent | PressEvent | EndEvent
+Event = (
+    LoadEvent
+    | PlayEvent
+    | PauseEvent
+    | OnAirEvent
+    | MasterEvent
+    | PressEvent
+    | DoublePressEvent
+    | EndEvent
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +227,8 @@ def _parse_settings(table: Mapping[str, Any]) -> ScenarioSettings:
             "qr_mode",
             "qr_url",
             "track_fields",
+            "tracklist",
+            "tracklist_length",
         },
         path,
     )
@@ -227,6 +251,12 @@ def _parse_settings(table: Mapping[str, Any]) -> ScenarioSettings:
         qr_mode = QrMode(qr_name)
     except ValueError:
         raise ScenarioError(f"{path}.qr_mode", 'must be "off", "fixed" or "template"') from None
+    tracklist_length = _int(table, "tracklist_length", path, default=DEFAULT_TRACKLIST_LENGTH)
+    if not MIN_TRACKLIST_LENGTH <= tracklist_length <= MAX_TRACKLIST_LENGTH:
+        raise ScenarioError(
+            f"{path}.tracklist_length",
+            f"must be between {MIN_TRACKLIST_LENGTH} and {MAX_TRACKLIST_LENGTH}",
+        )
     layout = ReceiptLayout(
         paper_width_dots=_PAPER_DOTS[width_mm],
         header_text=_str(table, "header_text", path, default=""),
@@ -240,6 +270,8 @@ def _parse_settings(table: Mapping[str, Any]) -> ScenarioSettings:
         cooldown_s=cooldown_s,
         layout=layout,
         event_name=_str(table, "event_name", path, default=""),
+        tracklist=_bool(table, "tracklist", path, default=False),
+        tracklist_length=tracklist_length,
     )
 
 
@@ -371,13 +403,17 @@ def _parse_event(item: Mapping[str, Any], path: str, at: float, players: set[int
     if kind == "press":
         _only_keys(item, {"at", "type"}, path)
         return PressEvent(at)
+    if kind == "press_double":
+        _only_keys(item, {"at", "type"}, path)
+        return DoublePressEvent(at)
     if kind == "end":
         _only_keys(item, {"at", "type"}, path)
         return EndEvent(at)
     if kind not in {"load", "play", "pause", "on_air", "master"}:
         raise ScenarioError(
             f"{path}.type",
-            'must be one of "load", "play", "pause", "on_air", "master", "press", "end"',
+            'must be one of "load", "play", "pause", "on_air", "master", "press", '
+            '"press_double", "end"',
         )
     extra = {"load": {"source_player", "slot", "track_id"}, "on_air": {"value"}}.get(kind, set())
     _only_keys(item, {"at", "type", "deck"} | extra, path)

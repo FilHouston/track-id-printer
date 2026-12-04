@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import copy
 import queue
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +39,7 @@ EXPECTED: dict[str, list[tuple[str, ...]]] = {
     "mixed-out-master-without-mixer.toml": [(SECOND,)],
     "track-just-started.toml": [(GLASS,)],
     "no-metadata.toml": [()],
+    "tracklist.toml": [],
 }
 
 
@@ -54,13 +55,60 @@ def test_every_example_has_an_expectation() -> None:
 def test_example_scenario(name: str, tmp_path: Path) -> None:
     result = run(EXAMPLES / name, tmp_path)
     assert [record.printed_titles for record in result.presses] == EXPECTED[name]
-    printed = [record for record in result.presses if record.result.printed]
+    printed = [record for record in (*result.presses, *result.tracklists) if record.result.printed]
     assert len(result.files) == len(printed)
     for path in result.files:
         assert path.parent == tmp_path
         assert path.suffix == ".png"
         assert path.stat().st_size > 0
     assert sorted(tmp_path.glob("*.png")) == sorted(result.files)
+
+
+def test_tracklist_example(tmp_path: Path) -> None:
+    result = run(EXAMPLES / "tracklist.toml", tmp_path)
+    assert len(result.tracklists) == 1
+    record = result.tracklists[0]
+    assert record.at == 225.0
+    assert record.result.outcome is PressOutcome.PRINTED
+    assert record.printed_titles == (GLASS, SECOND, NIGHT)
+    assert [entry.played_at for entry in record.result.entries] == [
+        START + timedelta(seconds=151),
+        START + timedelta(seconds=76),
+        START + timedelta(seconds=1),
+    ]
+    assert record.line.startswith("t=  225.0s  tracklist: printed")
+    assert result.presses == ()
+    assert len(result.files) == 1
+    assert result.files[0].suffix == ".png"
+
+
+def test_double_press_with_the_feature_off_prints_nothing(tmp_path: Path) -> None:
+    data = scenario_data()
+    data["events"][-1] = {"at": 60.0, "type": "press_double"}
+    result = Simulator(parse_scenario(data), tmp_path, log=lambda _l: None, start=START).run()
+    assert [r.result.outcome for r in result.tracklists] == [PressOutcome.NOTHING_TO_PRINT]
+    assert result.files == ()
+
+
+def test_tracklist_settings_are_parsed_and_validated() -> None:
+    data = scenario_data()
+    assert not parse_scenario(data).settings.tracklist
+    data["settings"] = {"tracklist": True, "tracklist_length": 5}
+    settings = parse_scenario(data).settings
+    assert (settings.tracklist, settings.tracklist_length) == (True, 5)
+    for key, value in (("tracklist_length", 2), ("tracklist_length", 21), ("tracklist", "on")):
+        data["settings"] = {key: value}
+        with pytest.raises(ScenarioError) as excinfo:
+            parse_scenario(data)
+        assert excinfo.value.key == f"settings.{key}"
+
+
+def test_press_double_takes_no_extra_keys() -> None:
+    data = scenario_data()
+    data["events"][-1] = {"at": 60.0, "type": "press_double", "deck": 1}
+    with pytest.raises(ScenarioError) as excinfo:
+        parse_scenario(data)
+    assert excinfo.value.key == "events[2].deck"
 
 
 def test_single_deck_cooldown_and_reasons(tmp_path: Path) -> None:

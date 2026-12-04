@@ -15,6 +15,7 @@ track-id-printer simulate examples/scenarios/transition.toml --out out
 | `mixed-out-master-without-mixer.toml` | Master deck near the end, no mixer | prints only the deck that is mid-track |
 | `track-just-started.toml` | Track started 3 s ago | prints it through the fallback (playing tempo master) |
 | `no-metadata.toml` | Tracks missing from every database | prints nothing |
+| `tracklist.toml` | Three tracks played in sequence, no mixer, then a double press | prints the tracklist receipt with all three tracks, newest first |
 
 Each file starts with a comment that states the expected result.
 
@@ -33,6 +34,8 @@ event_name = "Example Night"
 qr_mode = "off"            # "off", "fixed" or "template"
 qr_url = ""
 track_fields = ["album", "bpm"]
+tracklist = false          # double press prints the tracklist receipt (default false)
+tracklist_length = 10      # 3 to 20
 
 [[players]]                # at least one
 device_number = 1          # 1 to 32
@@ -58,7 +61,8 @@ track_id = 1
 ```
 
 Other event types: `play` and `pause` (`deck`), `on_air` (`deck`, `value`),
-`master` (`deck`), `press` (the button) and `end`. Without an `end` event the
+`master` (`deck`), `press` (the button), `press_double` (double press: the
+tracklist receipt, if `tracklist` is on) and `end`. Without an `end` event the
 simulation stops one second after the last event. Decks are not on air and not
 master until an event says so.
 

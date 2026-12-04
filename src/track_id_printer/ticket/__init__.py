@@ -8,6 +8,8 @@ footer text, QR target) into a 1-bit raster image of the printer width.
 """
 
 from track_id_printer.ticket.layout import (
+    MAX_TRACKLIST_LENGTH,
+    MIN_TRACKLIST_LENGTH,
     PAPER_58MM_DOTS,
     PAPER_80MM_DOTS,
     LogoMode,
@@ -17,13 +19,17 @@ from track_id_printer.ticket.layout import (
     ReceiptLayout,
     ReceiptTrack,
     TrackField,
+    TracklistEntry,
     build_qr_url,
     fill_text_placeholders,
     prepare_logo,
     render_receipt,
+    render_tracklist,
 )
 
 __all__ = [
+    "MAX_TRACKLIST_LENGTH",
+    "MIN_TRACKLIST_LENGTH",
     "PAPER_58MM_DOTS",
     "PAPER_80MM_DOTS",
     "LogoMode",
@@ -33,8 +39,10 @@ __all__ = [
     "ReceiptLayout",
     "ReceiptTrack",
     "TrackField",
+    "TracklistEntry",
     "build_qr_url",
     "fill_text_placeholders",
     "prepare_logo",
     "render_receipt",
+    "render_tracklist",
 ]

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import enum
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import lru_cache
@@ -36,6 +36,11 @@ _TITLE_MAX_LINES: Final = 3
 _FIELD_MAX_LINES: Final = 2
 _URL_MAX_LINES: Final = 4
 _MASTER_LABEL: Final = "MASTER"
+_TRACKLIST_TITLE: Final = "TRACKLIST"
+MIN_TRACKLIST_LENGTH: Final = 3
+"""Shortest tracklist that can be configured."""
+MAX_TRACKLIST_LENGTH: Final = 20
+"""Longest tracklist that can be configured."""
 _LINE_SPACING: Final = 2
 _QR_QUIET_MODULES: Final = 2
 _QR_MIN_MODULE_DOTS: Final = 2
@@ -117,6 +122,16 @@ class ReceiptContent:
     tracks: tuple[ReceiptTrack, ...]
     printed_at: datetime
     event_name: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class TracklistEntry:
+    """A played track as printed on the tracklist receipt."""
+
+    played_at: datetime
+    """Wall-clock time the track was first played."""
+    title: str
+    artist: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -468,6 +483,79 @@ def render_receipt(content: ReceiptContent, layout: ReceiptLayout) -> Image.Imag
             canvas.gap(gap)
 
     if layout.footer_text.strip():
+        footer = fill_text_placeholders(layout.footer_text, values)
+        canvas.text(wrap_text(footer, text_font, inner), text_font, center=True)
+
+    canvas.gap(layout.margin)
+    return canvas.build()
+
+
+def render_tracklist(
+    entries: Sequence[TracklistEntry],
+    layout: ReceiptLayout,
+    length: int,
+    *,
+    printed_at: datetime | None = None,
+    event_name: str = "",
+) -> Image.Image:
+    """Render the tracklist receipt as a 1-bit image exactly as wide as the paper.
+
+    ``entries`` are ordered newest first; at most ``length`` of them are
+    printed, numbered from 1 (the newest). ``printed_at`` feeds the date and
+    time placeholders of the header and footer and defaults to the time of the
+    newest entry. At least one entry is required; whether to print an empty
+    history at all is the caller's decision.
+    """
+    if not entries:
+        raise ValueError("a tracklist needs at least one entry")
+    if not MIN_TRACKLIST_LENGTH <= length <= MAX_TRACKLIST_LENGTH:
+        raise ValueError(
+            f"tracklist length must be {MIN_TRACKLIST_LENGTH} to {MAX_TRACKLIST_LENGTH}"
+        )
+    shown = entries[:length]
+    stamp = printed_at if printed_at is not None else shown[0].played_at
+    canvas = _Canvas(layout.paper_width_dots, layout.margin)
+    inner = canvas.inner
+    title_font = load_font(layout.artist_size, bold=True)
+    heading_font = load_font(layout.title_size, bold=True)
+    text_font = load_font(layout.text_size)
+    gap = max(4, layout.text_size // 2)
+
+    date_text = stamp.strftime(layout.date_format)
+    time_text = _time_text(stamp, clock_24h=layout.clock_24h)
+    values = {"date": date_text, "time": time_text, "event": event_name}
+
+    canvas.gap(layout.margin)
+    if layout.logo is not None:
+        width = max(1, layout.paper_width_dots * layout.logo_width_percent // 100)
+        canvas.image(
+            prepare_logo(
+                layout.logo,
+                width=width,
+                mode=layout.logo_mode,
+                threshold=layout.logo_threshold,
+                invert=layout.logo_invert,
+            )
+        )
+        canvas.gap(gap)
+
+    canvas.text([_TRACKLIST_TITLE], heading_font, center=True)
+    if layout.header_text.strip():
+        header = fill_text_placeholders(layout.header_text, values)
+        canvas.text(wrap_text(header, text_font, inner), text_font, center=True)
+    canvas.gap(gap * 2)
+
+    for number, entry in enumerate(shown, start=1):
+        when = _time_text(entry.played_at, clock_24h=layout.clock_24h)
+        canvas.text([f"{number}. {when}"], text_font)
+        canvas.text(wrap_text(entry.title, title_font, inner, _FIELD_MAX_LINES), title_font)
+        if entry.artist.strip():
+            canvas.text(wrap_text(entry.artist, text_font, inner, _FIELD_MAX_LINES), text_font)
+        canvas.gap(gap)
+
+    canvas.text([f"{date_text} {time_text}"], text_font, center=True)
+    if layout.footer_text.strip():
+        canvas.gap(gap)
         footer = fill_text_placeholders(layout.footer_text, values)
         canvas.text(wrap_text(footer, text_font, inner), text_font, center=True)
 
