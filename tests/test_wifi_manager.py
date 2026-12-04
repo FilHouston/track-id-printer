@@ -409,10 +409,10 @@ def test_delete_command_refuses_foreign_profiles() -> None:
 
 
 def test_client_address_command_and_parsing() -> None:
-    recorder = Recorder(stdout="192.168.1.20/24\n")
-    assert manager(recorder).client_address() == "192.168.1.20"
+    recorder = Recorder(stdout="172.16.5.20/24\n")
+    assert manager(recorder).client_address() == "172.16.5.20"
     assert recorder.calls == [["nmcli", "-g", "IP4.ADDRESS", "device", "show", "wlan0"]]
-    assert parse_client_address("192.168.1.20/24 | 10.0.0.3/8") == "192.168.1.20"
+    assert parse_client_address("172.16.5.20/24 | 10.0.0.3/8") == "172.16.5.20"
     assert parse_client_address("") is None
     assert parse_client_address("fe80::1/64") is None
     assert parse_client_address("999.1.1.1/24") is None

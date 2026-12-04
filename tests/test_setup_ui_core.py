@@ -366,7 +366,7 @@ def test_unsafe_bind_addresses_are_refused(host: str) -> None:
         check_bind_host(host)
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "::1", "192.168.4.1", "10.42.0.1"])
+@pytest.mark.parametrize("host", ["127.0.0.1", "::1", "172.16.4.1", "10.42.0.1"])
 def test_interface_addresses_are_accepted(host: str) -> None:
     check_bind_host(host)
 
