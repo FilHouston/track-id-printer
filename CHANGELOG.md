@@ -68,5 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   guard; untested on hardware until M5.
 - Receipt designer with profiles, logo and font uploads and live preview, and a
   status page for troubleshooting on site.
+- The service hosts the web interface on the Wi-Fi address, reloads saved
+  settings, manages Wi-Fi profiles, host name and data partition writes, and
+  accepts signed updates; an nftables guard drops forbidden traffic on Ethernet.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
