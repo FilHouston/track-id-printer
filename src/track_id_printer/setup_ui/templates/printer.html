@@ -1,0 +1,36 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, select, checkbox, summary %}
+{% block title %}Printer{% endblock %}
+{% block content %}
+<h1>Printer</h1>
+{{ summary(errors, failed_form) }}
+<form method="post" action="{{ url_for('pages.printer_submit') }}">
+  {{ csrf() }}
+  <fieldset>
+    <legend>Paper</legend>
+    {{ select("paper_width_mm", "Paper width", [(58, "58 mm (384 dots)"), (80, "80 mm (576 dots)")], values, errors) }}
+    {{ field("feed_lines", "Paper feed at the end (lines)", values, errors, type="number", hint="0 to 10.", min="0", max="10", inputmode="numeric") }}
+    {{ checkbox("cutter", "A cutter is installed", values, errors) }}
+    {{ checkbox("paper_out_indication", "Show \"paper out\" on the LED ring", values, errors, hint="Only works if the printer reports it.") }}
+  </fieldset>
+  <fieldset>
+    <legend>Print density</legend>
+    <p class="muted">Leave both empty to use the printer's default. Otherwise set both, save, then use the test print.</p>
+    {{ field("heating_time", "Heating time", values, errors, type="number", hint="3 to 255.", min="3", max="255", inputmode="numeric") }}
+    {{ field("heating_dots", "Heating dots", values, errors, type="number", hint="1 to 255.", min="1", max="255", inputmode="numeric") }}
+  </fieldset>
+  <fieldset>
+    <legend>Connection</legend>
+    {{ select("serial_speed_baud", "Serial speed (baud)", [(9600, "9600"), (19200, "19200"), (38400, "38400"), (115200, "115200")], values, errors, hint="Must match the printer's own setting.") }}
+  </fieldset>
+  <button type="submit">Save</button>
+</form>
+<h2>Test print</h2>
+<p>Prints a test pattern with the saved settings.</p>
+<form method="post" action="{{ url_for('pages.test_print') }}">
+  {{ csrf() }}
+  <button type="submit" class="secondary">Test print</button>
+</form>
+{% endblock %}

@@ -1,0 +1,54 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, summary %}
+{% block title %}Network{% endblock %}
+{% block content %}
+<h1>Network</h1>
+
+<h2>Known Wi-Fi networks</h2>
+<p>At power-up the device joins the known network with the highest priority that is in range. Higher numbers win.</p>
+{{ summary(errors, failed_form == 'wifi') }}
+<form method="post" action="{{ url_for('pages.network_wifi') }}">
+  {{ csrf() }}
+  {% if rows | length < 2 %}<p class="muted">No networks stored yet.</p>{% endif %}
+  {% for row in rows if row.known %}
+  <fieldset>
+    <legend>{{ row.ssid }}</legend>
+    <input type="hidden" name="wifi_ssid_{{ row.key }}" value="{{ row.ssid }}">
+    {{ field("wifi_priority_" ~ row.key, "Priority (0 to 100)", {"wifi_priority_" ~ row.key: row.priority}, errors, type="number", min="0", max="100", inputmode="numeric") }}
+    {{ field("wifi_password_" ~ row.key, "New password", {}, errors, type="password", hint="Leave empty to keep the stored password.", autocomplete="new-password") }}
+    <div class="field check"><label><input type="checkbox" name="wifi_remove_{{ row.key }}" value="on"{% if row.remove %} checked{% endif %}> Remove this network</label></div>
+  </fieldset>
+  {% endfor %}
+  {% for row in rows if not row.known %}
+  <fieldset>
+    <legend>Add a network</legend>
+    {{ field("wifi_ssid_new", "Network name (SSID)", {"wifi_ssid_new": row.ssid}, errors, maxlength="32", autocomplete="off") }}
+    {{ field("wifi_password_new", "Password", {}, errors, type="password", hint="8 to 63 characters; empty for an open network.", autocomplete="new-password") }}
+    {{ field("wifi_priority_new", "Priority (0 to 100)", {"wifi_priority_new": row.priority}, errors, type="number", min="0", max="100", inputmode="numeric") }}
+  </fieldset>
+  {% endfor %}
+  <button type="submit">Save networks</button>
+</form>
+
+<h2>Country and host name</h2>
+{{ summary(errors, failed_form == 'general') }}
+<form method="post" action="{{ url_for('pages.network_general') }}">
+  {{ csrf() }}
+  {{ field("wifi_country", "Wi-Fi country", values, errors, hint="Two-letter country code, for example DE, GB or US.", maxlength="2", pattern="[A-Za-z]{2}", autocapitalize="characters", autocomplete="off") }}
+  {{ field("host_name", "Host name", values, errors, hint="The device is reachable as host-name.local after the next restart. Lower-case letters, digits and hyphens.", maxlength="63", autocapitalize="none", autocomplete="off") }}
+  <button type="submit">Save</button>
+</form>
+
+<h2>Access point</h2>
+<p>The device opens its own Wi-Fi when no known network is found, or after a long press of the button.</p>
+{{ summary(errors, failed_form == 'access-point') }}
+<form method="post" action="{{ url_for('pages.network_access_point') }}">
+  {{ csrf() }}
+  {{ field("ap_name", "Network name", values, errors, maxlength="32", autocomplete="off") }}
+  {{ field("ap_password", "New password", values, errors, type="password", hint="12 to 63 characters. Leave empty to keep the current one; it is printed when the access point opens on demand.", autocomplete="new-password") }}
+  {{ field("ap_window_min", "Open for (minutes)", values, errors, type="number", hint="5 to 60. Extended while this interface is in use.", min="5", max="60", inputmode="numeric") }}
+  <button type="submit">Save</button>
+</form>
+{% endblock %}

@@ -1,0 +1,74 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, summary %}
+{% block title %}System{% endblock %}
+{% block content %}
+<h1>System</h1>
+{% if lock_message %}<p class="notice error" role="alert">{{ lock_message }}</p>{% endif %}
+
+<h2>Admin password</h2>
+{{ summary(errors, failed_form == 'password') }}
+<form method="post" action="{{ url_for('pages.system_password') }}">
+  {{ csrf() }}
+  {{ field("current_password", "Current password", {}, errors, type="password", autocomplete="current-password", required="required") }}
+  {{ field("new_password", "New password", {}, errors, type="password", hint="10 to 128 characters.", autocomplete="new-password", required="required", minlength="10", maxlength="128") }}
+  {{ field("new_password_confirm", "Repeat the new password", {}, errors, type="password", autocomplete="new-password", required="required") }}
+  <button type="submit">Change password</button>
+</form>
+
+<h2>Time zone</h2>
+{{ summary(errors, failed_form == 'time-zone') }}
+<form method="post" action="{{ url_for('pages.system_time_zone') }}">
+  {{ csrf() }}
+  {{ field("time_zone", "Time zone", values, errors, hint="For example Europe/Berlin.", list="time-zones", autocomplete="off") }}
+  <datalist id="time-zones">{% for name in time_zones %}<option value="{{ name }}">{% endfor %}</datalist>
+  <button type="button" class="secondary" data-fill-time-zone="time_zone">Use this device's time zone</button>
+  <button type="submit">Save</button>
+</form>
+
+<h2>Clock</h2>
+<p>Sets the device clock to the time of this phone or computer. Not needed when the Wi-Fi has internet access.</p>
+<form method="post" action="{{ url_for('pages.system_clock') }}" data-clock-form>
+  {{ csrf() }}
+  <input type="hidden" name="browser_time_ms" value="">
+  <button type="submit">Set clock from this device</button>
+</form>
+
+<h2>Backup</h2>
+<p>The export contains all settings, the logo and fonts, but no passwords.</p>
+<p><a class="button secondary" href="{{ url_for('pages.system_export') }}">Download settings</a></p>
+{% if import_errors %}
+<div class="notice error" role="alert">
+  <p>Nothing was imported.</p>
+  <ul>{% for problem in import_errors %}<li>{{ problem }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+<form method="post" action="{{ url_for('pages.system_import') }}" enctype="multipart/form-data">
+  {{ csrf() }}
+  <div class="field">
+    <label for="settings_file">Import settings</label>
+    <input id="settings_file" name="settings_file" type="file" accept="application/json,.json" required>
+    <small>Wi-Fi networks that are already stored keep their passwords; new ones need theirs entered again.</small>
+  </div>
+  <button type="submit">Import</button>
+</form>
+
+<h2>Restart</h2>
+<form method="post" action="{{ url_for('pages.system_restart') }}" data-confirm="Restart the device now?">
+  {{ csrf() }}
+  <button type="submit" class="secondary">Restart</button>
+</form>
+
+<h2>Factory reset</h2>
+<p>Deletes all settings, including the admin password. The device then asks for the first-time setup again.</p>
+{{ summary(errors, failed_form == 'factory-reset') }}
+<form method="post" action="{{ url_for('pages.system_factory_reset') }}" data-confirm="Delete all settings?">
+  {{ csrf() }}
+  {{ field("confirm", "Type RESET to confirm", {}, errors, autocomplete="off", autocapitalize="characters") }}
+  <button type="submit" class="danger">Factory reset</button>
+</form>
+
+<h2>Version</h2>
+<p>Software version {{ hooks.version }}</p>
+{% endblock %}
