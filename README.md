@@ -5,6 +5,8 @@
 [![Software license: GPL-3.0-or-later](https://img.shields.io/badge/software-GPL--3.0--or--later-blue)](LICENSE)
 [![Hardware license: CERN-OHL-S-2.0](https://img.shields.io/badge/hardware-CERN--OHL--S--2.0-blue)](hardware/LICENSE)
 
+**English** | [Deutsch](README.de.md)
+
 A small standalone box that plugs into the network switch of a Pro DJ Link
 setup and, at the push of a button, prints a receipt with the track that is
 playing right now: title, artist, time, an optional logo and a QR code.
@@ -93,6 +95,7 @@ Link. Brand and product names are used only to describe compatibility.
 - 3D-printed enclosure
 
 Bill of materials (about 133 EUR), wiring and enclosure: [hardware/](hardware/).
+Step by step from the parts to the first receipt: [build guide](docs/build-guide.md).
 
 ## Development
 

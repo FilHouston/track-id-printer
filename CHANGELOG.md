@@ -71,5 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The service hosts the web interface on the Wi-Fi address, reloads saved
   settings, manages Wi-Fi profiles, host name and data partition writes, and
   accepts signed updates; an nftables guard drops forbidden traffic on Ethernet.
+- Build guide from parts to first receipt (`docs/build-guide.md`) and German
+  translations of the README and the build guide.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
