@@ -4,14 +4,16 @@
 """Command line entry point.
 
 ``run`` starts the device service, ``simulate`` runs a scenario on a normal
-computer and ``--self-check`` verifies an installation without touching any
-hardware (ADR 0015).
+computer, ``web`` serves the setup web interface for development and
+``--self-check`` verifies an installation without touching any hardware
+(ADR 0015).
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import logging
 import os
 import queue
@@ -33,6 +35,7 @@ from track_id_printer.update.state import report_healthy
 
 EXIT_FAILURE = 1
 EXIT_SCENARIO_ERROR = 2
+EXIT_BIND_ERROR = 2
 
 _SYSLOG_PRIORITY = {
     logging.DEBUG: 7,
@@ -148,6 +151,21 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="run in real time; Enter presses the button, q and Enter quits",
     )
+    web = commands.add_parser(
+        "web",
+        help="serve the setup web interface for development (no printer, no device service)",
+        description="Serve the setup web interface with fake hooks. Settings are read from "
+        "and written to the given file.",
+    )
+    web.add_argument("--settings", type=Path, required=True, help="settings file (JSON)")
+    web.add_argument("--assets", type=Path, help="assets directory (default: next to the file)")
+    web.add_argument("--host", default="127.0.0.1", help="IP address to bind (default: 127.0.0.1)")
+    web.add_argument("--port", type=int, default=8080, help="port (default: 8080)")
+    web.add_argument(
+        "--force-all-interfaces",
+        action="store_true",
+        help="allow wildcard and link-local addresses (never on a device)",
+    )
     return parser
 
 
@@ -161,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run(args)
     if args.command == "simulate":
         return _simulate(args.scenario, args.out, interactive=args.interactive)
+    if args.command == "web":
+        return _web(args)
     parser.print_help()
     return 0
 
@@ -219,6 +239,31 @@ def _feed_gestures(service: DeviceService) -> None:
                 service.inject_gesture(gesture)
 
     threading.Thread(target=read, name="stdin-gestures", daemon=True).start()
+
+
+def _web(args: argparse.Namespace) -> int:
+    # Imported here so that the other commands do not load the web framework.
+    from track_id_printer.settings import SettingsStore
+    from track_id_printer.setup_ui import BindError, FakeHooks, create_app, serve
+
+    settings_path: Path = args.settings
+    store = SettingsStore(settings_path, assets_dir=args.assets)
+    hooks = FakeHooks(on_factory_reset=lambda: settings_path.unlink(missing_ok=True))
+    try:
+        app = create_app(
+            store,
+            assets_dir=store.assets_dir,
+            hooks=hooks,
+            host=args.host,
+            force_all_interfaces=args.force_all_interfaces,
+        )
+    except BindError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_BIND_ERROR
+    print(f"Serving on http://{args.host}:{args.port}/ (Ctrl+C stops)", file=sys.stderr)
+    with contextlib.suppress(KeyboardInterrupt):
+        serve(app, port=args.port)
+    return 0
 
 
 def _simulate(scenario_path: Path, out_dir: Path, *, interactive: bool) -> int:

@@ -1,0 +1,35 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, select, checkbox, summary %}
+{% block title %}Behaviour{% endblock %}
+{% block content %}
+<h1>Behaviour</h1>
+{{ summary(errors, failed_form) }}
+<form method="post" action="{{ url_for('pages.behaviour_submit') }}">
+  {{ csrf() }}
+  <fieldset>
+    <legend>Button</legend>
+    {{ field("cooldown_s", "Cooldown after a print (seconds)", values, errors, type="number", hint="0 to 120. A press during the cooldown prints nothing.", min="0", max="120", inputmode="numeric") }}
+    {{ select("max_tracks", "Tracks per receipt", [(1, "1"), (2, "2")], values, errors, hint="With two tracks, both audible decks are printed.") }}
+    {{ field("rate_limit_per_minute", "Receipts per minute (at most)", values, errors, type="number", hint="1 to 60.", min="1", max="60", inputmode="numeric") }}
+  </fieldset>
+  <fieldset>
+    <legend>LED ring</legend>
+    {{ field("led_brightness_percent", "Brightness (percent)", values, errors, type="number", hint="10 to 100.", min="10", max="100", inputmode="numeric") }}
+    {{ select("led_breathing", "Breathing speed", [("slow", "Slow"), ("normal", "Normal"), ("fast", "Fast")], values, errors) }}
+  </fieldset>
+  <fieldset>
+    <legend>Tracklist receipt</legend>
+    {{ checkbox("tracklist_enabled", "A double press prints the tracks played so far", values, errors) }}
+    {{ field("tracklist_length", "Tracks on the tracklist", values, errors, type="number", hint="3 to 20, newest first.", min="3", max="20", inputmode="numeric") }}
+  </fieldset>
+  <details{% if errors.get('mid_track_min_percent') or errors.get('mid_track_max_percent') %} open{% endif %}>
+    <summary>Advanced</summary>
+    <p class="muted">A track is printable while it is between these two positions. The defaults suit almost every set.</p>
+    {{ field("mid_track_min_percent", "Mid-track window start (percent of the track)", values, errors, type="number", min="0", max="100", inputmode="numeric") }}
+    {{ field("mid_track_max_percent", "Mid-track window end (percent of the track)", values, errors, type="number", min="0", max="100", inputmode="numeric") }}
+  </details>
+  <button type="submit">Save</button>
+</form>
+{% endblock %}

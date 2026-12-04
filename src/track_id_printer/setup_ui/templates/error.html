@@ -1,0 +1,9 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends "base.html" %}
+{% block title %}Error {{ status }}{% endblock %}
+{% block content %}
+<h1>Error {{ status }}</h1>
+<p>{{ message }}</p>
+<p><a href="{{ url_for('pages.home') }}">Back to the start page</a></p>
+{% endblock %}

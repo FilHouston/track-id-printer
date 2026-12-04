@@ -3,6 +3,23 @@
 
 """Setup web interface.
 
-Served only while the optional setup Wi-Fi access point is enabled: logo
-upload, header and footer text, QR target, test print, software update.
+A small Flask application with server-rendered pages (ADR 0016). It is served
+only on the Wi-Fi interface, behind an admin password that is set on first
+use (ADR 0014). :func:`create_app` builds the application; the device service
+supplies a :class:`SetupHooks` implementation, tests use :class:`FakeHooks`.
 """
+
+from track_id_printer.setup_ui.app import SESSION_TIMEOUT_S, create_app
+from track_id_printer.setup_ui.hooks import FakeHooks, HookError, SetupHooks
+from track_id_printer.setup_ui.server import BindError, check_bind_host, serve
+
+__all__ = [
+    "SESSION_TIMEOUT_S",
+    "BindError",
+    "FakeHooks",
+    "HookError",
+    "SetupHooks",
+    "check_bind_host",
+    "create_app",
+    "serve",
+]

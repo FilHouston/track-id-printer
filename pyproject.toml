@@ -31,9 +31,11 @@ classifiers = [
 # Runtime dependencies are added together with the code that needs them.
 # Every addition must be listed in docs/licenses.md first.
 dependencies = [
+  "Flask>=3.1",
   "Pillow>=11.0",
   "pyserial>=3.5",
   "segno>=1.6",
+  "waitress>=3.0",
 ]
 
 [project.optional-dependencies]
@@ -96,7 +98,7 @@ warn_unreachable = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["gpiozero", "gpiozero.*"]
+module = ["gpiozero", "gpiozero.*", "waitress", "waitress.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

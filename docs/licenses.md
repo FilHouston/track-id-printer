@@ -16,10 +16,11 @@ facts, nothing copied.
 ## Runtime dependencies
 
 Pillow, segno and pyserial are used (receipt rendering, PNG output, QR codes,
-printer UART) and are declared in `pyproject.toml`; gpiozero and lgpio are used
-through the optional extra `pi` (Raspberry Pi only). The components below them
-are planned; each is
-added in the milestone that needs it.
+printer UART), Flask and waitress serve the setup web interface
+([ADR 0016](adr/0016-web-interface-stack.md)); all are declared in
+`pyproject.toml`. gpiozero and lgpio are used through the optional extra `pi`
+(Raspberry Pi only). The components in the planned table are added in the
+milestone that needs them.
 
 | Component | Purpose | License (SPDX) | GPL-3.0-or-later | Notes |
 | --- | --- | --- | --- | --- |
@@ -28,6 +29,14 @@ added in the milestone that needs it.
 | [pyserial](https://github.com/pyserial/pyserial) | UART to the printer | BSD-3-Clause | Yes | Used. |
 | [gpiozero](https://github.com/gpiozero/gpiozero) | Button input, PWM for the LED ring | BSD-3-Clause | Yes | Used (optional extra `pi`), imported lazily in `hardware/gpio.py`. |
 | [lgpio](https://github.com/joan2937/lg) | GPIO back end for gpiozero | Unlicense | Yes | Used (optional extra `pi`). Public-domain dedication. |
+| [Flask](https://github.com/pallets/flask) | Setup web interface (routing, sessions, templates) | BSD-3-Clause | Yes | Used (ADR 0016). Dependencies below. |
+| [Werkzeug](https://github.com/pallets/werkzeug) | WSGI toolkit under Flask | BSD-3-Clause | Yes | Used (via Flask). |
+| [Jinja2](https://github.com/pallets/jinja) | Server-rendered templates | BSD-3-Clause | Yes | Used (via Flask). |
+| [MarkupSafe](https://github.com/pallets/markupsafe) | Escaping for Jinja2 | BSD-3-Clause | Yes | Used (via Flask). |
+| [itsdangerous](https://github.com/pallets/itsdangerous) | Signed session cookies | BSD-3-Clause | Yes | Used (via Flask). |
+| [click](https://github.com/pallets/click) | Command line support of Flask | BSD-3-Clause | Yes | Used (via Flask). |
+| [blinker](https://github.com/pallets-eco/blinker) | Signals of Flask | MIT | Yes | Used (via Flask). |
+| [waitress](https://github.com/Pylons/waitress) | WSGI server for the setup web interface | ZPL-2.1 | Yes | Used (ADR 0016). The FSF lists the Zope Public License 2.0 and 2.1 as a permissive free software license compatible with the GPL ([license list](https://www.gnu.org/licenses/license-list.html#Zope2.0), checked 2026-12-04). No dependencies. |
 
 ### Runtime dependencies (planned)
 
@@ -38,9 +47,8 @@ added in the milestone that needs it.
 | [rpi-lgpio](https://github.com/waveform80/rpi-lgpio) | GPIO compatibility shim (if needed) | MIT | Yes | License file says MIT, PyPI says BSD-3-Clause; compatible either way. |
 | [smbus2](https://github.com/kplindegaard/smbus2) | I2C access to the DS3231 (if not done by the kernel driver) | MIT | Yes | The kernel `rtc-ds3231` driver is preferred. |
 | [construct](https://github.com/construct/construct) | Declarative binary parsing (optional) | MIT | Yes | Only if it simplifies the PDB parser. |
-| Python standard library (`asyncio`, `socket`, `http.server`, …) | Networking, NFS client, setup web server | PSF-2.0 | Yes | Preferred for the setup UI to keep the image small. |
-| [Flask](https://github.com/pallets/flask) | Setup web interface (alternative) | BSD-3-Clause | Yes | With Werkzeug, Jinja2, MarkupSafe, itsdangerous, click (BSD-3-Clause) and blinker (MIT). Only if the standard library is not enough. |
-| [Bottle](https://github.com/bottlepy/bottle) | Setup web interface (alternative) | MIT | Yes | Single file, no dependencies. |
+| Python standard library (`asyncio`, `socket`, …) | Networking, NFS client | PSF-2.0 | Yes | |
+| [Bottle](https://github.com/bottlepy/bottle) | Setup web interface (alternative) | MIT | Yes | Not used; Flask was chosen (ADR 0016). |
 
 ### Dependencies of python-escpos (if used)
 

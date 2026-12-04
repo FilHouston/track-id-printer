@@ -60,5 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rollback after a failed trial boot; maintainer CLI `track-id-printer-bundle`.
 - Device service `track-id-printer run` with a receive-only Pro DJ Link
   listener, gestures, LED, Wi-Fi, printing and health reporting; `--self-check`.
+- Web interface (ADR 0016): first-run setup, login with CSRF protection and rate
+  limiting, settings pages for behaviour, printer, network and system. New
+  dependencies: Flask, waitress.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
