@@ -49,5 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fake implementations; GPIO back end via gpiozero as optional extra `pi`.
 - Played-track history and an optional tracklist receipt on double press, also
   available in the simulation (`press_double`).
+- Test protocol proving that the device does not disturb a running DJ set, and
+  ADR 0015 on signed, atomically applied update bundles.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
