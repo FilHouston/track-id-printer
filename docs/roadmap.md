@@ -70,7 +70,8 @@ Milestone: [M5](https://github.com/FilHouston/track-id-printer/milestone/5) · f
 - Reproducible Raspberry Pi OS Lite image build: read-only overlay root, RTC,
   UART, DHCP client with link-local fallback, Wi-Fi client and access point
   profiles, firewall on Ethernet.
-- Update bundle format with integrity check; update from USB stick and via the
+- Signed update bundles applied atomically, with automatic rollback
+  ([ADR 0015](adr/0015-update-bundles.md)); update from USB stick and via the
   web interface.
 - Power-loss test (repeated unplugging during operation and during setup).
 
