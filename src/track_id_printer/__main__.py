@@ -26,13 +26,14 @@ from track_id_printer.hardware.button import Gesture
 from track_id_printer.selfcheck import run_self_check
 from track_id_printer.service import (
     DEFAULT_SETTINGS_PATH,
+    DEFAULT_UPDATE_KEYS_DIR,
     EXIT_RESTART,
     DeviceService,
     PrinterKind,
     ServiceOptions,
 )
 from track_id_printer.simulation import ScenarioError, Simulator, load_scenario
-from track_id_printer.update.state import report_healthy
+from track_id_printer.update.state import DEFAULT_ROOT, report_healthy
 
 EXIT_FAILURE = 1
 EXIT_SCENARIO_ERROR = 2
@@ -152,6 +153,24 @@ def build_parser() -> argparse.ArgumentParser:
         "the image (the device; needs polkit and tip-action@.service)",
     )
     run.add_argument(
+        "--updates",
+        action="store_true",
+        help="offer the software update form (verifies bundles with the keys in --update-keys-dir, "
+        "installs below --update-root, reboots through the privileged action of the image)",
+    )
+    run.add_argument(
+        "--update-keys-dir",
+        type=Path,
+        default=DEFAULT_UPDATE_KEYS_DIR,
+        help=f"public keys that verify update bundles (default: {DEFAULT_UPDATE_KEYS_DIR})",
+    )
+    run.add_argument(
+        "--update-root",
+        type=Path,
+        default=DEFAULT_ROOT,
+        help=f"data partition that holds the releases (default: {DEFAULT_ROOT})",
+    )
+    run.add_argument(
         "--set-host-name",
         action="store_true",
         help="apply the host name of the settings to the system (the device; needs the "
@@ -237,6 +256,9 @@ def _run(args: argparse.Namespace) -> int:
         interface=args.interface,
         remount_data=args.remount_data,
         set_host_name=args.set_host_name,
+        updates=args.updates,
+        update_keys_dir=args.update_keys_dir,
+        update_root=args.update_root,
         web=not args.no_web,
         web_port=args.web_port,
     )

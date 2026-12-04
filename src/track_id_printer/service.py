@@ -116,12 +116,15 @@ from track_id_printer.ticket import (
     render_receipt,
     render_text_receipt,
 )
+from track_id_printer.update.apply import ApplyResult, apply_bundle
 from track_id_printer.update.state import DEFAULT_ROOT, HEALTHY_RUN_S
+from track_id_printer.update.target import device_target
 
 if TYPE_CHECKING:
     from flask import Flask
 
     from track_id_printer.setup_ui import SetupHooks, WebHost
+    from track_id_printer.setup_ui.updates import UpdateSupport
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -137,6 +140,9 @@ EXIT_RESTART: Final = 75
 ``Restart=on-failure`` restarts the service on any non-zero code, and the unit also
 lists the code in ``RestartForceExitStatus=`` so that it holds if ``Restart=`` changes.
 """
+
+REBOOT_DELAY_S: Final = 2.0
+"""Time between a finished update and the reboot, so that the web response goes out."""
 
 RESTART_DELAY_S: Final = 1.0
 """Time between the request and the stop, so that the web response still goes out."""
@@ -194,6 +200,8 @@ class ServiceOptions:
     """Serve the web interface on the Wi-Fi address (the CLI turns it on unless ``--no-web``)."""
     web_port: int | None = None
     """``None``: 80 on the device, 8080 with fake hardware; ``0`` picks a free port."""
+    updates: bool = False
+    """Offer the software update form in the web interface (the device, see ADR 0015)."""
     update_keys_dir: Path = DEFAULT_UPDATE_KEYS_DIR
     """Public keys that verify update bundles (read-only part of the image)."""
     update_root: Path = DEFAULT_ROOT
@@ -1024,7 +1032,43 @@ class DeviceService:
             assets_dir=self.store.assets_dir,
             hooks=self.hooks,
             host=host,
+            updates=self.update_support() if self._options.updates else None,
         )
+
+    # --- software update -----------------------------------------------------------------
+
+    def update_support(self) -> UpdateSupport:
+        """Return what the web interface needs to install an update bundle."""
+        from track_id_printer.setup_ui.updates import UpdateSupport
+
+        return UpdateSupport(
+            apply=self._apply_update,
+            dj_link_seen_within=self.dj_link_seen_within,
+            request_reboot=self._schedule_reboot,
+        )
+
+    def _apply_update(self, bundle: Path) -> ApplyResult:
+        """Verify and install ``bundle``; the data partition is writable meanwhile."""
+        options = self._options
+        with self.data_partition.writable() if options.remount_data else contextlib.nullcontext():
+            return apply_bundle(
+                bundle,
+                keys_dir=options.update_keys_dir,
+                target=device_target(),
+                root=options.update_root,
+            )
+
+    def _schedule_reboot(self) -> None:
+        """Reboot shortly from now through the privileged action."""
+        timer = threading.Timer(REBOOT_DELAY_S, self._reboot_now)
+        timer.daemon = True
+        timer.start()
+
+    def _reboot_now(self) -> None:
+        try:
+            self.privileged.reboot()
+        except Exception:
+            _LOGGER.exception("rebooting after the update failed")
 
     def _tick_web(self) -> None:
         """Tell the web host where it should be served, from the Wi-Fi state.

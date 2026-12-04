@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import http.client
 import json
+import platform
+import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -50,7 +52,10 @@ from track_id_printer.settings import (
 )
 from track_id_printer.setup_ui import HookError
 from track_id_printer.ticket import ReceiptContent, ReceiptTrack, render_receipt
+from track_id_printer.update.apply import ApplyResult
+from track_id_printer.update.bundle import MAX_BUNDLE_BYTES
 from track_id_printer.update.commands import CommandResult
+from track_id_printer.update.target import device_target
 
 __all__ = ["build_harness", "server"]  # Fixtures that pytest picks up from this module.
 
@@ -552,3 +557,80 @@ def test_dj_link_traffic_is_remembered_for_the_update_check(
     assert harness.service.dj_link_seen_within(60.0)
     harness.clock.now += 61.0
     assert not harness.service.dj_link_seen_within(60.0)
+
+
+# --- Software update -----------------------------------------------------------------------
+
+
+def test_update_support_applies_with_the_configured_keys_and_remounts(
+    build_harness: Callable[..., Harness], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    units: list[str] = []
+
+    def runner(args: Sequence[str], timeout_s: float) -> CommandResult:
+        units.append(args[-1])
+        return CommandResult(0)
+
+    seen: dict[str, object] = {}
+
+    def fake_apply(bundle: Path, **kwargs: object) -> ApplyResult:
+        seen.update(kwargs, bundle=bundle, remounted=list(units))
+        return ApplyResult("2.0", "1.0", "key", trial=True)
+
+    monkeypatch.setattr(service_module, "apply_bundle", fake_apply)
+    keys, root = tmp_path / "keys", tmp_path / "data"
+    options = web_options(
+        tmp_path, updates=True, remount_data=True, update_keys_dir=keys, update_root=root
+    )
+    harness = build_harness(options=options, privileged=PrivilegedActions(runner))
+    support = harness.service.update_support()
+    result = support.apply(tmp_path / "x.tipbundle")
+    assert result.version == "2.0"
+    assert seen["keys_dir"] == keys
+    assert seen["root"] == root
+    assert seen["target"] == device_target()
+    # Writable while it ran, read-only again afterwards.
+    assert seen["remounted"] == ["tip-action@data-rw.service"]
+    assert units[-2:] == ["tip-action@data-rw.service", "tip-action@data-ro.service"]
+    assert support.max_bytes == MAX_BUNDLE_BYTES
+
+
+def test_update_support_knows_about_players(build_harness: Callable[..., Harness]) -> None:
+    harness = build_harness()
+    support = harness.service.update_support()
+    assert not support.dj_link_seen_within(60.0)
+    harness.feed_deck()
+    assert support.dj_link_seen_within(60.0)
+
+
+def test_update_reboot_goes_through_the_privileged_action(
+    build_harness: Callable[..., Harness], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service_module, "REBOOT_DELAY_S", 0.02)
+    calls: list[list[str]] = []
+
+    def runner(args: Sequence[str], timeout_s: float) -> CommandResult:
+        calls.append(list(args))
+        return CommandResult(0)
+
+    harness = build_harness(privileged=PrivilegedActions(runner))
+    harness.service.update_support().request_reboot()
+    wait_until(lambda: bool(calls), "the reboot")
+    assert calls[-1][-2:] == ["--no-block", "tip-action@reboot.service"]
+
+
+def test_the_update_form_is_only_in_the_web_app_when_enabled(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    harness = build_harness(options=web_options(tmp_path))
+    assert harness.service._create_web_app("127.0.0.1").extensions["setup_ui"].updates is None
+    enabled = build_harness(options=web_options(tmp_path, updates=True))
+    app = enabled.service._create_web_app("127.0.0.1")
+    assert app.extensions["setup_ui"].updates is not None
+
+
+def test_device_target_follows_the_interpreter_and_cpu() -> None:
+    target = device_target()
+    assert target.python_tag == f"cp{sys.version_info.major}{sys.version_info.minor}"
+    assert target.platform_tag == f"manylinux_2_28_{platform.machine()}"
+    assert target.image_api == 1

@@ -1,0 +1,13 @@
+SPDX-FileCopyrightText: 2026 Fil Houston
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Public keys that verify update bundles (ADR 0015), one file per key:
+<key_id>.pem, an Ed25519 public key in PEM form. The application tries every
+key here (at most eight) and then requires that the bundle's manifest names the
+key that verified. This directory is on the read-only root, so a bundle cannot
+change it; a key change reaches a device with a new image.
+
+No key is committed. The maintainer who signs releases puts the public key in
+this directory before the image is built (image/build.sh copies the directory
+named by TIP_UPDATE_KEYS if it is set). An image without a key accepts no
+update.

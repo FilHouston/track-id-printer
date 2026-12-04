@@ -91,7 +91,7 @@ hardware.
   checks both). **UNTESTED (M5):** that `nft -c` accepts the ruleset (CI checks
   this) and that nothing the data path needs is caught by the drops.
 - **Service.** `track-id-printer.service` runs
-  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
+  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
   as user `tip`.
 - **Python environment** (ADR 0015). The release virtual environments are created
   with `--system-site-packages` (by `update/apply.py` and by

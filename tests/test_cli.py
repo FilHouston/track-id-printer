@@ -15,7 +15,12 @@ import pytest
 from track_id_printer import __main__ as cli
 from track_id_printer.__main__ import JournalFormatter, build_parser, main
 from track_id_printer.selfcheck import run_self_check
-from track_id_printer.service import DEFAULT_SETTINGS_PATH, EXIT_RESTART, ServiceOptions
+from track_id_printer.service import (
+    DEFAULT_SETTINGS_PATH,
+    DEFAULT_UPDATE_KEYS_DIR,
+    EXIT_RESTART,
+    ServiceOptions,
+)
 
 
 def test_run_options() -> None:
@@ -59,6 +64,18 @@ def test_run_defaults() -> None:
     assert not args.no_wifi
     assert not args.remount_data
     assert not args.set_host_name
+
+
+def test_update_options() -> None:
+    defaults = build_parser().parse_args(["run"])
+    assert not defaults.updates
+    assert defaults.update_keys_dir == DEFAULT_UPDATE_KEYS_DIR
+    assert defaults.update_root == Path("/data")
+    args = build_parser().parse_args(
+        ["run", "--updates", "--update-keys-dir", "keys", "--update-root", "data"]
+    )
+    assert args.updates
+    assert (args.update_keys_dir, args.update_root) == (Path("keys"), Path("data"))
 
 
 def test_web_options() -> None:

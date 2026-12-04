@@ -16,6 +16,8 @@
 #   5. writes the pi-gen config with a throw-away password for the build user
 #      (the stage locks that account), and
 #   6. runs pi-gen's build-docker.sh.
+# TIP_UPDATE_KEYS (optional) names a directory with the public keys <key_id>.pem
+# that verify update bundles; without it the image accepts no update.
 # The image ends up in WORK_DIR/deploy. Add the data partition afterwards with
 # image/scripts/add-data-partition.sh.
 #
@@ -53,6 +55,15 @@ install -D -m 644 "${generated}/90-track-id-printer.conf" \
 # root next to boot-guard.py and imported from there, never from /data.
 install -D -m 644 "${repo_root}/src/track_id_printer/update/state.py" \
     "${stage}/01-files/rootfs/usr/local/lib/track-id-printer/tip_update_state.py"
+
+# Public keys that verify update bundles (ADR 0015): the directory named by
+# TIP_UPDATE_KEYS holds <key_id>.pem files and is copied to the read-only root.
+if [[ -n ${TIP_UPDATE_KEYS:-} ]]; then
+    [[ -d ${TIP_UPDATE_KEYS} ]] || { echo "no such directory: ${TIP_UPDATE_KEYS}" >&2; exit 1; }
+    keys_target="${stage}/01-files/rootfs/usr/local/share/track-id-printer/keys"
+    mkdir -p "${keys_target}"
+    cp "${TIP_UPDATE_KEYS}"/*.pem "${keys_target}/"
+fi
 
 # pi-gen config: the repository's file plus a random password that only exists
 # for this build (pi-gen needs one when the first-boot rename is disabled).
