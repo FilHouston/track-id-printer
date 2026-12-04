@@ -8,7 +8,9 @@ Everything happens below an injectable ``root`` (default ``/data``):
 1. Stage and check: signature, manifest, target, version, ``min_version``,
    free space, payload hashes. Nothing outside ``staging/`` changes.
 2. Install into ``releases/<version>``: virtual environment, wheels, self-check,
-   ``manifest.json``, a full sync, ``COMPLETE`` last.
+   ``manifest.json``, a full sync, ``COMPLETE`` last. The environment is created with
+   ``--system-site-packages``: ``gpiozero`` and ``lgpio`` come from the Raspberry Pi
+   OS packages and are not part of a bundle (ADR 0015, implementation notes).
 3. Switch: ``previous``, then the state ``trial``, then ``current`` (one atomic
    rename). Superseded releases are removed.
 
@@ -62,6 +64,9 @@ STAGING_DIR: Final = "staging"
 SELF_CHECK_ARGS: Final = ("-m", "track_id_printer", "--self-check")
 LOW_PRIORITY: Final = ("nice", "-n", "19", "ionice", "-c", "3")
 """Prefix for the heavy steps so an update does not disturb a running service."""
+
+VENV_ARGS: Final = ("-m", "venv", "--system-site-packages")
+"""Arguments of ``python`` that create a release's environment (see the module docstring)."""
 
 VENV_TIMEOUT_S: Final = 300.0
 PIP_TIMEOUT_S: Final = 900.0
@@ -230,7 +235,7 @@ def _install(
     prune_releases(root)
     try:
         venv = target_dir / "venv"
-        _run(runner, priority, [python, "-m", "venv", str(venv)], VENV_TIMEOUT_S, "venv creation")
+        _run(runner, priority, [python, *VENV_ARGS, str(venv)], VENV_TIMEOUT_S, "venv creation")
         venv_python = str(venv / "bin" / "python")
         wheels = [str(staging / item.name) for item in manifest.files]
         _run(
@@ -238,7 +243,8 @@ def _install(
             priority,
             [
                 venv_python, "-m", "pip", "install", "--no-index", "--no-deps",
-                "--disable-pip-version-check", "--no-input", *wheels,
+                # Exactly the listed wheels, even if the system has the same version.
+                "--ignore-installed", "--disable-pip-version-check", "--no-input", *wheels,
             ],
             PIP_TIMEOUT_S,
             "wheel installation",

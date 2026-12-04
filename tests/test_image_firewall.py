@@ -50,3 +50,21 @@ def test_installed_nftables_conf_loads_the_generated_file() -> None:
         "delete table inet track_id_printer",
         'include "/etc/track-id-printer/firewall.nft"',
     ]
+
+
+def test_generated_ruleset_carries_the_ethernet_output_guard(tmp_path: Path) -> None:
+    nft_path, _ = generator.generate(tmp_path)
+    text = nft_path.read_text(encoding="utf-8")
+    assert "chain output {" in text
+    assert 'oifname "eth0" udp dport { 50000, 50001, 50002, 123, 5353 } drop' in text
+    assert 'oifname "eth0" udp sport 67 drop' in text
+
+
+def test_avahi_announces_on_wifi_only() -> None:
+    conf = (IMAGE_DIR / "files" / "etc" / "avahi" / "avahi-daemon.conf").read_text(encoding="utf-8")
+    settings = dict(
+        line.split("=", 1) for line in conf.splitlines() if "=" in line and not line.startswith("#")
+    )
+    assert settings["allow-interfaces"] == "wlan0"
+    assert settings["deny-interfaces"] == "eth0"
+    assert settings["enable-reflector"] == "no"

@@ -24,6 +24,7 @@ from typing import Final
 
 from track_id_printer.controller import PressResult, PrintController, TracklistResult
 from track_id_printer.library.pdb import ExportDatabase, TrackInfo
+from track_id_printer.network.credentials import credentials_receipt_lines
 from track_id_printer.printer import PngPrinter
 from track_id_printer.prodj.packets import KeepAlive, PlayerStatus, PlayState, TrackSlot, TrackType
 from track_id_printer.simulation.scenario import (
@@ -41,6 +42,7 @@ from track_id_printer.simulation.scenario import (
 )
 from track_id_printer.sources import ProDjLinkPdbSource
 from track_id_printer.sources.prodj_pdb import DeliverFunction, MediumKey
+from track_id_printer.ticket import render_text_receipt
 
 STEP_S: Final = 0.2
 """Interval of the player status packets."""
@@ -53,6 +55,10 @@ _STATUS_PACKET_LENGTH: Final = 212
 _TIME_TOLERANCE_S: Final = 1e-9
 _TAIL_S: Final = 1.0
 """Simulated time that runs after the last event of a scenario without an ``end`` event."""
+
+FAKE_WIFI_SSID: Final = "track-id-printer-SIM1"
+FAKE_WIFI_PASSWORD: Final = "abcd-efgh-jkmn-pqrs"  # noqa: S105  # not a secret: a simulation
+"""Credentials of the pretend access point on the receipt of the long press."""
 
 LogFunction = Callable[[str], None]
 
@@ -212,6 +218,7 @@ class Simulator:
             tracklist_length=settings.tracklist_length,
         )
         self._next_keep_alive_at = 0.0
+        self._credentials_files: list[Path] = []
         self._presses: list[PressRecord] = []
         self._tracklists: list[TracklistRecord] = []
         self._pending = list(scenario.events)
@@ -240,7 +247,11 @@ class Simulator:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
     ) -> SimulationResult:
-        """Run in real time; every item of ``keys`` is a button press, ``q`` or ``None`` quits.
+        """Run in real time; every item of ``keys`` is a button gesture, ``q`` or ``None`` quits.
+
+        An empty line is a press, ``d`` a double press (the tracklist receipt, if
+        the scenario enables it) and ``l`` a long press (the credentials receipt
+        with a pretend access point); other input is ignored.
 
         ``press``, ``press_double`` and ``end`` events of the scenario are ignored.
         """
@@ -349,6 +360,16 @@ class Simulator:
         self._tracklists.append(TracklistRecord(self._now, result, line))
         self._log(line)
 
+    def _press_long(self) -> None:
+        """Print the credentials receipt as the device does after a long press."""
+        lines = credentials_receipt_lines(FAKE_WIFI_SSID, FAKE_WIFI_PASSWORD)
+        result = self._printer.print_receipt(
+            render_text_receipt(lines, self._scenario.settings.layout)
+        )
+        if isinstance(result, Path):
+            self._credentials_files.append(result)
+        self._log(f"t={self._now:7.1f}s  long press: credentials receipt for {FAKE_WIFI_SSID}")
+
     def _drain_keys(self, keys: queue.Queue[str | None]) -> bool:
         """Handle queued key presses; return whether the user wants to quit."""
         while True:
@@ -356,9 +377,15 @@ class Simulator:
                 key = keys.get_nowait()
             except queue.Empty:
                 return False
-            if key is None or key.strip().lower() == "q":
+            command = None if key is None else key.strip().lower()
+            if command is None or command == "q":
                 return True
-            self._press()
+            if command == "":
+                self._press()
+            elif command == "d":
+                self._press_tracklist()
+            elif command == "l":
+                self._press_long()
 
     def _result(self, duration_s: float) -> SimulationResult:
         records: list[PressRecord | TracklistRecord] = [*self._presses, *self._tracklists]
@@ -368,6 +395,8 @@ class Simulator:
             for record in records
             if isinstance(record.result.printer_result, Path)
         )
+        if self._credentials_files:
+            files = tuple(sorted({*files, *self._credentials_files}))
         return SimulationResult(tuple(self._presses), files, duration_s, tuple(self._tracklists))
 
 

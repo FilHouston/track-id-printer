@@ -18,7 +18,7 @@ import signal
 import socket
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -39,6 +39,7 @@ from track_id_printer.library.pdb import parse_export
 from track_id_printer.network.manager import FakeWifiManager
 from track_id_printer.network.wifi import StartAccessPoint
 from track_id_printer.printer import PngPrinter
+from track_id_printer.privileged import PrivilegedActions
 from track_id_printer.prodj.listener import ListenerPorts
 from track_id_printer.prodj.packets import TrackSlot
 from track_id_printer.selection import Reason
@@ -63,6 +64,7 @@ from track_id_printer.settings import (
 from track_id_printer.sources import ExportPdbFetcher
 from track_id_printer.status import MediaReadState
 from track_id_printer.ticket import ReceiptContent, ReceiptTrack, render_receipt
+from track_id_printer.update.commands import CommandResult
 
 WAIT_S = 5.0
 LOCALHOST = "127.0.0.1"
@@ -234,7 +236,9 @@ def build_harness(
             harness_options,
             clock=clock,
             wall_clock=lambda: WALL,
-            hardware_factory=lambda _settings: Hardware(button, led, fake_rtc, closer),
+            hardware_factory=lambda _settings: Hardware(
+                button, led, fake_rtc, closer, button.fake.recogniser
+            ),
             printer=PngPrinter(png_dir, clock=lambda: datetime(2026, 1, 1, tzinfo=UTC)),
             wifi_manager=fake_wifi,
             fetcher=_fetcher(server, clock),
@@ -769,3 +773,53 @@ def test_the_printer_choice_defaults_to_png_with_fake_hardware() -> None:
     assert ServiceOptions(fake_hardware=True).printer_kind is PrinterKind.PNG
     assert ServiceOptions().printer_kind is PrinterKind.SERIAL
     assert ServiceOptions(printer=PrinterKind.PNG).printer_kind is PrinterKind.PNG
+
+
+def test_known_networks_become_profiles_at_start(build_harness: Callable[..., Harness]) -> None:
+    harness = build_harness(
+        make_settings(
+            network=NetworkSettings(
+                wifi=(WifiNetwork("home", "password-1234"), WifiNetwork("cafe", "")),
+                wifi_country="DE",
+            )
+        )
+    )
+    harness.settle(lambda: harness.wifi.syncs == 1, "the profile sync")
+    assert [(n.ssid, n.password) for n in harness.wifi.known_networks] == [
+        ("home", "password-1234"),
+        ("cafe", ""),
+    ]
+    assert harness.wifi.country == "DE"
+
+
+def test_host_name_is_applied_at_start_only_when_asked_for(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    calls: list[list[str]] = []
+
+    def runner(args: Sequence[str], timeout_s: float) -> CommandResult:
+        calls.append(list(args))
+        return CommandResult(0)
+
+    settings = make_settings(network=NetworkSettings(host_name="stage-box"))
+    options = ServiceOptions(
+        settings_path=tmp_path / "settings" / "settings.json",
+        printer=PrinterKind.PNG,
+        png_dir=tmp_path / "png",
+        set_host_name=True,
+    )
+    harness = build_harness(settings, options=options, privileged=PrivilegedActions(runner))
+    harness.settle(lambda: bool(calls), "the host name action")
+    assert [call[-1] for call in calls] == ["tip-action@hostname-stage-box.service"]
+
+
+def test_host_name_is_left_alone_by_default(build_harness: Callable[..., Harness]) -> None:
+    calls: list[list[str]] = []
+
+    def runner(args: Sequence[str], timeout_s: float) -> CommandResult:
+        calls.append(list(args))
+        return CommandResult(0)
+
+    build_harness(privileged=PrivilegedActions(runner))
+    time.sleep(0.1)
+    assert calls == []

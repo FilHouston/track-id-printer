@@ -42,6 +42,7 @@ from track_id_printer.setup_ui.security import (
     tokens_match,
 )
 from track_id_printer.setup_ui.server import DEFAULT_HOST, check_bind_host
+from track_id_printer.setup_ui.updates import UpdateSupport
 
 SESSION_TIMEOUT_S: Final = 30 * 60.0
 """A session ends after this many seconds without a request."""
@@ -60,6 +61,9 @@ SECURITY_HEADERS: Final = {
     "Cross-Origin-Resource-Policy": "same-origin",
 }
 CSRF_FIELD: Final = "csrf_token"
+UPDATE_ENDPOINT: Final = "pages.system_update"
+"""The only endpoint that may receive a body as large as an update bundle."""
+UPLOAD_OVERHEAD_BYTES: Final = 64 * 1024
 
 # Endpoints reachable without a login (first-run page and login page).
 _PUBLIC_ENDPOINTS: Final = frozenset({"auth.login", "auth.login_submit"})
@@ -90,6 +94,7 @@ class Services:
     assets_dir: Path
     clock: Callable[[], float]
     throttle: LoginThrottle
+    updates: UpdateSupport | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
     """Serialises read-modify-write cycles of the settings file."""
     preview_lock: threading.Lock = field(default_factory=threading.Lock)
@@ -160,13 +165,17 @@ def create_app(
     host: str = DEFAULT_HOST,
     force_all_interfaces: bool = False,
     clock: Callable[[], float] = time.monotonic,
+    updates: UpdateSupport | None = None,
 ) -> Flask:
     """Build the web interface.
 
     ``host`` is the address :func:`~track_id_printer.setup_ui.server.serve` will
     bind to (the Wi-Fi interface); the wildcard addresses are refused unless
     ``force_all_interfaces`` is set. ``clock`` supplies seconds for session
-    timeout and login throttling and can be replaced in tests.
+    timeout and login throttling and can be replaced in tests. ``updates`` adds
+    the software update form to the System page; its upload is the only request
+    that may be larger than a settings import (the server limit is raised to fit
+    it, every other endpoint keeps the small limit).
     """
     check_bind_host(host, force=force_all_interfaces)
     app = Flask(__name__)
@@ -178,7 +187,11 @@ def create_app(
         SESSION_COOKIE_SAMESITE="Strict",
         # The interface is served over plain HTTP on a WPA2 network (ADR 0016).
         SESSION_COOKIE_SECURE=False,
-        MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES,
+        MAX_CONTENT_LENGTH=(
+            max(MAX_REQUEST_BYTES, updates.max_bytes + UPLOAD_OVERHEAD_BYTES)
+            if updates is not None
+            else MAX_REQUEST_BYTES
+        ),
         SETUP_UI_HOST=host,
         SETUP_UI_FORCE_BIND=force_all_interfaces,
     )
@@ -188,6 +201,7 @@ def create_app(
         assets_dir=assets_dir,
         clock=clock,
         throttle=LoginThrottle(clock),
+        updates=updates,
     )
     app.jinja_env.globals["csrf_token"] = csrf_token
     app.jinja_env.globals["hooks"] = hooks
@@ -216,6 +230,8 @@ def _guard() -> ResponseReturnValue | None:
     if endpoint is None or endpoint == "static":
         return None
     shared = services()
+    if endpoint != UPDATE_ENDPOINT:
+        request.max_content_length = MAX_REQUEST_BYTES  # set before the body is read
     settings = shared.load()
     _check_session(settings, shared)
     if request.method == "POST":

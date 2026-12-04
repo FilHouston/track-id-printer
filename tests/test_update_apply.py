@@ -164,6 +164,9 @@ def test_apply_installs_with_real_venv_and_pip(tmp_path: Path, signing_keys: Key
     assert output.strip() == "1.1"
     assert (root / "current").is_symlink()
     assert (root / "current").readlink() == Path("releases/1.1")
+    # gpiozero and lgpio come from the operating system packages (ADR 0015).
+    config = (root / "current" / "venv" / "pyvenv.cfg").read_text()
+    assert "include-system-site-packages = true" in config
 
 
 def test_heavy_steps_run_at_low_priority_and_in_order(
@@ -175,9 +178,11 @@ def test_heavy_steps_run_at_low_priority_and_in_order(
     steps = [call for call in runner.calls if "openssl" not in call]
     assert [("venv" in c, "pip" in c) for c in steps][:2] == [(True, False), (False, True)]
     assert all(call[:2] == ["nice", "-n"] for call in steps)
+    assert steps[0][-3:-1] == ["venv", "--system-site-packages"]
     pip = steps[1]
     assert "--no-index" in pip
     assert "--no-deps" in pip
+    assert "--ignore-installed" in pip
     assert pip[-1].endswith("tinypkg-1.0-py3-none-any.whl")
     assert steps[2][-1] == "import tinypkg"
 

@@ -121,6 +121,12 @@ class LedRing:
         self.pattern = LedPattern.OFF
         """The pattern shown from the next :meth:`update` on."""
 
+    def configure(self, *, brightness: float, speed: BreathingSpeed) -> None:
+        """Use a new peak ``brightness`` and breathing ``speed`` from the next update on."""
+        brightness_at(LedPattern.OFF, 0.0, brightness=brightness)  # validates the range
+        self._brightness = brightness
+        self._speed = speed
+
     def update(self, t: float) -> float:
         """Write the brightness of the current pattern at time ``t``; return it."""
         value = brightness_at(self.pattern, t, brightness=self._brightness, speed=self._speed)

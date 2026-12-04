@@ -79,9 +79,34 @@ hardware.
   only declares and deletes the table (so a reload replaces it) and includes the
   generated file. `tests/test_image_firewall.py` checks that the generated files
   equal the Python output.
+  An `output` chain (policy accept) drops, on `eth0` only, every packet to UDP
+  destination ports 50000-50002, 123 and 5353 and every packet from UDP source
+  port 67, as a second line of defence for the invariants (architecture,
+  "Invariants"). This is also what keeps `systemd-timesyncd` (part of the image,
+  needed for NTP on a known Wi-Fi network) off the DJ network: its NTP requests
+  on Ethernet are dropped. A DNS lookup of the time server's name could still
+  leave on Ethernet if the DHCP server hands out a DNS server; it carries no
+  Pro DJ Link or NTP traffic and is not blocked. Avahi is restricted to `wlan0`
+  and `eth0` is denied (`avahi-daemon.conf`; `tests/test_image_firewall.py`
+  checks both). **UNTESTED (M5):** that `nft -c` accepts the ruleset (CI checks
+  this) and that nothing the data path needs is caught by the drops.
 - **Service.** `track-id-printer.service` runs
-  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
-  as user `tip`.
+  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
+  as user `tip`. `--remount-data`, `--set-host-name` and `--updates` switch on the
+  parts that need the privileged actions below; without them (a development
+  machine) the service never touches the system. The process exits with code 75
+  after a restart from the web interface; `Restart=on-failure` and
+  `RestartForceExitStatus=75` start it again.
+- **Python environment** (ADR 0015). The release virtual environments are created
+  with `--system-site-packages` (by `update/apply.py` and by
+  `add-data-partition.sh`), so `gpiozero` and `lgpio` come from the packages
+  `python3-gpiozero` and `python3-lgpio` (Raspberry Pi archive, Bookworm
+  versions 2.0 and 0.2.2; `lgpio` has no aarch64 wheel on PyPI). Bundles and the
+  wheelhouse carry the application and its other dependencies, not these two;
+  pip installs with `--ignore-installed`, so a package with the same version on
+  the system never replaces a listed wheel. The Debian package `python3-lgpio`
+  is built for the system Python of the image (3.11), so bundles must be built
+  for that interpreter.
 - **Boot guard** (ADR 0015). `boot-guard.py`, a standard-library wrapper around the
   application's `update/state.py` (see "Boot guard"), on the
   read-only root, with the units `tip-boot-guard.service` (decides before the
@@ -128,15 +153,17 @@ sudo:
 | Need | Mechanism |
 | --- | --- |
 | `nmcli` (scan, radio, profiles, connect, access point) | polkit rule: user `tip` may use five NetworkManager actions |
-| `hwclock --hctosys/--systohc`, remount `/data`, `iw reg set` | polkit rule: user `tip` may start exactly `tip-action@{rtc-load,rtc-store,data-rw,data-ro,regdom-XX}.service`; `privileged-action` runs the fixed command as root |
+| `hwclock --hctosys/--systohc`, remount `/data`, `iw reg set`, host name, reboot | polkit rule: user `tip` may start exactly `tip-action@{rtc-load,rtc-store,data-rw,data-ro,reboot,regdom-XX,hostname-<label>}.service`; `privileged-action` runs the fixed command as root |
 
 Why polkit and not a sudoers rule: `NoNewPrivileges=yes` makes setuid programs
 such as `sudo` ineffective, so a sudoers rule would force the service to give up
 that hardening for everything it runs. With polkit the service stays fully
 unprivileged; the root part is a template unit that accepts five fixed action
-names (checked by polkit by regular expression and again by the script), has a
-capability bound of `CAP_SYS_ADMIN`, `CAP_SYS_TIME` and `CAP_NET_ADMIN`, and
-takes no arguments except the two-letter country. The service finds
+names and two with one argument (checked by polkit by regular expression and
+again by the script), has a capability bound of `CAP_SYS_ADMIN`, `CAP_SYS_TIME`
+and `CAP_NET_ADMIN`, and takes no arguments except the two-letter country and a
+host name label (lower case, 1 to 63 characters of `a-z`, `0-9` and `-`, not
+starting or ending with `-`; RFC 1123). The service finds
 `hwclock` and `iw` through wrappers first on its `PATH`
 (`files/usr/local/lib/track-id-printer/bin`), so `rtc.py` and `manager.py` need
 no change: the wrappers accept exactly the calls those modules make and pass
@@ -148,13 +175,64 @@ names the Wi-Fi interface and its own access point profile
 (`network/manager.py`). Anyone who can run code as `tip` can start the five
 actions.
 
+### Known networks and host name
+
+At every start, and whenever the settings change, the service creates one
+NetworkManager profile per known network (`tip-wifi-<SSID>`: Wi-Fi interface
+only, autoconnect off, WPA-PSK or open) and deletes stale profiles with that
+prefix; other profiles, in particular the Ethernet profile and the access point
+profile, are never touched (`NmcliWifiManager.sync_known_networks`). NetworkManager's
+profiles live in RAM on this image, so they are gone after a reboot and
+recreated at the next start.
+
+The host name from the settings is applied at every start and when it changes,
+through `tip-action@hostname-<name>.service`: the script validates the label,
+runs `hostnamectl set-hostname` and restarts `avahi-daemon` so that the new
+`<name>.local` is announced. `/etc` is an overlay in RAM, so the name has to be
+applied again after every boot. The service starts this action only with
+`--set-host-name`, which the unit passes.
+
+### Web interface
+
+The service itself serves the web interface (waitress on a worker thread) on
+port 80, bound only to the address of the Wi-Fi interface: the address the known
+network gave `wlan0` while connected as a client, `10.42.0.1` while the access
+point is open, nothing otherwise. It stops and rebinds when the Wi-Fi state or
+the address changes (the address is polled every 5 s while connected) and never
+binds a wildcard or link-local address (`check_bind_host`); the firewall does not
+open the port on Ethernet either. `--web-port` changes the port (the firewall
+generator's `web_port` must match) and `--no-web` turns the interface off.
+Settings saved in it are applied to the running service without a restart; the
+list is in the architecture document.
+
+### Software update
+
+The System page accepts a `.tipbundle` (32 MiB at most) when the service runs
+with `--updates`. It is verified with the public keys in
+`/usr/local/share/track-id-printer/keys` (`--update-keys-dir`; the directory is
+on the read-only root, `image/build.sh` copies the keys from `TIP_UPDATE_KEYS`;
+no key is committed, and an image without one accepts no update), and installed
+by `update/apply.py` below `/data` (`--update-root`) with `/data` writable only
+while it runs. It is refused while any Pro DJ Link device was heard on Ethernet
+within the last 60 seconds. After success the service starts
+`tip-action@reboot.service` (`systemctl reboot`) two seconds later, and the trial
+boot of ADR 0015 follows. The target the device accepts is `cp<python>`
+(`cp311` on Bookworm), `manylinux_2_28_<machine>` and `image_api` 1
+(`update/target.py`); the release build must produce bundles for it.
+The upload is buffered twice by the web server and once more as a file in
+`/tmp`, which is RAM on this image; a typical bundle is a few MiB, but the
+largest accepted one needs several times its size in memory.
+
 ### Writing to /data
 
 `/data` is read-only. The application writes in two steps: it runs
 `systemctl start --wait tip-action@data-rw.service`, writes (temporary file,
 `fsync`, rename), then runs `systemctl start --wait tip-action@data-ro.service`,
 which does `sync` and `mount -o remount,ro /data`. This is the `before_write` /
-`after_write` pair of the settings store. The service's mount namespace marks
+`after_write` pair of the settings store (`privileged.py`), enabled by `--remount-data`
+in the unit; writers nest, so the partition goes read-only again when the last one
+is done. A factory reset and the application of an update (see "Software update")
+use the same window. The service's mount namespace marks
 `/data` as writable (`ReadWritePaths=/data`), so only the remount of the
 partition itself changes what it can do. The remount to read-only fails with
 `EBUSY` while a file is still open for writing; the caller must have closed it.
@@ -262,7 +340,8 @@ above; none of these behaviours has been observed.
 - Firewall in operation: no forwarding between Wi-Fi and Ethernet while the access
   point is active (NetworkManager adds its own sharing rules; the `forward` drop at
   priority -10 is meant to win), web interface unreachable on Ethernet, data path
-  not blocked.
+  not blocked, and the output drops leave the DHCP client, NFS and the access point's
+  DHCP server alone.
 - polkit rules: the five NetworkManager actions are sufficient for every `nmcli`
   call in `manager.py` (in particular activating the shared access point), and
   the rule file is loaded for a process outside a login session.
@@ -272,33 +351,20 @@ above; none of these behaviours has been observed.
   `AF_INET6` (the web server must bind IPv4 only).
 - Remounting `/data` read-write from the host namespace while the service runs
   with `ReadWritePaths=/data`.
+- The web interface on the device: waitress binding the client address of `wlan0`
+  and `10.42.0.1` (with `CAP_NET_BIND_SERVICE`, IPv4 only), the rebind after a DHCP
+  renewal, and reachability from a phone on both networks.
+- The privileged actions through polkit: `hostnamectl set-hostname` (and
+  `avahi-daemon` announcing the new name after the restart), `systemctl reboot`
+  from `tip-action@reboot.service`, `nmcli connection add/delete` for the
+  `tip-wifi-` profiles, and the `RestartForceExitStatus=75` restart.
+- An update from the web interface end to end: upload, verification with the real
+  key, `pip install` into a `--system-site-packages` environment on `/data`,
+  `gpiozero` and `lgpio` found from the system packages, reboot and trial boot.
 - The boot guard's timing on real boots: 120 s deadline against the real boot
   time, the reboot after a rollback, `mount` and `systemctl reboot` from the unit.
 
-## Integration points still open in the application
+## Open points
 
-The image provides the mechanisms; these parts are not yet used by the
-application and will be implemented in the next change:
-
-- **Known Wi-Fi networks:** create the NetworkManager profiles from the settings
-  at service start (autoconnect off). NetworkManager's state is in RAM, so
-  profiles created at runtime are gone after a reboot.
-- **Settings hooks:** the `before_write` / `after_write` hooks of the settings
-  store must run `systemctl start --wait tip-action@data-rw.service` and
-  `tip-action@data-ro.service`. `update/apply.py` must do the same around its
-  writes to `/data`.
-- **Host name:** the host name from the settings is not applied to the system, and
-  avahi is not told about a change.
-- **Virtual environment and GPIO libraries:** `update/apply.py` creates the
-  release's virtual environment with plain `python -m venv` (no
-  `--system-site-packages`), and `add-data-partition.sh` does the same. The
-  Debian packages `python3-gpiozero` and `python3-rpi-lgpio` of Raspberry Pi OS
-  are therefore not visible to it, and `lgpio` has no aarch64 wheel on PyPI.
-  Either the bundle carries a built `lgpio` wheel or the venv gets
-  `--system-site-packages` in both places; to be decided with the bundle format.
-- **NTP on Ethernet:** `systemd-timesyncd` is part of the image. If the DJ network
-  provides a route to the internet it can send NTP requests on Ethernet; the
-  generated firewall does not restrict output (`network/firewall.py`). The
-  architecture says NTP is used on a known Wi-Fi network only.
 - **Trixie:** images based on pi-gen `master` (Trixie) are not covered; package
   names and the overlay mechanism were only checked for Bookworm.

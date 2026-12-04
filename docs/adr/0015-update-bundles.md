@@ -248,3 +248,24 @@ text left a gap or could not be followed literally:
   code from the data partition.
 - **Self-check.** `apply` runs `python -m track_id_printer --self-check` by
   default; the option itself is not part of the application yet.
+- **Python environment.** A release's virtual environment is created with
+  `--system-site-packages` (in `update/apply.py` and in the image script that
+  installs the first release). `gpiozero` and `lgpio` come from the Raspberry
+  Pi OS packages `python3-gpiozero` and `python3-lgpio` that the image
+  installs, and are not part of a bundle; `lgpio` has no aarch64 wheel on PyPI,
+  and the system package matches the system Python, which is what the virtual
+  environment is based on. The listed wheels are installed with
+  `--ignore-installed`, so they win over a system package of the same version.
+  The cost is that a bundle depends on these two packages being present in the
+  image; if a future version needs a different interface, the manifest's
+  `image_api` is raised.
+
+- **Size limit lowered to 32 MiB.** The web server buffers an uploaded request
+  body before the application can reject it, and the device has 512 MB RAM
+  with `/tmp` in RAM. A complete bundle is about 7 MB, so the default limit is
+  32 MiB instead of 100 MiB; the web server's request body limit follows it.
+- **Data partition writable during installation.** `/data` stays read-write
+  for the whole installation (minutes, not seconds). This does not weaken the
+  power-loss guarantee: `current` is switched atomically only after `COMPLETE`
+  has been written and synced, and an incomplete release is deleted at the next
+  update or boot.

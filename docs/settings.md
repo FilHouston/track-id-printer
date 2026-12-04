@@ -5,7 +5,10 @@ This is the planned catalogue of settings that the web interface offers
 Defaults are proposals and may change during implementation.
 
 Settings are stored on the settings partition and written only when the user
-saves ([ADR 0008](adr/0008-read-only-root-and-rtc.md)). Every change is
+saves ([ADR 0008](adr/0008-read-only-root-and-rtc.md)).
+Saved settings take effect without a restart, except that an open access point
+and a print that is already running keep their old values (see
+[architecture](architecture.md#settings-reload)). Every change is
 validated before it is stored; invalid input never replaces a working
 configuration.
 
@@ -74,7 +77,7 @@ active profile cannot be deleted.
 | Access point name | Text | `track-id-printer-XXXX` |
 | Access point password | Text, at least 12 characters | random, generated at first start |
 | Access point window | 5–60 min | 15 min |
-| Host name | Name on the Wi-Fi network (`<name>.local`) | `track-id-printer` |
+| Host name | Name on the Wi-Fi network (`<name>.local`); one lower-case label of letters, digits and hyphens (RFC 1123), applied to the system when saved | `track-id-printer` |
 
 ## System
 
@@ -86,10 +89,15 @@ active profile cannot be deleted.
 
 Tools:
 
-- Software update by upload (format defined in M5), version information.
+- Software update by upload of a signed `.tipbundle` (up to 32 MiB; format and
+  process in [ADR 0015](adr/0015-update-bundles.md)): the file is verified,
+  installed beside the running version and activated by a reboot with a trial
+  boot. It is refused while Pro DJ Link devices were seen on the DJ network
+  within the last 60 seconds. Version information.
 - Export and import of all settings as a file (backup, cloning a second
   device). Passwords are not exported.
-- Restart, factory reset.
+- Restart (the service process, a few seconds), factory reset (deletes all
+  settings and assets, then restarts).
 
 ## Status page
 

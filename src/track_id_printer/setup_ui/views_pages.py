@@ -8,9 +8,12 @@ The receipt designer and the status page have their own modules.
 
 from __future__ import annotations
 
+import logging
+import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Final
 
 from flask import (
@@ -35,7 +38,7 @@ from track_id_printer.settings import (
 )
 from track_id_printer.settings.passwords import check_admin_password
 from track_id_printer.settings.transfer import MAX_IMPORT_BYTES
-from track_id_printer.setup_ui.app import Services, services, start_session
+from track_id_printer.setup_ui.app import Services, error_page, services, start_session
 from track_id_printer.setup_ui.forms import (
     FormResult,
     WifiResult,
@@ -53,13 +56,21 @@ from track_id_printer.setup_ui.forms import (
 )
 from track_id_printer.setup_ui.hooks import HookError
 from track_id_printer.setup_ui.timezones import time_zone_names
+from track_id_printer.setup_ui.updates import (
+    BUNDLE_SUFFIX,
+    QUIET_PERIOD_S,
+    UploadTooLargeError,
+    save_upload,
+)
 from track_id_printer.setup_ui.views_auth import (
     check_current_password,
     client_key,
     throttled_response,
 )
+from track_id_printer.update.apply import UpdateFailed, UpdateRejected
 
 pages = Blueprint("pages", __name__)
+_LOGGER = logging.getLogger(__name__)
 
 FACTORY_RESET_WORD: Final = "RESET"
 EXPORT_FILE_NAME: Final = "track-id-printer-settings.json"
@@ -255,6 +266,7 @@ def _render_system(
     status: int = 200,
     errors: dict[str, list[str]] | None = None,
     import_errors: tuple[str, ...] = (),
+    update_errors: tuple[str, ...] = (),
 ) -> Response:
     context = _form_context(settings, result, system_values, form)
     if errors:
@@ -265,6 +277,8 @@ def _render_system(
         status,
         time_zones=time_zone_names(),
         import_errors=import_errors,
+        update_errors=update_errors,
+        update_support=services().updates,
         **context,
     )
 
@@ -329,6 +343,8 @@ def _system_context(
         "errors": errors,
         "time_zones": time_zone_names(),
         "import_errors": (),
+        "update_errors": (),
+        "update_support": services().updates,
     }
 
 
@@ -405,6 +421,75 @@ def _import_failed(shared: Services, problems: tuple[str, ...], status: int = 42
     return _render_system(shared.load(), form="import", status=status, import_errors=problems)
 
 
+@pages.post("/system/update")
+def system_update() -> ResponseReturnValue:
+    """Verify and install an uploaded update bundle, then reboot into the trial boot."""
+    shared = services()
+    support = shared.updates
+    if support is None:
+        return error_page(404)
+    if support.dj_link_seen_within(QUIET_PERIOD_S):
+        return _update_failed(
+            shared,
+            "Pro DJ Link devices were seen on the DJ network within the last "
+            f"{QUIET_PERIOD_S:.0f} seconds, so the update was refused: installing it could "
+            "disturb a running set. Try again when the players are switched off.",
+            409,
+        )
+    if not support.lock.acquire(blocking=False):
+        return _update_failed(shared, "Another update is already running.", 409)
+    try:
+        upload = request.files.get("bundle_file")
+        if upload is None or not upload.filename:
+            return _update_failed(shared, "Choose an update file (.tipbundle).")
+        if not upload.filename.lower().endswith(BUNDLE_SUFFIX):
+            return _update_failed(shared, f"An update file ends in {BUNDLE_SUFFIX}.")
+        with tempfile.TemporaryDirectory(dir=support.work_dir, prefix="tip-update-") as directory:
+            path = Path(directory) / f"upload{BUNDLE_SUFFIX}"
+            try:
+                save_upload(upload.stream, path, support.max_bytes)
+            except UploadTooLargeError as error:
+                return _update_failed(shared, f"{error}.", 413)
+            return _apply_update(shared, path)
+    finally:
+        support.lock.release()
+
+
+def _apply_update(shared: Services, path: Path) -> ResponseReturnValue:
+    support = shared.updates
+    assert support is not None  # noqa: S101  # checked by the caller
+    try:
+        result = support.apply(path)
+    except UpdateRejected as error:
+        return _update_failed(shared, f"The update was rejected: {error}", 422)
+    except UpdateFailed as error:
+        return _update_failed(shared, f"The update could not be installed: {error}", 500)
+    except OSError as error:
+        return _update_failed(
+            shared, f"The update could not be written: {error.strerror or error}", 500
+        )
+    _LOGGER.info("update to %s installed", result.version)
+    text = f"Version {result.version} is installed."
+    try:
+        support.request_reboot()
+    except OSError as error:
+        _LOGGER.error("rebooting after the update failed: %s", error)
+        text += " The reboot could not be started; switch the device off and on to start it."
+    else:
+        text += " The device reboots now. This takes about a minute; then log in again."
+    if result.trial:
+        text += (
+            " The new version is confirmed after it has run for 30 seconds; "
+            "otherwise the device returns to the previous version by itself."
+        )
+    session.clear()
+    return _page("message.html", title="Update installed", text=text)
+
+
+def _update_failed(shared: Services, problem: str, status: int = 422) -> Response:
+    return _render_system(shared.load(), form="update", status=status, update_errors=(problem,))
+
+
 @pages.post("/system/restart")
 def system_restart() -> ResponseReturnValue:
     """Restart the device."""
@@ -417,7 +502,7 @@ def system_restart() -> ResponseReturnValue:
     return _page(
         "message.html",
         title="Restarting",
-        text="The device is restarting. This takes about a minute; then log in again.",
+        text="The service is restarting. This takes a few seconds; then log in again.",
     )
 
 

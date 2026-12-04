@@ -26,12 +26,14 @@ from track_id_printer.hardware.button import Gesture
 from track_id_printer.selfcheck import run_self_check
 from track_id_printer.service import (
     DEFAULT_SETTINGS_PATH,
+    DEFAULT_UPDATE_KEYS_DIR,
+    EXIT_RESTART,
     DeviceService,
     PrinterKind,
     ServiceOptions,
 )
 from track_id_printer.simulation import ScenarioError, Simulator, load_scenario
-from track_id_printer.update.state import report_healthy
+from track_id_printer.update.state import DEFAULT_ROOT, report_healthy
 
 EXIT_FAILURE = 1
 EXIT_SCENARIO_ERROR = 2
@@ -123,13 +125,56 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--fake-hardware",
         action="store_true",
-        help="no GPIO, RTC or Wi-Fi; stdin: Enter = press, d = double press, l = long press",
+        help="no GPIO, RTC or real Wi-Fi (the web interface is served on 127.0.0.1); "
+        "stdin: Enter = press, d = double press, l = long press",
     )
     run.add_argument("--no-wifi", action="store_true", help="do not manage Wi-Fi")
+    run.add_argument(
+        "--no-web",
+        action="store_true",
+        help="do not serve the web interface (it is otherwise served on the Wi-Fi address only)",
+    )
+    run.add_argument(
+        "--web-port",
+        type=int,
+        default=None,
+        metavar="PORT",
+        help="port of the web interface (default: 80, or 8080 with --fake-hardware)",
+    )
     run.add_argument(
         "--interface",
         default=None,
         help="network interface of the DJ network (bound with SO_BINDTODEVICE; needs CAP_NET_RAW)",
+    )
+    run.add_argument(
+        "--remount-data",
+        action="store_true",
+        help="remount /data read-write around every write through the privileged actions of "
+        "the image (the device; needs polkit and tip-action@.service)",
+    )
+    run.add_argument(
+        "--updates",
+        action="store_true",
+        help="offer the software update form (verifies bundles with the keys in --update-keys-dir, "
+        "installs below --update-root, reboots through the privileged action of the image)",
+    )
+    run.add_argument(
+        "--update-keys-dir",
+        type=Path,
+        default=DEFAULT_UPDATE_KEYS_DIR,
+        help=f"public keys that verify update bundles (default: {DEFAULT_UPDATE_KEYS_DIR})",
+    )
+    run.add_argument(
+        "--update-root",
+        type=Path,
+        default=DEFAULT_ROOT,
+        help=f"data partition that holds the releases (default: {DEFAULT_ROOT})",
+    )
+    run.add_argument(
+        "--set-host-name",
+        action="store_true",
+        help="apply the host name of the settings to the system (the device; needs the "
+        "hostname-<name> privileged action of the image)",
     )
     run.add_argument(
         "--health-dir",
@@ -149,7 +194,8 @@ def build_parser() -> argparse.ArgumentParser:
     simulate.add_argument(
         "--interactive",
         action="store_true",
-        help="run in real time; Enter presses the button, q and Enter quits",
+        help="run in real time; Enter presses the button, d = double press, l = long press "
+        "(credentials receipt with a pretend access point), q = quit",
     )
     web = commands.add_parser(
         "web",
@@ -209,6 +255,13 @@ def _run(args: argparse.Namespace) -> int:
         fake_hardware=args.fake_hardware,
         wifi=not args.no_wifi,
         interface=args.interface,
+        remount_data=args.remount_data,
+        set_host_name=args.set_host_name,
+        updates=args.updates,
+        update_keys_dir=args.update_keys_dir,
+        update_root=args.update_root,
+        web=not args.no_web,
+        web_port=args.web_port,
     )
     report = _noop
     if args.health_dir is not None:
@@ -225,7 +278,8 @@ def _run(args: argparse.Namespace) -> int:
     except Exception:
         logging.getLogger(__name__).exception("the service failed")
         return EXIT_FAILURE
-    return 0
+    # A requested restart (web interface) ends with a code that systemd restarts on.
+    return EXIT_RESTART if service.restart_requested else 0
 
 
 def _feed_gestures(service: DeviceService) -> None:
@@ -274,7 +328,11 @@ def _simulate(scenario_path: Path, out_dir: Path, *, interactive: bool) -> int:
         return EXIT_SCENARIO_ERROR
     simulator = Simulator(scenario, out_dir)
     if interactive:
-        print("Enter = press the button, q + Enter = quit", file=sys.stderr)
+        print(
+            "Enter = press the button, d = double press, l = long press, q = quit "
+            "(each followed by Enter)",
+            file=sys.stderr,
+        )
         result = simulator.run_interactive(_stdin_keys())
     else:
         result = simulator.run()

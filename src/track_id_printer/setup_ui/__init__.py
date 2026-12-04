@@ -11,7 +11,8 @@ supplies a :class:`SetupHooks` implementation, tests use :class:`FakeHooks`.
 
 from track_id_printer.setup_ui.app import SESSION_TIMEOUT_S, create_app
 from track_id_printer.setup_ui.hooks import FakeHooks, HookError, SetupHooks
-from track_id_printer.setup_ui.server import BindError, check_bind_host, serve
+from track_id_printer.setup_ui.server import BindError, WebServer, check_bind_host, serve
+from track_id_printer.setup_ui.web_host import WebHost
 
 __all__ = [
     "SESSION_TIMEOUT_S",
@@ -19,6 +20,8 @@ __all__ = [
     "FakeHooks",
     "HookError",
     "SetupHooks",
+    "WebHost",
+    "WebServer",
     "check_bind_host",
     "create_app",
     "serve",

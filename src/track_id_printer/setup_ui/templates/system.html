@@ -54,6 +54,26 @@
   <button type="submit">Import</button>
 </form>
 
+{% if update_support %}
+<h2>Software update</h2>
+<p>Software version {{ hooks.version }}. An update is one signed file (<code>.tipbundle</code>, up to {{ (update_support.max_bytes // 1048576) }} MiB). It is checked before anything is installed, the previous version is kept, and the device reboots afterwards. It is refused while players are on the DJ network.</p>
+{% if update_errors %}
+<div class="notice error" role="alert">
+  <p>Nothing was installed.</p>
+  <ul>{% for problem in update_errors %}<li>{{ problem }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+<form method="post" action="{{ url_for('pages.system_update') }}" enctype="multipart/form-data" data-confirm="Install this update and reboot the device?">
+  {{ csrf() }}
+  <div class="field">
+    <label for="bundle_file">Update file</label>
+    <input id="bundle_file" name="bundle_file" type="file" accept=".tipbundle" required>
+    <small>Checking and installing takes a few minutes; keep this page open.</small>
+  </div>
+  <button type="submit">Install update</button>
+</form>
+{% endif %}
+
 <h2>Restart</h2>
 <form method="post" action="{{ url_for('pages.system_restart') }}" data-confirm="Restart the device now?">
   {{ csrf() }}
@@ -69,6 +89,8 @@
   <button type="submit" class="danger">Factory reset</button>
 </form>
 
+{% if not update_support %}
 <h2>Version</h2>
 <p>Software version {{ hooks.version }}</p>
+{% endif %}
 {% endblock %}

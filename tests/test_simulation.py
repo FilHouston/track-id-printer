@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 
 from pdb_builder import SynthArtist, SynthTrack, build_export
 from track_id_printer.__main__ import main
@@ -213,6 +214,55 @@ def test_interactive_mode_presses_on_keys(tmp_path: Path) -> None:
     assert len(result.presses) == 1
     assert result.presses[0].at == pytest.approx(1.0)
     assert result.presses[0].printed_titles == ("Title A",)
+
+
+def run_with_keys(
+    tmp_path: Path, scheduled: dict[int, str], *, tracklist: bool = False
+) -> tuple[list[str], list[Path]]:
+    """Run interactively; ``scheduled`` maps the sleep tick at which a key is typed to the key."""
+    data = scenario_data()
+    data["events"] = [e for e in data["events"] if e["type"] != "press"]
+    if tracklist:
+        data["settings"] = {"tracklist": True}
+    lines: list[str] = []
+    keys: queue.Queue[str | None] = queue.Queue()
+    simulator = Simulator(parse_scenario(data), tmp_path, log=lines.append, start=START)
+    ticks = 0
+
+    def fake_sleep(_seconds: float) -> None:
+        nonlocal ticks
+        ticks += 1
+        if ticks in scheduled:
+            keys.put(scheduled[ticks])
+
+    result = simulator.run_interactive(keys, clock=lambda: 0.0, sleep=fake_sleep)
+    return lines, list(result.files)
+
+
+def test_interactive_long_press_prints_the_credentials_with_a_fake_access_point(
+    tmp_path: Path,
+) -> None:
+    lines, files = run_with_keys(tmp_path, {5: "l\n", 10: "q\n"})
+    assert len(lines) == 1
+    assert "long press: credentials receipt" in lines[0]
+    assert "track-id-printer-SIM1" in lines[0]
+    (receipt,) = files
+    with Image.open(receipt) as image:
+        assert image.width == 384
+        assert image.height > 50
+
+
+def test_interactive_double_press_prints_the_tracklist_when_enabled(tmp_path: Path) -> None:
+    lines, files = run_with_keys(tmp_path, {5: "d\n", 10: "q\n"}, tracklist=True)
+    assert len(lines) == 1
+    assert lines[0].split("tracklist:")[1].strip().startswith("nothing to print")
+    assert files == []  # nothing has been played long enough yet
+
+
+def test_interactive_keys_are_press_double_long_and_quit(tmp_path: Path) -> None:
+    lines, _ = run_with_keys(tmp_path, {5: "\n", 6: "D\n", 7: "l\n", 8: "x\n", 20: "q\n"})
+    kinds = [line.split("s  ", 1)[1].split(":")[0] for line in lines]
+    assert kinds == ["press", "tracklist", "long press"]  # "x" is ignored
 
 
 # --- Scenario parsing and validation ----------------------------------------------------

@@ -132,6 +132,30 @@ class PrintController:
         self._tracklist_length = tracklist_length
         self._history = TrackHistory()
 
+    def reconfigure(
+        self,
+        *,
+        layout: ReceiptLayout,
+        selection_settings: SelectionSettings,
+        cooldown_s: float,
+        event_name: str,
+        tracklist_enabled: bool,
+        tracklist_length: int,
+    ) -> None:
+        """Apply new settings from the next press on; a running cooldown and the history stay."""
+        if cooldown_s < 0:
+            raise ValueError("cooldown must not be negative")
+        if not MIN_TRACKLIST_LENGTH <= tracklist_length <= MAX_TRACKLIST_LENGTH:
+            raise ValueError(
+                f"tracklist length must be {MIN_TRACKLIST_LENGTH} to {MAX_TRACKLIST_LENGTH}"
+            )
+        self._layout = layout
+        self._selection_settings = selection_settings
+        self._cooldown_s = cooldown_s
+        self._event_name = event_name
+        self._tracklist_enabled = tracklist_enabled
+        self._tracklist_length = tracklist_length
+
     @property
     def history(self) -> TrackHistory:
         """The played-track history behind the tracklist receipt."""

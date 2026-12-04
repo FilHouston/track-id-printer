@@ -421,3 +421,54 @@ def test_tracklist_length_is_validated(
 ) -> None:
     with pytest.raises(ValueError, match="length"):
         tracklist_controller(source, printer, length=length)
+
+
+def test_reconfigure_changes_what_the_next_press_does(
+    controller: PrintController, source: FakeSource, printer: RecordingPrinter
+) -> None:
+    play(source, deck(1, info(1)))
+    assert controller.press(0.0).printed
+    # The cooldown that is running stays; the new one counts from the next print.
+    controller.reconfigure(
+        layout=ReceiptLayout(),
+        selection_settings=SelectionSettings(),
+        cooldown_s=0.0,
+        event_name="New Night",
+        tracklist_enabled=False,
+        tracklist_length=5,
+    )
+    assert controller.press(5.0).outcome is PressOutcome.COOLDOWN
+    result = controller.press(10.0)
+    assert result.printed
+    assert result.content is not None
+    assert result.content.event_name == "New Night"
+    assert controller.press(10.0).printed  # a cooldown of 0 now
+    assert len(printer.images) == 3
+
+
+def test_reconfigure_keeps_the_history_and_validates(
+    controller: PrintController, source: FakeSource
+) -> None:
+    play(source, deck(1, info(1)))
+    controller.observe(0.0)
+    controller.observe(100.0)
+    before = controller.history.recent(10)
+    with pytest.raises(ValueError, match="cooldown"):
+        controller.reconfigure(
+            layout=ReceiptLayout(),
+            selection_settings=SelectionSettings(),
+            cooldown_s=-1,
+            event_name="",
+            tracklist_enabled=True,
+            tracklist_length=5,
+        )
+    with pytest.raises(ValueError, match="tracklist length"):
+        controller.reconfigure(
+            layout=ReceiptLayout(),
+            selection_settings=SelectionSettings(),
+            cooldown_s=1,
+            event_name="",
+            tracklist_enabled=True,
+            tracklist_length=1,
+        )
+    assert controller.history.recent(10) == before
