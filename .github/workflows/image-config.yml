@@ -74,7 +74,9 @@ jobs:
           # finding is an error.
           output="$(systemd-analyze verify ./*.service 2>&1)" || true
           printf '%s\n' "$output"
-          if printf '%s\n' "$output" | grep -v 'is not executable: No such file' | grep -q .; then
+          # Findings about the runner's own units under /usr/lib/systemd are not ours.
+          if printf '%s\n' "$output" | grep -v -E '^/(usr/)?lib/systemd/' \
+              | grep -v 'is not executable: No such file' | grep -q .; then
             echo "systemd-analyze reported problems" >&2
             exit 1
           fi
