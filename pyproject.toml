@@ -53,6 +53,7 @@ dev = [
 
 [project.scripts]
 track-id-printer = "track_id_printer.__main__:main"
+track-id-printer-bundle = "track_id_printer.update.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/FilHouston/track-id-printer"

@@ -56,5 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the DJ network apart.
 - Settings storage: validated schema for all settings, atomic JSON storage with
   schema migration, password hashing, export and import.
+- Signed update bundles: build, sign, verify and apply with atomic switch and
+  rollback after a failed trial boot; maintainer CLI `track-id-printer-bundle`.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
