@@ -23,5 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first, a fallback to the playing master and a reason for every deck.
 - Parser for rekordbox `export.pdb` databases that resolves a track ID to
   title, artist, album, BPM and duration, tested with synthetic databases.
+- Read-only NFSv2 client (with minimal ONC RPC over UDP) that fetches
+  `export.pdb` from a player's USB or SD export, rate limited and with stale
+  handle recovery.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

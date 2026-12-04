@@ -1,0 +1,421 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Tests for the ONC RPC helpers and the read-only NFS client."""
+
+from __future__ import annotations
+
+import random
+from collections.abc import Iterator
+
+import pytest
+
+from nfs_fake_server import MOUNT, NFS, PORTMAP, FakeNfsServer, Tree
+from track_id_printer.library import nfs, onc_rpc
+from track_id_printer.library.nfs import (
+    MAX_FILE_SIZE,
+    FileTooLargeError,
+    MountRefusedError,
+    NfsFileNotFoundError,
+    RatePacer,
+    StaleHandleError,
+    UnsupportedSlotError,
+    fetch_export_pdb,
+)
+from track_id_printer.library.onc_rpc import (
+    AUTH_UNIX_CREDENTIALS,
+    RpcOptions,
+    RpcTimeoutError,
+    XdrError,
+    XdrReader,
+    build_call,
+    pack_fixed_opaque,
+    pack_opaque,
+    pack_u32,
+    parse_reply,
+)
+from track_id_printer.prodj.packets import TrackSlot
+
+FAST = RpcOptions(timeout=0.2, attempts=3)
+
+
+def make_data(size: int) -> bytes:
+    return random.Random(size).randbytes(size)  # noqa: S311 - test data
+
+
+def make_tree(data: bytes) -> Tree:
+    return {"PIONEER": {"rekordbox": {"export.pdb": data}}}
+
+
+class CountingPacer:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def before_request(self) -> None:
+        self.calls += 1
+
+
+@pytest.fixture
+def server() -> Iterator[FakeNfsServer]:
+    with FakeNfsServer(exports={"/C/": make_tree(make_data(20000))}) as fake:
+        yield fake
+
+
+def fetch(server: FakeNfsServer, **kwargs: object) -> bytes:
+    options = kwargs.pop("rpc_options", FAST)
+    pacer = kwargs.pop("pacer", CountingPacer())
+    return fetch_export_pdb(
+        "127.0.0.1",
+        TrackSlot.USB,
+        pacer=pacer,  # type: ignore[arg-type]
+        rpc_options=options,  # type: ignore[arg-type]
+        portmapper_port=server.portmap_port,
+    )
+
+
+# --- XDR ----------------------------------------------------------------------
+
+
+def test_xdr_encoding() -> None:
+    assert pack_u32(1) == b"\x00\x00\x00\x01"
+    assert pack_opaque(b"abcde") == b"\x00\x00\x00\x05abcde\x00\x00\x00"
+    assert pack_opaque(b"") == b"\x00\x00\x00\x00"
+    assert pack_fixed_opaque(b"ab", 2) == b"ab\x00\x00"
+
+
+@pytest.mark.parametrize("value", [-1, 2**32])
+def test_pack_u32_rejects_out_of_range(value: int) -> None:
+    with pytest.raises(XdrError):
+        pack_u32(value)
+
+
+def test_pack_fixed_opaque_rejects_wrong_size() -> None:
+    with pytest.raises(XdrError):
+        pack_fixed_opaque(b"abc", 4)
+
+
+def test_xdr_reader_roundtrip() -> None:
+    reader = XdrReader(pack_u32(7) + pack_opaque(b"xyz") + pack_fixed_opaque(b"12345", 5))
+    assert reader.u32() == 7
+    assert reader.opaque(10) == b"xyz"
+    assert reader.fixed_opaque(5) == b"12345"
+    assert reader.remaining == 0
+
+
+@pytest.mark.parametrize(
+    "data",
+    [b"\x00\x00", pack_u32(100) + b"abc", pack_u32(0xFFFFFFFF), pack_u32(4) + b"abcd"[:3]],
+)
+def test_xdr_reader_rejects_truncated_or_oversized(data: bytes) -> None:
+    reader = XdrReader(data)
+    with pytest.raises(XdrError):
+        if len(data) < 4:
+            reader.u32()
+        else:
+            reader.opaque(50)
+
+
+def test_auth_unix_credentials_layout() -> None:
+    assert AUTH_UNIX_CREDENTIALS.flavor == 1
+    assert AUTH_UNIX_CREDENTIALS.body == bytes(20)
+
+
+def test_build_call_layout() -> None:
+    call = build_call(0x11223344, 100003, 2, 6, b"ARGS", AUTH_UNIX_CREDENTIALS)
+    reader = XdrReader(call)
+    assert [reader.u32() for _ in range(6)] == [0x11223344, 0, 2, 100003, 2, 6]
+    assert reader.u32() == 1
+    assert reader.opaque(400) == bytes(20)
+    assert reader.u32() == 0
+    assert reader.opaque(400) == b""
+    assert call.endswith(b"ARGS")
+
+
+def _reply(xid: int, *words: int, tail: bytes = b"") -> bytes:
+    return b"".join(pack_u32(w) for w in (xid, 1, *words)) + tail
+
+
+def test_parse_reply_success() -> None:
+    reply = parse_reply(_reply(5, 0, 0, 0, 0, tail=b"DATA"))
+    assert (reply.xid, reply.results) == (5, b"DATA")
+
+
+@pytest.mark.parametrize(
+    ("data", "error"),
+    [
+        (_reply(1, 0, 0, 0, 1), onc_rpc.RpcAcceptError),
+        (_reply(1, 0, 0, 0, 3), onc_rpc.RpcAcceptError),
+        (_reply(1, 1, 0, 2, 2), onc_rpc.RpcDeniedError),
+        (_reply(1, 1, 1, 1), onc_rpc.RpcDeniedError),
+        (_reply(1, 7), onc_rpc.RpcProtocolError),
+        (_reply(1, 0, 0, 999), onc_rpc.RpcProtocolError),
+        (b"\x00\x00\x00\x01", onc_rpc.RpcProtocolError),
+        (pack_u32(1) + pack_u32(0), onc_rpc.RpcProtocolError),
+    ],
+)
+def test_parse_reply_failures(data: bytes, error: type[Exception]) -> None:
+    with pytest.raises(error):
+        parse_reply(data)
+
+
+def test_rpc_options_validation() -> None:
+    with pytest.raises(ValueError, match="timeout"):
+        RpcOptions(timeout=0)
+    with pytest.raises(ValueError, match="attempts"):
+        RpcOptions(attempts=0)
+
+
+def test_defaults() -> None:
+    options = RpcOptions()
+    assert (options.timeout, options.attempts) == (2.0, 3)
+
+
+# --- injectable transport ------------------------------------------------------
+
+
+class ScriptedConnection:
+    """Answers each sent call with datagrams computed from the call's XID."""
+
+    def __init__(self, script: list[list[bytes] | None]) -> None:
+        self.script = script
+        self.sent_xids: list[int] = []
+        self.inbox: list[bytes] = []
+        self.closed = False
+
+    def send(self, data: bytes) -> None:
+        xid = int.from_bytes(data[:4], "big")
+        self.sent_xids.append(xid)
+        step = self.script.pop(0)
+        if step is not None:
+            self.inbox = [reply.replace(b"XIDX", pack_u32(xid)) for reply in step]
+
+    def receive(self, timeout: float) -> bytes | None:
+        return self.inbox.pop(0) if self.inbox else None
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_client_uses_fresh_xid_per_attempt_and_ignores_foreign_replies() -> None:
+    xids = iter([10, 10, 11, 12])  # the repeated 10 must be skipped
+    good = _reply(0, 0, 0, 0, 0, tail=b"OK").replace(pack_u32(0), b"XIDX", 1)
+    foreign = pack_u32(999) + good[4:]
+    connection = ScriptedConnection([None, [foreign, good]])
+    ticks = iter(range(1000))
+    options = RpcOptions(
+        timeout=5,
+        attempts=3,
+        transport=lambda host, port: connection,
+        xid_source=lambda: next(xids),
+        clock=lambda: float(next(ticks)) / 100,
+    )
+    assert onc_rpc.RpcClient("h", 1, options).call(1, 1, 1) == b"OK"
+    assert connection.sent_xids == [10, 11]
+    assert connection.closed
+
+
+def test_client_times_out_after_all_attempts() -> None:
+    connection = ScriptedConnection([None, None])
+    options = RpcOptions(timeout=0.1, attempts=2, transport=lambda host, port: connection)
+    with pytest.raises(RpcTimeoutError):
+        onc_rpc.RpcClient("h", 1, options).call(1, 1, 1)
+    assert len(connection.sent_xids) == 2
+
+
+# --- full download ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("size", [0, 1, 8191, 8192, 8193, 16384, 50000])
+def test_download_sizes(size: int) -> None:
+    data = make_data(size)
+    pacer = CountingPacer()
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        assert fetch(fake, pacer=pacer) == data
+        assert fake.violations == []
+        expected_reads = -(-size // 8192)
+        assert pacer.calls == len(fake.read_offsets) == expected_reads
+        assert fake.read_offsets == [i * 8192 for i in range(expected_reads)]
+
+
+def test_sd_slot_uses_b_export() -> None:
+    data = make_data(100)
+    with FakeNfsServer(exports={"/B/": make_tree(data)}) as fake:
+        result = fetch_export_pdb(
+            "127.0.0.1", TrackSlot.SD, rpc_options=FAST, portmapper_port=fake.portmap_port
+        )
+        assert result == data
+        assert fake.mounts == ["/B/"]
+
+
+@pytest.mark.parametrize("slot", [TrackSlot.EMPTY, TrackSlot.CD, TrackSlot.REKORDBOX, 99])
+def test_unsupported_slot(slot: int) -> None:
+    with pytest.raises(UnsupportedSlotError):
+        fetch_export_pdb("127.0.0.1", slot, rpc_options=FAST)
+
+
+def test_names_are_utf16le_and_credentials_are_auth_unix(server: FakeNfsServer) -> None:
+    fetch(server)
+    assert server.violations == []
+    nfs_credentials = {c for c in server.credentials if c[0] == 1}
+    assert nfs_credentials == {(1, bytes(20))}
+
+
+def test_ports_come_from_portmapper(server: FakeNfsServer) -> None:
+    fetch(server)
+    assert server.calls[:2] == [(PORTMAP, 3), (PORTMAP, 3)]
+    assert server.violations == []
+
+
+# --- faults ----------------------------------------------------------------------
+
+
+def test_lost_replies_are_retried(server: FakeNfsServer) -> None:
+    server.drop_next(1, PORTMAP)
+    server.drop_next(2, NFS)
+    assert len(fetch(server)) == 20000
+
+
+def test_too_many_lost_replies_time_out(server: FakeNfsServer) -> None:
+    server.drop_next(3, PORTMAP)
+    with pytest.raises(RpcTimeoutError):
+        fetch(server)
+
+
+def test_wrong_xid_replies_are_ignored(server: FakeNfsServer) -> None:
+    server.extra_wrong_xid = 1000
+    assert len(fetch(server)) == 20000
+
+
+def test_only_wrong_xid_replies_time_out(server: FakeNfsServer) -> None:
+    server.only_wrong_xid = 1000
+    with pytest.raises(RpcTimeoutError):
+        fetch(server, rpc_options=RpcOptions(timeout=0.1, attempts=2))
+
+
+def test_stale_handle_recovery_continues_at_same_offset() -> None:
+    data = make_data(50000)
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        fake.stale_every = 3
+        assert fetch(fake) == data
+        # Reads 1, 2 succeed, 3 is stale and retried at the same offset after re-mounting.
+        assert fake.read_offsets[:4] == [0, 8192, 16384, 16384]
+        assert len(fake.mounts) == len(fake.umounts) > 1
+
+
+def test_stale_recovery_is_bounded() -> None:
+    with FakeNfsServer(exports={"/C/": make_tree(make_data(50000))}) as fake:
+        fake.stale_every = 1
+        with pytest.raises(StaleHandleError):
+            fetch(fake)
+        assert len(fake.mounts) == nfs.MAX_STALE_RECOVERIES + 1
+        assert len(fake.umounts) == len(fake.mounts)
+
+
+def test_umount_follows_every_mount(server: FakeNfsServer) -> None:
+    fetch(server)
+    assert server.mounts == server.umounts == ["/C/"]
+
+
+def test_mount_refused(server: FakeNfsServer) -> None:
+    server.refuse_mount = True
+    with pytest.raises(MountRefusedError) as excinfo:
+        fetch(server)
+    assert excinfo.value.status == 13
+    assert "refused" in str(excinfo.value)
+    assert server.mounts == server.umounts == ["/C/"]
+
+
+def test_missing_file_reports_not_found_and_unmounts() -> None:
+    with FakeNfsServer(exports={"/C/": {"PIONEER": {}}}) as fake:
+        with pytest.raises(NfsFileNotFoundError, match="rekordbox"):
+            fetch(fake)
+        assert fake.umounts == ["/C/"]
+
+
+def test_oversized_file_refused_without_reading() -> None:
+    class Huge(bytes):
+        """Pretends to be a huge file without allocating it."""
+
+        def __len__(self) -> int:
+            return MAX_FILE_SIZE + 1
+
+    with FakeNfsServer(exports={"/C/": make_tree(Huge())}) as fake:
+        with pytest.raises(FileTooLargeError):
+            fetch(fake)
+        assert fake.read_offsets == []
+        assert fake.umounts == ["/C/"]
+
+
+# --- pacing ---------------------------------------------------------------------
+
+
+def test_rate_pacer_limits_rate() -> None:
+    now = [0.0]
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        now[0] += seconds
+
+    pacer = RatePacer(4, clock=lambda: now[0], sleep=sleep)
+    for _ in range(4):
+        pacer.before_request()
+    assert sleeps == pytest.approx([0.25, 0.25, 0.25])
+    now[0] += 10
+    sleeps.clear()
+    pacer.before_request()
+    assert sleeps == []
+
+
+def test_rate_pacer_pause_blocks_until_resumed() -> None:
+    now = [0.0]
+    sleeps: list[float] = []
+    pacer = RatePacer(4, clock=lambda: now[0], sleep=lambda s: _sleep(s), poll_interval=0.5)
+
+    def _sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        now[0] += seconds
+        if len(sleeps) == 3:
+            pacer.resume()
+
+    pacer.pause()
+    assert pacer.paused
+    pacer.before_request()
+    assert sleeps == [0.5, 0.5, 0.5]
+    assert not pacer.paused
+
+
+def test_rate_pacer_rejects_bad_rate() -> None:
+    with pytest.raises(ValueError, match="positive"):
+        RatePacer(0)
+
+
+# --- read-only by construction ------------------------------------------------------
+
+
+def test_only_read_procedures_exist() -> None:
+    assert {p.value for p in nfs.PortmapProc} == {3}
+    assert {p.value for p in nfs.MountProc} == {1, 3}
+    assert {p.value for p in nfs.NfsProc} == {1, 4, 6}
+    assert {p.name for p in nfs.NfsProc} == {"GETATTR", "LOOKUP", "READ"}
+    assert {p.name for p in nfs.MountProc} == {"MNT", "UMNT"}
+
+
+def test_client_sends_only_allowed_procedures(server: FakeNfsServer) -> None:
+    server.stale_every = 2
+    fetch(server)
+    assert set(server.calls) <= {(PORTMAP, 3), (MOUNT, 1), (MOUNT, 3), (NFS, 4), (NFS, 6)}
+    assert (NFS, 6) in server.calls
+
+
+def test_getattr_matches_lookup_size() -> None:
+    with FakeNfsServer(exports={"/C/": make_tree(make_data(123))}) as fake:
+        client = nfs.NfsClient("127.0.0.1", rpc_options=FAST, portmapper_port=fake.portmap_port)
+        root = client.mount("/C/")
+        handle = root
+        for name in nfs.EXPORT_PDB_PATH:
+            handle, size = client.lookup(handle, name)
+        assert size == client.getattr_size(handle) == 123
+        client.unmount("/C/")
+        assert (MOUNT, 3) in fake.calls
+        assert (NFS, 1) in fake.calls
