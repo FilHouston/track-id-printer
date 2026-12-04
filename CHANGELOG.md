@@ -66,5 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Image configuration (`image/`): pi-gen stage, read-only root, data partition,
   networking, generated firewall, hardened systemd units and the update boot
   guard; untested on hardware until M5.
+- Receipt designer with profiles, logo and font uploads and live preview, and a
+  status page for troubleshooting on site.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
