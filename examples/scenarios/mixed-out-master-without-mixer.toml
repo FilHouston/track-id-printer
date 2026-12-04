@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Mixed-out master without a mixer: nothing tells the device which deck is on
+# air. Deck 1 is still the tempo master and plays, but is at 95 % of its track.
+# Deck 2 carries the room.
+#
+# Expected:
+#   t=285 s  printed: "Second Light" only. Deck 1 is after the mid-track window
+#            (after_window); deck 2 is mid-track at 75 %.
+
+[settings]
+event_name = "Example Night"
+header_text = "NOW PLAYING\n{event}"
+footer_text = "Thanks for dancing"
+track_fields = ["album", "bpm"]
+
+[[players]]
+device_number = 1
+ip = "169.254.10.1"
+
+[[players]]
+device_number = 2
+ip = "169.254.10.2"
+
+[[media]]
+player = 1
+slot = "usb"
+tracks = [
+  { id = 1, title = "Night Drive (Extended Mix)", artist = "Example Artist", album = "Synthetic Album", bpm = 128.0, duration_s = 300 },
+  { id = 2, title = "Second Light", artist = "Another Artist", bpm = 128.0, duration_s = 300 },
+  { id = 3, title = "Glass Hours", artist = "Third Example", bpm = 126.0, duration_s = 300 },
+]
+
+[[events]]
+at = 0.0
+type = "load"
+deck = 1
+source_player = 1
+slot = "usb"
+track_id = 1
+
+[[events]]
+at = 1.0
+type = "play"
+deck = 1
+
+[[events]]
+at = 1.0
+type = "master"
+deck = 1
+
+[[events]]
+at = 60.0
+type = "load"
+deck = 2
+source_player = 1
+slot = "usb"
+track_id = 2
+
+[[events]]
+at = 60.0
+type = "play"
+deck = 2
+
+[[events]]
+at = 285.0
+type = "press"

@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# No metadata: the tracks are not in any database. Deck 1 plays track 99 from a
+# stick whose export does not contain it; deck 2 plays from a medium that has no
+# database at all. The device must not print an empty or wrong receipt.
+#
+# Expected:
+#   t=30 s  not printed: nothing_to_print; both decks fail with metadata_missing
+#           and the LED ring would not breathe.
+
+[settings]
+event_name = "Example Night"
+header_text = "NOW PLAYING\n{event}"
+footer_text = "Thanks for dancing"
+track_fields = ["album", "bpm"]
+
+[[players]]
+device_number = 1
+ip = "169.254.10.1"
+
+[[players]]
+device_number = 2
+ip = "169.254.10.2"
+
+[[media]]
+player = 1
+slot = "usb"
+tracks = [
+  { id = 1, title = "Night Drive (Extended Mix)", artist = "Example Artist", album = "Synthetic Album", bpm = 128.0, duration_s = 300 },
+  { id = 2, title = "Second Light", artist = "Another Artist", bpm = 128.0, duration_s = 300 },
+  { id = 3, title = "Glass Hours", artist = "Third Example", bpm = 126.0, duration_s = 300 },
+]
+
+[[events]]
+at = 0.0
+type = "load"
+deck = 1
+source_player = 1
+slot = "usb"
+track_id = 99
+
+[[events]]
+at = 0.0
+type = "load"
+deck = 2
+source_player = 2
+slot = "sd"
+track_id = 5
+
+[[events]]
+at = 1.0
+type = "play"
+deck = 1
+
+[[events]]
+at = 1.0
+type = "master"
+deck = 1
+
+[[events]]
+at = 1.0
+type = "play"
+deck = 2
+
+[[events]]
+at = 30.0
+type = "press"

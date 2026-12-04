@@ -1,0 +1,66 @@
+# Example scenarios
+
+Scenario files for `track-id-printer simulate`. They cover the exit scenarios
+of milestone M1 and use invented titles and artists only.
+
+```sh
+track-id-printer simulate examples/scenarios/transition.toml --out out
+```
+
+| File | What it shows | Result |
+| --- | --- | --- |
+| `single-deck.toml` | One deck, mid-track; a second press during the cooldown | prints the track, ignores the press during the cooldown, prints again afterwards |
+| `transition.toml` | Two decks on air, then deck 1 faded out | first press prints both tracks (master first), second press only deck 2 |
+| `mixed-out-master-with-mixer.toml` | Master deck off air, mixer present | prints only the deck that is on air |
+| `mixed-out-master-without-mixer.toml` | Master deck near the end, no mixer | prints only the deck that is mid-track |
+| `track-just-started.toml` | Track started 3 s ago | prints it through the fallback (playing tempo master) |
+| `no-metadata.toml` | Tracks missing from every database | prints nothing |
+
+Each file starts with a comment that states the expected result.
+
+## Format
+
+```toml
+[settings]                 # optional
+max_tracks = 2             # 1 or 2
+min_percent = 10           # mid-track window
+max_percent = 90
+cooldown_s = 10            # 0 to 120
+paper_width_mm = 58        # 58 or 80
+header_text = "NOW PLAYING\n{event}"
+footer_text = "Thanks for dancing"
+event_name = "Example Night"
+qr_mode = "off"            # "off", "fixed" or "template"
+qr_url = ""
+track_fields = ["album", "bpm"]
+
+[[players]]                # at least one
+device_number = 1          # 1 to 32
+ip = "169.254.10.1"
+reports_beat_number = true # default true
+
+[mixer]                    # optional; a mixer sends keep-alives as device 33
+present = true
+
+[[media]]                  # a medium in a player, with exactly one of:
+player = 1
+slot = "usb"               # "usb" or "sd"
+tracks = [{ id = 1, title = "...", artist = "...", album = "...", bpm = 128.0, duration_s = 300 }]
+# pdb = "relative/path/to/export.pdb"   # a synthetic export, relative to the scenario file
+
+[[events]]                 # sorted by `at` (seconds from the start)
+at = 0.0
+type = "load"              # deck, source_player, slot, track_id
+deck = 1
+source_player = 1
+slot = "usb"
+track_id = 1
+```
+
+Other event types: `play` and `pause` (`deck`), `on_air` (`deck`, `value`),
+`master` (`deck`), `press` (the button) and `end`. Without an `end` event the
+simulation stops one second after the last event. Decks are not on air and not
+master until an event says so.
+
+Never use real `export.pdb` files from your own library; generate synthetic
+ones.

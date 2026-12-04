@@ -36,5 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Print controller for button, cooldown and LED state: it selects the tracks,
   renders the receipt, sends it to a printer and ignores the button during the
   cooldown after a print.
+- `track-id-printer simulate <scenario.toml>`: replays a scenario (players,
+  mixer, media, timeline) through the whole pipeline without network or
+  hardware and writes the receipts as PNG files; `--interactive` turns the
+  Enter key into the button. Example scenarios for single deck, transition,
+  mixed-out master with and without mixer, track just started and no metadata
+  in `examples/scenarios/`.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

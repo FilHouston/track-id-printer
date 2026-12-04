@@ -103,6 +103,23 @@ pre-commit install
 pytest
 ```
 
+### Simulation
+
+`track-id-printer simulate` replays a scenario file (players, an optional
+mixer, media with invented tracks and a timeline of loads, plays, button
+presses) through the whole pipeline and writes the receipts as PNG files. It
+needs no network, DJ equipment or Raspberry Pi and does not wait in real time.
+
+```sh
+track-id-printer simulate examples/scenarios/transition.toml --out out
+track-id-printer simulate examples/scenarios/single-deck.toml --interactive
+```
+
+Every press is logged with the simulated time, whether a receipt was printed
+and why each deck was or was not selected. With `--interactive` the scenario
+runs in real time and every Enter key is a button press (`q` quits). Scenario
+format and the example scenarios: [examples/scenarios/](examples/scenarios/).
+
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licensing
