@@ -78,5 +78,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   GitHub-hosted ARM runners, tests an offline install and publishes them as an
   artifact. CI reminds about German translations when only the English
   document changed.
+- Lock file `requirements/device.txt` with exact versions and hashes of the
+  runtime dependencies; the wheelhouse is built only from it, so builds of the
+  same commit get the same dependency files.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
