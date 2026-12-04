@@ -16,6 +16,12 @@ cable to the DJ switch, one USB-C power supply.
 > contains the architecture, the project skeleton and the hardware plan. See the
 > [roadmap](docs/roadmap.md).
 
+<p align="center">
+  <img src="docs/images/sample-receipt.png" alt="Sample receipt: logo, header, two tracks with title and artist, the tempo master marked, date and time, QR code, footer" width="288">
+  <br>
+  <em>Sample receipt rendered by the software (invented content, 58 mm paper).</em>
+</p>
+
 ## How it works
 
 1. The device listens to the status packets that Pro DJ Link players already
