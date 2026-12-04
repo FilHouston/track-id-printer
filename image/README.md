@@ -82,7 +82,8 @@ hardware.
 - **Service.** `track-id-printer.service` runs
   `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
   as user `tip`.
-- **Boot guard** (ADR 0015). `boot-guard.py`, standard library only, on the
+- **Boot guard** (ADR 0015). `boot-guard.py`, a standard-library wrapper around the
+  application's `update/state.py` (see "Boot guard"), on the
   read-only root, with the units `tip-boot-guard.service` (decides before the
   application starts) and `tip-boot-guard-watch.service` (waits for
   `/run/track-id-printer/healthy`). Tests: `tests/test_image_boot_guard.py`.
@@ -162,20 +163,28 @@ previous mode.
 
 ## Boot guard
 
-`boot-guard.py` implements ADR 0015: in state `trial` the boot counter is
-incremented at each boot; at a counter of 2 the guard switches `current` back to
-`previous` before the application starts. The watcher waits for the health file
-and confirms the trial (removing all releases except `current` and `previous`),
-or rolls back and reboots once if 120 seconds after boot pass without it.
-Releases without `COMPLETE` that neither link points to are deleted at boot.
+There is exactly one implementation of the trial, health and rollback logic
+(ADR 0015): `src/track_id_printer/update/state.py`. `build.sh` copies that file
+verbatim to `/usr/local/lib/track-id-printer/tip_update_state.py` on the
+read-only root (the file imports nothing from the package;
+`tests/test_image_boot_guard.py` checks the copy rule and that property).
+`boot-guard.py` is a thin standard-library wrapper that imports the copy from its
+own directory, never from `/data`, so a bundle cannot replace it. It adds only
+what needs root:
 
-The ADR does not fix the field names of `update-state.json`. The guard uses
-`schema`, `state` (`trial`, `confirmed`, `rolled_back`, `rollback_failed`),
-`old_version`, `new_version`, `boot_count` and `reason`, keeps all other fields,
-and treats a missing or unreadable file as "no trial". `rollback_failed` is a
-state the ADR does not name: a rollback was due but there is no complete
-`previous`; the guard then leaves `current` alone and does not reboot. The update
-process (a later issue) has to write the same field names.
+- `boot` (before the application): in a trial, remount `/data` read-write, run
+  `guard_boot` (count the boot, or roll back at a counter of 2), restore
+  read-only. Outside a trial nothing is written; a stale health flag is removed.
+- `watch` (next to the application): poll while a trial runs; when the flag
+  appears or the 120 s deadline passes, remount read-write, run `guard_poll`
+  (confirm and prune, or roll back) and reboot once after a rollback.
+
+The health flag path matches on all sides: the service is started with
+`--health-dir /run/track-id-printer`, `report_healthy` writes
+`/run/track-id-printer/healthy`, the guard reads the same file, and
+`RuntimeDirectory=track-id-printer` makes the directory writable for `tip`.
+If there is no complete previous release, `update/state.py` stops the trial
+instead of rolling back; the wrapper adds no state of its own.
 
 ## How the image is built
 
@@ -266,20 +275,30 @@ above; none of these behaviours has been observed.
 - The boot guard's timing on real boots: 120 s deadline against the real boot
   time, the reboot after a rollback, `mount` and `systemctl reboot` from the unit.
 
-## Known gaps
+## Integration points still open in the application
 
-- The application has to create the NetworkManager profiles of the known
-  Wi-Fi networks from its settings at start: NetworkManager's state is in RAM,
-  so profiles created at runtime are gone after a reboot.
-- `lgpio` has no aarch64 wheel on PyPI that this directory relies on;
-  `add-data-partition.sh` creates the virtual environment with
-  `--system-site-packages` so the Debian packages `python3-gpiozero` and
-  `python3-rpi-lgpio` from Raspberry Pi OS are found. This is an assumption to
-  settle in the bundle format.
-- `systemd-timesyncd` is part of the image. If the DJ network provides a route to
-  the internet it can send NTP requests on Ethernet; the generated firewall does
-  not restrict output (`network/firewall.py`).
-- The host name from the settings is not applied to the system, and avahi is not
-  told about a change.
-- Trixie-based images (the current pi-gen `master`) are not covered; the
-  package names and the overlay mechanism were only checked for Bookworm.
+The image provides the mechanisms; these parts are not yet used by the
+application and will be implemented in the next change:
+
+- **Known Wi-Fi networks:** create the NetworkManager profiles from the settings
+  at service start (autoconnect off). NetworkManager's state is in RAM, so
+  profiles created at runtime are gone after a reboot.
+- **Settings hooks:** the `before_write` / `after_write` hooks of the settings
+  store must run `systemctl start --wait tip-action@data-rw.service` and
+  `tip-action@data-ro.service`. `update/apply.py` must do the same around its
+  writes to `/data`.
+- **Host name:** the host name from the settings is not applied to the system, and
+  avahi is not told about a change.
+- **Virtual environment and GPIO libraries:** `update/apply.py` creates the
+  release's virtual environment with plain `python -m venv` (no
+  `--system-site-packages`), and `add-data-partition.sh` does the same. The
+  Debian packages `python3-gpiozero` and `python3-rpi-lgpio` of Raspberry Pi OS
+  are therefore not visible to it, and `lgpio` has no aarch64 wheel on PyPI.
+  Either the bundle carries a built `lgpio` wheel or the venv gets
+  `--system-site-packages` in both places; to be decided with the bundle format.
+- **NTP on Ethernet:** `systemd-timesyncd` is part of the image. If the DJ network
+  provides a route to the internet it can send NTP requests on Ethernet; the
+  generated firewall does not restrict output (`network/firewall.py`). The
+  architecture says NTP is used on a known Wi-Fi network only.
+- **Trixie:** images based on pi-gen `master` (Trixie) are not covered; package
+  names and the overlay mechanism were only checked for Bookworm.

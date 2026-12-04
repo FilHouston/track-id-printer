@@ -10,7 +10,8 @@
 # holds the pi-gen checkout. The script
 #   1. clones pi-gen (branch PI_GEN_REF, default bookworm-arm64) if needed,
 #   2. copies the custom stage image/pi-gen/stage-tip into it,
-#   3. generates the firewall rules and sysctl file from the Python source,
+#   3. generates the firewall rules and sysctl file from the Python source and
+#      copies src/track_id_printer/update/state.py for the boot guard,
 #   4. copies image/files and image/config into the stage,
 #   5. writes the pi-gen config with a throw-away password for the build user
 #      (the stage locks that account), and
@@ -46,6 +47,12 @@ install -D -m 644 "${generated}/firewall.nft" \
     "${stage}/01-files/rootfs/etc/track-id-printer/firewall.nft"
 install -D -m 644 "${generated}/90-track-id-printer.conf" \
     "${stage}/01-files/rootfs/etc/sysctl.d/90-track-id-printer.conf"
+
+# The boot guard's state logic is the application's own module, copied verbatim
+# (the file imports nothing from the package). It is installed on the read-only
+# root next to boot-guard.py and imported from there, never from /data.
+install -D -m 644 "${repo_root}/src/track_id_printer/update/state.py" \
+    "${stage}/01-files/rootfs/usr/local/lib/track-id-printer/tip_update_state.py"
 
 # pi-gen config: the repository's file plus a random password that only exists
 # for this build (pi-gen needs one when the first-boot rename is disabled).

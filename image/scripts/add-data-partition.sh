@@ -102,7 +102,7 @@ if [[ -n ${wheelhouse} ]]; then
     mount --bind --read-only "${wheelhouse}" "${work_dir}/root/mnt/wheelhouse"
 
     release="/data/releases/${version}"
-    chroot "${work_dir}/root" /usr/bin/python3 -m venv --system-site-packages "${release}/venv"
+    chroot "${work_dir}/root" /usr/bin/python3 -m venv "${release}/venv"
     chroot "${work_dir}/root" "${release}/venv/bin/python" -m pip install \
         --no-index --no-deps --find-links /mnt/wheelhouse /mnt/wheelhouse/*.whl
     touch "${data}/releases/${version}/COMPLETE"
