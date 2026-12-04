@@ -26,5 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read-only NFSv2 client (with minimal ONC RPC over UDP) that fetches
   `export.pdb` from a player's USB or SD export, rate limited and with stale
   handle recovery.
+- `TrackSource` interface with a Pro DJ Link source that combines deck state with
+  `export.pdb` metadata per medium (serialised, paused while a deck loads,
+  retried with backoff) and maps decks to selection inputs.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
