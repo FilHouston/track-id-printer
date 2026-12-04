@@ -16,5 +16,6 @@
 | [0012](0012-receipt-as-raster-image.md) | Render the receipt as a raster image | accepted |
 | [0013](0013-track-selection-audible-and-mid-track.md) | Track selection: audible and mid-track | accepted |
 | [0014](0014-wifi-client-and-timed-access-point.md) | Wi-Fi client and time-limited access point for configuration | accepted |
+| [0015](0015-update-bundles.md) | Software updates as signed bundles applied atomically | accepted |
 
 New ADRs start from [0000-template.md](0000-template.md).

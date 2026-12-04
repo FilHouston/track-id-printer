@@ -239,8 +239,13 @@ Details: [hardware/](../hardware/).
 - **Network.** On Ethernet: DHCP client with link-local fallback; no other
   network services, and a firewall that admits only the data path. Wi-Fi is
   used only for configuration (see below).
-- **Updates.** An update bundle is applied from a USB stick or uploaded in the
-  web interface. The format and integrity checks are defined in milestone M5.
+- **Updates.** An update is a single signed bundle (manifest, application and
+  dependency wheels, Ed25519 signature), applied from a USB stick or uploaded
+  in the web interface, installed into a new versioned virtual environment on
+  the data partition and activated by an atomic symlink switch. The previous
+  version is kept, and the device rolls back automatically if the new one is
+  not healthy after reboot ([ADR 0015](adr/0015-update-bundles.md)). The
+  operating system is updated by re-flashing.
 
 ## Configuration over Wi-Fi
 
@@ -299,4 +304,4 @@ Tracked as issues on the corresponding milestones ([roadmap](roadmap.md)):
 - Which mixers provide usable on-air information? (M3, M6)
 - Behaviour with several media containing the same rekordbox IDs, and with
   link loads between players. (M3)
-- Update bundle format and integrity protection. (M5)
+- Prototype of the update process from ADR 0015, including rollback. (M5)

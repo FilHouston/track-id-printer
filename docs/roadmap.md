@@ -44,7 +44,8 @@ Milestone: [M3](https://github.com/FilHouston/track-id-printer/milestone/3) · f
 - Measured: does a non-announcing listener receive status packets? Effect of
   NFS reads on track loading times.
 - Test protocol for "does not disturb a set" (load times, link loads, sync,
-  master handover) with and without the device.
+  master handover) with and without the device:
+  [no-disturbance-protocol.md](testing/no-disturbance-protocol.md).
 
 **Exit:** a two-hour test set on CDJ-900NXS players without any measurable
 disturbance, with correct receipts.
@@ -70,7 +71,8 @@ Milestone: [M5](https://github.com/FilHouston/track-id-printer/milestone/5) · f
 - Reproducible Raspberry Pi OS Lite image build: read-only overlay root, RTC,
   UART, DHCP client with link-local fallback, Wi-Fi client and access point
   profiles, firewall on Ethernet.
-- Update bundle format with integrity check; update from USB stick and via the
+- Signed update bundles applied atomically, with automatic rollback
+  ([ADR 0015](adr/0015-update-bundles.md)); update from USB stick and via the
   web interface.
 - Power-loss test (repeated unplugging during operation and during setup).
 
@@ -80,8 +82,8 @@ Milestone: [M5](https://github.com/FilHouston/track-id-printer/milestone/5) · f
 
 Milestone: [M6](https://github.com/FilHouston/track-id-printer/milestone/6) · first issue: [#6](https://github.com/FilHouston/track-id-printer/issues/6)
 
-- Run the M3 test protocol on CDJ-2000NXS2 and CDJ-3000 setups, with and
-  without a link-capable mixer.
+- Run the [M3 test protocol](testing/no-disturbance-protocol.md) on
+  CDJ-2000NXS2 and CDJ-3000 setups, with and without a link-capable mixer.
 - Record results in a compatibility table in the README; turn deviations into
   synthetic test cases.
 

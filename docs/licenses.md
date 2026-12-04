@@ -88,6 +88,8 @@ project's code.
 | NetworkManager or dhcpcd | DHCP client with link-local fallback, setup access point | GPL-2.0-or-later / BSD-2-Clause | |
 | hostapd | Setup access point (if not via NetworkManager) | BSD-3-Clause | |
 | dnsmasq | DHCP/DNS on the setup Wi-Fi only (never on Ethernet) | GPL-2.0-only OR GPL-3.0-only | Separate program. |
+| OpenSSL (command line) | Verify Ed25519 signatures of update bundles (ADR 0015) | Apache-2.0 (OpenSSL 3.0 and newer) | Separate program, not linked; Apache-2.0 is compatible with GPL-3.0-or-later. |
+| pip, venv (Python) | Install the wheels of an update into a new virtual environment (ADR 0015) | MIT (pip), PSF-2.0 (venv) | Separate programs. |
 | rtc-ds3231 kernel driver, overlayfs | RTC, read-only root | GPL-2.0-only | Part of the Linux kernel. |
 
 ## Development and CI tools (not distributed)
