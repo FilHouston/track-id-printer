@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Added on top of Raspberry Pi OS Lite (stage2), which already provides
+# NetworkManager, wpasupplicant, python3-venv and the GPIO libraries.
+# Listed explicitly so the image does not depend on what stage2 installs.
+python3
+python3-venv
+network-manager
+# DHCP and DNS for the access point (NetworkManager starts it itself; the
+# dnsmasq service is not installed and never runs on Ethernet).
+dnsmasq-base
+wpasupplicant
+nftables
+# iw sets the regulatory domain
+iw
+rfkill
+# verifies update bundle signatures (ADR 0015)
+openssl
+polkitd
+# read-only root: overlay in RAM
+overlayroot
+# optional, for bring-up
+i2c-tools

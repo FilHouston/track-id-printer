@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Track ID Printer: privileged action %i
+Documentation=https://github.com/FilHouston/track-id-printer/blob/main/image/README.md
+
+[Service]
+# Started by the unprivileged service through polkit (see
+# /etc/polkit-1/rules.d/50-track-id-printer.rules); never enabled. Runs
+# in the host mount namespace on purpose: remounting /data here switches it for
+# everyone. The script accepts only the fixed action names.
+Type=oneshot
+ExecStart=/usr/local/lib/track-id-printer/privileged-action %i
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_TIME CAP_NET_ADMIN
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0077

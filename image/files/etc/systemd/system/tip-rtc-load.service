@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Set the system clock from the DS3231 real-time clock
+Documentation=https://github.com/FilHouston/track-id-printer/blob/main/docs/adr/0008-read-only-root-and-rtc.md
+Before=track-id-printer.service time-sync.target
+
+[Service]
+# The kernel driver (dtoverlay=i2c-rtc,ds3231) provides /dev/rtc0; this reads it
+# once per boot. fake-hwclock is removed from the image.
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/track-id-printer/privileged-action rtc-load
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_TIME
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

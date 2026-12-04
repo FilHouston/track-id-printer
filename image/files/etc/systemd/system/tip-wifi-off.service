@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Switch the Wi-Fi radio off until the service needs it (ADR 0014)
+Documentation=https://github.com/FilHouston/track-id-printer/blob/main/docs/adr/0014-wifi-client-and-timed-access-point.md
+Wants=NetworkManager.service
+After=NetworkManager.service
+Before=track-id-printer.service
+
+[Service]
+# NetworkManager keeps this state only in RAM (read-only root), so it is set on
+# every boot. The service switches the radio on when it scans for known networks.
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nmcli radio wifi off
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

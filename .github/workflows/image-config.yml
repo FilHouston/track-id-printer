@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Checks for the image configuration (issue #34) that need no hardware. Not a
+# required status check: what only a device can show is listed in image/README.md.
+
+name: Image configuration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "image/**"
+      - "src/track_id_printer/network/firewall.py"
+      - ".github/workflows/image-config.yml"
+  pull_request:
+    paths:
+      - "image/**"
+      - "src/track_id_printer/network/firewall.py"
+      - ".github/workflows/image-config.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image-config:
+    name: image-config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends nftables shellcheck
+
+      - name: shellcheck (POSIX sh wrappers)
+        run: |
+          shellcheck --shell=sh \
+            image/files/usr/local/lib/track-id-printer/privileged-action \
+            image/files/usr/local/lib/track-id-printer/bin/hwclock \
+            image/files/usr/local/lib/track-id-printer/bin/iw
+      - name: shellcheck (bash scripts)
+        run: |
+          shellcheck \
+            image/build.sh \
+            image/scripts/add-data-partition.sh \
+            image/pi-gen/stage-tip/prerun.sh \
+            image/pi-gen/stage-tip/01-files/00-run.sh \
+            image/pi-gen/stage-tip/02-system/00-run-chroot.sh
+
+      - name: Generate firewall rules and sysctl file
+        run: python image/scripts/generate-firewall.py "$RUNNER_TEMP/generated"
+      - name: nft -c on the generated ruleset
+        run: |
+          # Same preamble as image/files/etc/nftables.conf, with the include
+          # pointing at the generated file.
+          sed "s#/etc/track-id-printer/firewall.nft#$RUNNER_TEMP/generated/firewall.nft#" \
+            image/files/etc/nftables.conf > "$RUNNER_TEMP/nftables.conf"
+          sudo nft -c -f "$RUNNER_TEMP/nftables.conf"
+
+      - name: systemd-analyze verify
+        run: |
+          cd image/files/etc/systemd/system
+          # The programs and /data exist only on the device; every other
+          # finding is an error.
+          output="$(systemd-analyze verify ./*.service 2>&1)" || true
+          printf '%s\n' "$output"
+          # Findings about the runner's own units under /usr/lib/systemd are not ours.
+          if printf '%s\n' "$output" | grep -v -E '^/(usr/)?lib/systemd/' \
+              | grep -v 'is not executable: No such file' | grep -q .; then
+            echo "systemd-analyze reported problems" >&2
+            exit 1
+          fi

@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Update boot guard: wait for the healthy report, else roll back (ADR 0015)
+Documentation=https://github.com/FilHouston/track-id-printer/blob/main/docs/adr/0015-update-bundles.md
+RequiresMountsFor=/data
+Wants=tip-boot-guard.service
+After=tip-boot-guard.service
+
+[Service]
+# Enabled on its own, not pulled in by the application: if the application
+# cannot even start, the guard must still roll back after 120 seconds.
+# In any state other than "trial" it exits at once.
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/track-id-printer/boot-guard.py watch
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -31,3 +31,10 @@ path = "CODE_OF_CONDUCT.md"
 precedence = "override"
 SPDX-FileCopyrightText = "2014-2021 Coraline Ada Ehmke and Contributor Covenant contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# Image files that cannot carry a comment (fixed format, single line).
+[[annotations]]
+path = ["image/files/etc/adjtime", "image/config/cmdline.txt"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Fil Houston"
+SPDX-License-Identifier = "GPL-3.0-or-later"

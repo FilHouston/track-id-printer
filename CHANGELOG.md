@@ -63,5 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web interface (ADR 0016): first-run setup, login with CSRF protection and rate
   limiting, settings pages for behaviour, printer, network and system. New
   dependencies: Flask, waitress.
+- Image configuration (`image/`): pi-gen stage, read-only root, data partition,
+  networking, generated firewall, hardened systemd units and the update boot
+  guard; untested on hardware until M5.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

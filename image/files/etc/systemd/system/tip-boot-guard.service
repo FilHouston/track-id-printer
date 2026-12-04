@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Update boot guard: trial boot decision (ADR 0015)
+Documentation=https://github.com/FilHouston/track-id-printer/blob/main/docs/adr/0015-update-bundles.md
+RequiresMountsFor=/data
+Before=track-id-printer.service
+
+[Service]
+# Counts a trial boot, or rolls back before the application starts. It needs
+# to remount /data, so it runs without file system sandboxing.
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 /usr/local/lib/track-id-printer/boot-guard.py boot
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

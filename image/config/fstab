@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Appended to /etc/fstab by the image build (the build also changes the boot
+# partition line to read-only). Read-only in normal operation; the service
+# remounts it read-write only while saving settings or updating
+# (tip-action@data-rw.service). "exec" is required: the application runs from
+# /data/current (ADR 0015). "nofail" lets the device boot without the partition.
+LABEL=tipdata  /data  ext4  ro,noatime,nodev,nosuid,exec,nofail,x-systemd.device-timeout=10s  0  2

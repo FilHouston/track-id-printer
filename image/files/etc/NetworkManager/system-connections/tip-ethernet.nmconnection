@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The DJ network (invariant 6): DHCP client with a link-local address, no
+# static address, no server. NetworkManager refuses keyfiles that are not
+# owned by root with mode 0600; the image build sets that.
+#
+# ipv4.link-local=3 is "enabled": a 169.254.0.0/16 address is obtained in
+# addition to a DHCP lease (NetworkManager 1.42, Raspberry Pi OS Bookworm). It
+# is a parallel address, not a strict fallback after a timeout; see
+# image/README.md ("Ethernet and link-local").
+
+[connection]
+id=tip-ethernet
+uuid=3f3c23ea-f07a-41fc-b272-39be75f334ba
+type=ethernet
+interface-name=eth0
+autoconnect=true
+# No mDNS or LLMNR on the DJ network.
+mdns=0
+llmnr=0
+
+[ethernet]
+
+[ipv4]
+method=auto
+link-local=3
+# Keep the connection up if DHCP is slow or absent; the link-local address is enough.
+may-fail=true
+dhcp-send-hostname=false
+
+[ipv6]
+method=disabled

@@ -292,6 +292,11 @@ Details: [hardware/](../hardware/).
 - **Network.** On Ethernet: DHCP client with link-local fallback; no other
   network services, and a firewall that admits only the data path. Wi-Fi is
   used only for configuration (see below).
+- **Image configuration.** Boot configuration, overlay root, fstab, network
+  profiles, firewall, systemd units and the pi-gen build recipe are in
+  [`image/`](../image/README.md); the firewall rules are generated from
+  `network/firewall.py` at build time. What only a device can verify is
+  listed there.
 - **Updates.** An update is a single signed bundle (manifest, application and
   dependency wheels, Ed25519 signature), applied from a USB stick or uploaded
   in the web interface, installed into a new versioned virtual environment on

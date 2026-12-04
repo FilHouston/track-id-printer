@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: 2026 Fil Houston
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// What the service user "tip" may do without a password. The service has no
+// capabilities and cannot use sudo (NoNewPrivileges), so privileged steps go
+// through polkit and D-Bus instead.
+//
+// 1. NetworkManager: the actions behind the nmcli calls of
+//    src/track_id_printer/network/manager.py. Polkit cannot restrict them to
+//    one device; the code only ever names the Wi-Fi interface and its own
+//    access point profile.
+// 2. systemd: start exactly the root actions listed below (see
+//    /usr/local/lib/track-id-printer/privileged-action).
+
+polkit.addRule(function (action, subject) {
+    if (subject.user !== "tip") {
+        return polkit.Result.NOT_HANDLED;
+    }
+
+    var networkManagerActions = [
+        "org.freedesktop.NetworkManager.enable-disable-wifi",
+        "org.freedesktop.NetworkManager.network-control",
+        "org.freedesktop.NetworkManager.settings.modify.system",
+        "org.freedesktop.NetworkManager.wifi.scan",
+        "org.freedesktop.NetworkManager.wifi.share.protected"
+    ];
+    if (networkManagerActions.indexOf(action.id) >= 0) {
+        return polkit.Result.YES;
+    }
+
+    if (action.id === "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("verb") === "start") {
+        var unit = action.lookup("unit");
+        if (/^tip-action@(rtc-load|rtc-store|data-rw|data-ro|regdom-[A-Z]{2})\.service$/.test(unit)) {
+            return polkit.Result.YES;
+        }
+    }
+
+    return polkit.Result.NOT_HANDLED;
+});

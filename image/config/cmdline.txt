@@ -1,0 +1,1 @@
+console=tty1 root=ROOTDEV rootfstype=ext4 fsck.repair=yes rootwait net.ifnames=0 overlayroot=tmpfs:recurse=0
