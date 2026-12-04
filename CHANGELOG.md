@@ -81,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Lock file `requirements/device.txt` with exact versions and hashes of the
   runtime dependencies; the wheelhouse is built only from it, so builds of the
   same commit get the same dependency files.
+- Enclosure design 1 in `hardware/enclosure/`: base, magnetic lid and an
+  optional clamp bracket as STL (print orientation) and STEP (editable
+  source), an assembly with all purchased parts, print settings, hardware list
+  and the dimensions that are still estimates.
 
 ### Changed
 

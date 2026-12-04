@@ -96,7 +96,7 @@ Kompatibilität.
 - 5-V-Versorgung über eine USB-C-Buchse
 - 3D-gedrucktes Gehäuse mit magnetischem Deckel
 
-Stückliste (etwa 137 EUR), Verdrahtung und Gehäuse: [hardware/](hardware/).
+Stückliste (etwa 139 EUR), Verdrahtung und Gehäuse: [hardware/](hardware/).
 Schritt für Schritt von den Teilen bis zum ersten Bon: [Bauanleitung](docs/build-guide.de.md).
 
 ## Entwicklung

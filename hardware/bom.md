@@ -19,9 +19,9 @@ any supplier work.
 | 11 | USB-C power supply | 5 V ≥ 3 A (15 W) | Electronics retailers | 1 | 9.90 |
 | 12 | USB cable | USB-A to the printer's USB connector, as short as possible (often supplied with the printer) | Any | 1 | – |
 | 13 | RJ45 panel feed-through | Panel-mount RJ45 extension, short cable, Cat 5e or better | Electronics retailers | 1 | 5.90 |
-| 14 | Enclosure | 3D printed, PETG, see [enclosure/](enclosure/) | Own print | 1 | 5.50 |
-| 15 | Wiring and mechanics | Stranded wire, JST-XH or Dupont connectors, M2.5 standoffs and screws, heat-set inserts, 6 × 3 mm disc magnets for the lid | Electronics retailers | 1 set | 6.00 |
-| | **Total** | | | | **137.30** |
+| 14 | Enclosure | 3D printed, PETG, base and lid about 200 g, optional mounting bracket about 90 g, see [enclosure/](enclosure/) | Own print | 1 | 6.50 |
+| 15 | Wiring and mechanics | Stranded wire, JST-XH or Dupont connectors, 4 × M2.5 × 12 screws and 5 mm spacers, heat-set inserts (4 × M2.5, 4 × M3), 12 × 6 × 3 mm disc magnets, cable ties; full list in [enclosure/](enclosure/README.md#hardware) | Electronics retailers | 1 set | 7.00 |
+| | **Total** | | | | **139.30** |
 
 Not included: network cable to the DJ switch, tools, solder.
 
