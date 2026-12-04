@@ -22,11 +22,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-from track_id_printer.controller import PressResult, PrintController
+from track_id_printer.controller import PressResult, PrintController, TracklistResult
 from track_id_printer.library.pdb import ExportDatabase, TrackInfo
 from track_id_printer.printer import PngPrinter
 from track_id_printer.prodj.packets import KeepAlive, PlayerStatus, PlayState, TrackSlot, TrackType
 from track_id_printer.simulation.scenario import (
+    DoublePressEvent,
     EndEvent,
     Event,
     LoadEvent,
@@ -126,13 +127,29 @@ class PressRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class TracklistRecord:
+    """One double press (tracklist receipt) of a simulation run."""
+
+    at: float
+    result: TracklistResult
+    line: str
+    """The log line of the press."""
+
+    @property
+    def printed_titles(self) -> tuple[str, ...]:
+        """Titles on the receipt in print order (newest first); empty if nothing was printed."""
+        return tuple(entry.title for entry in self.result.entries)
+
+
+@dataclass(frozen=True, slots=True)
 class SimulationResult:
     """What a run produced."""
 
     presses: tuple[PressRecord, ...]
     files: tuple[Path, ...]
-    """The receipts that were written, in print order."""
+    """The receipts that were written, in print order (normal and tracklist receipts)."""
     duration_s: float
+    tracklists: tuple[TracklistRecord, ...] = ()
 
 
 def format_press_line(at: float, result: PressResult) -> str:
@@ -144,6 +161,16 @@ def format_press_line(at: float, result: PressResult) -> str:
     )
     outcome = result.outcome.value.replace("_", " ")
     line = f"t={at:7.1f}s  press: {outcome:<16} selected: {selected}  [{reasons or 'no decks'}]"
+    if isinstance(result.printer_result, Path):
+        line += f"  -> {result.printer_result.name}"
+    return line
+
+
+def format_tracklist_line(at: float, result: TracklistResult) -> str:
+    """Describe a double press in one line: time, outcome, printed titles newest first."""
+    outcome = result.outcome.value.replace("_", " ")
+    titles = "; ".join(entry.title for entry in result.entries) or "-"
+    line = f"t={at:7.1f}s  tracklist: {outcome:<16} tracks: {titles}"
     if isinstance(result.printer_result, Path):
         line += f"  -> {result.printer_result.name}"
     return line
@@ -181,9 +208,12 @@ class Simulator:
             settings.cooldown_s,
             event_name=settings.event_name,
             wall_clock=self._wall_clock,
+            tracklist_enabled=settings.tracklist,
+            tracklist_length=settings.tracklist_length,
         )
         self._next_keep_alive_at = 0.0
         self._presses: list[PressRecord] = []
+        self._tracklists: list[TracklistRecord] = []
         self._pending = list(scenario.events)
 
     @property
@@ -212,7 +242,7 @@ class Simulator:
     ) -> SimulationResult:
         """Run in real time; every item of ``keys`` is a button press, ``q`` or ``None`` quits.
 
-        ``press`` and ``end`` events of the scenario are ignored.
+        ``press``, ``press_double`` and ``end`` events of the scenario are ignored.
         """
         origin = clock()
         step = 0
@@ -233,6 +263,7 @@ class Simulator:
         for event in self._due_events(now):
             self._apply(event, presses)
         self._emit_packets(now)
+        self._controller.observe(now)
         self._last_time = now
 
     # -- internals
@@ -257,6 +288,9 @@ class Simulator:
         if isinstance(event, PressEvent):
             if presses:
                 self._press()
+        elif isinstance(event, DoublePressEvent):
+            if presses:
+                self._press_tracklist()
         elif isinstance(event, LoadEvent):
             self._load(event)
         elif isinstance(event, PlayEvent):
@@ -309,6 +343,12 @@ class Simulator:
         self._presses.append(PressRecord(self._now, result, line))
         self._log(line)
 
+    def _press_tracklist(self) -> None:
+        result = self._controller.press_tracklist(self._now)
+        line = format_tracklist_line(self._now, result)
+        self._tracklists.append(TracklistRecord(self._now, result, line))
+        self._log(line)
+
     def _drain_keys(self, keys: queue.Queue[str | None]) -> bool:
         """Handle queued key presses; return whether the user wants to quit."""
         while True:
@@ -321,12 +361,14 @@ class Simulator:
             self._press()
 
     def _result(self, duration_s: float) -> SimulationResult:
+        records: list[PressRecord | TracklistRecord] = [*self._presses, *self._tracklists]
+        records.sort(key=lambda record: record.at)
         files = tuple(
             record.result.printer_result
-            for record in self._presses
+            for record in records
             if isinstance(record.result.printer_result, Path)
         )
-        return SimulationResult(tuple(self._presses), files, duration_s)
+        return SimulationResult(tuple(self._presses), files, duration_s, tuple(self._tracklists))
 
 
 def _keep_alive(number: int, name: str, ip: ipaddress.IPv4Address) -> KeepAlive:

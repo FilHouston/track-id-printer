@@ -21,7 +21,9 @@ from track_id_printer.simulation.simulator import (
     PressRecord,
     SimulationResult,
     Simulator,
+    TracklistRecord,
     format_press_line,
+    format_tracklist_line,
 )
 
 __all__ = [
@@ -31,7 +33,9 @@ __all__ = [
     "ScenarioError",
     "SimulationResult",
     "Simulator",
+    "TracklistRecord",
     "format_press_line",
+    "format_tracklist_line",
     "load_scenario",
     "parse_scenario",
 ]

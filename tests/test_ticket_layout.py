@@ -24,10 +24,12 @@ from track_id_printer.ticket import (
     ReceiptLayout,
     ReceiptTrack,
     TrackField,
+    TracklistEntry,
     build_qr_url,
     fill_text_placeholders,
     prepare_logo,
     render_receipt,
+    render_tracklist,
 )
 from track_id_printer.ticket.layout import load_font, wrap_text
 
@@ -397,3 +399,61 @@ def test_example_receipt_can_be_written_and_reopened(tmp_path: Path) -> None:
     with Image.open(path) as reopened:
         assert reopened.size == image.size
         assert reopened.mode == "1"
+
+
+# --- Tracklist receipt ---------------------------------------------------------------------
+
+
+def tracklist_entries(count: int) -> list[TracklistEntry]:
+    return [
+        TracklistEntry(datetime(2026, 12, 4, 23, 59 - i), f"Track {i}", f"Artist {i}")
+        for i in range(count)
+    ]
+
+
+@pytest.mark.parametrize("width", [PAPER_58MM_DOTS, PAPER_80MM_DOTS])
+def test_tracklist_is_one_bit_and_paper_wide(width: int) -> None:
+    layout = ReceiptLayout(paper_width_dots=width, header_text="{event}", footer_text="Thanks")
+    image = render_tracklist(tracklist_entries(3), layout, 10, event_name="Example Night")
+    assert image.mode == "1"
+    assert image.width == width
+    assert image.getextrema() == (0, 255)  # Something is printed and the paper is not black.
+
+
+def test_tracklist_grows_with_entries() -> None:
+    layout = ReceiptLayout()
+    heights = [render_tracklist(tracklist_entries(n), layout, 20).height for n in (1, 3, 6)]
+    assert heights == sorted(heights)
+    assert len(set(heights)) == 3
+
+
+def test_tracklist_is_cut_to_the_length() -> None:
+    layout = ReceiptLayout()
+    short = render_tracklist(tracklist_entries(3), layout, 3)
+    cut = render_tracklist(tracklist_entries(8), layout, 3)
+    assert cut.tobytes() == short.tobytes()
+
+
+def test_tracklist_wraps_long_titles_inside_the_margins() -> None:
+    layout = ReceiptLayout()
+    entries = [TracklistEntry(NOW, LONG_TITLE, LONG_TITLE)]
+    image = render_tracklist(entries, layout, 10)
+    assert image.width == layout.paper_width_dots
+    right = image.crop((image.width - layout.margin, 0, image.width, image.height))
+    assert right.getextrema() == (255, 255)
+
+
+def test_tracklist_header_uses_placeholders() -> None:
+    plain = render_tracklist(tracklist_entries(3), ReceiptLayout(), 10)
+    with_header = render_tracklist(
+        tracklist_entries(3), ReceiptLayout(header_text="{event}"), 10, event_name="Example Night"
+    )
+    assert with_header.height > plain.height
+
+
+def test_tracklist_needs_entries_and_a_valid_length() -> None:
+    with pytest.raises(ValueError, match="at least one"):
+        render_tracklist([], ReceiptLayout(), 10)
+    for length in (2, 21):
+        with pytest.raises(ValueError, match="length"):
+            render_tracklist(tracklist_entries(3), ReceiptLayout(), length)

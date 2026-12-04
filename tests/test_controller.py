@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from PIL import Image
@@ -307,3 +307,117 @@ def test_mixer_excludes_a_deck_that_is_not_on_air(
     assert result.content is not None
     assert [t.title for t in result.content.tracks] == ["Title 2"]
     assert result.selection.reasons[1] is Reason.NOT_ON_AIR
+
+
+# --- Tracklist receipt ---------------------------------------------------------------------
+
+
+def tracklist_controller(
+    source: FakeSource,
+    printer: RecordingPrinter,
+    *,
+    enabled: bool = True,
+    length: int = 10,
+) -> PrintController:
+    return PrintController(
+        source,
+        printer,
+        ReceiptLayout(),
+        SelectionSettings(),
+        cooldown_s=10.0,
+        wall_clock=lambda: PRINTED_AT,
+        tracklist_enabled=enabled,
+        tracklist_length=length,
+    )
+
+
+def play_for(controller: PrintController, source: FakeSource, track_id: int, start: float) -> float:
+    """Play a track without mixer for 70 s, observed once per second; return the end time."""
+    play(source, deck(1, info(track_id)))
+    for second in range(71):
+        controller.observe(start + second)
+    return start + 70.0
+
+
+def test_tracklist_prints_played_tracks_newest_first(
+    source: FakeSource, printer: RecordingPrinter
+) -> None:
+    controller = tracklist_controller(source, printer)
+    end = play_for(controller, source, 1, 0.0)
+    end = play_for(controller, source, 2, end + 1.0)
+    result = controller.press_tracklist(end + 5.0)
+    assert result.printed
+    assert [entry.title for entry in result.entries] == ["Title 2", "Title 1"]
+    assert result.printer_result == "job-1"
+    assert len(printer.images) == 1
+    assert printer.images[0].mode == "1"
+    # The first track began audible 76 s before the press.
+    assert result.entries[1].played_at == PRINTED_AT - timedelta(seconds=end + 5.0)
+
+
+def test_tracklist_is_fed_by_presses_too(source: FakeSource, printer: RecordingPrinter) -> None:
+    controller = tracklist_controller(source, printer)
+    play(source, deck(1, info(1)))
+    for second in range(70):
+        controller.selection(float(second))  # LED polling evaluates a snapshot as well
+    assert [entry.track.title for entry in controller.history.recent(5)] == ["Title 1"]
+
+
+def test_tracklist_with_empty_history_prints_nothing(
+    source: FakeSource, printer: RecordingPrinter
+) -> None:
+    controller = tracklist_controller(source, printer)
+    play(source, deck(1, info(1)))
+    result = controller.press_tracklist(1.0)
+    assert result.outcome is PressOutcome.NOTHING_TO_PRINT
+    assert not result.printed
+    assert printer.images == []
+    assert not controller.cooldown_running(1.0)
+
+
+def test_tracklist_disabled_prints_nothing(source: FakeSource, printer: RecordingPrinter) -> None:
+    controller = tracklist_controller(source, printer, enabled=False)
+    end = play_for(controller, source, 1, 0.0)
+    result = controller.press_tracklist(end)
+    assert result.outcome is PressOutcome.NOTHING_TO_PRINT
+    assert printer.images == []
+    # The normal press is unaffected.
+    assert controller.press(end + 1.0).printed
+
+
+def test_tracklist_respects_and_starts_the_cooldown(
+    source: FakeSource, printer: RecordingPrinter
+) -> None:
+    controller = tracklist_controller(source, printer)
+    end = play_for(controller, source, 1, 0.0)
+    assert controller.press_tracklist(end).printed
+    assert controller.press_tracklist(end + 5.0).outcome is PressOutcome.COOLDOWN
+    assert controller.press(end + 5.0).outcome is PressOutcome.COOLDOWN
+    assert controller.press_tracklist(end + 10.0).printed
+    assert len(printer.images) == 2
+
+
+def test_normal_print_starts_the_cooldown_for_the_tracklist(
+    source: FakeSource, printer: RecordingPrinter
+) -> None:
+    controller = tracklist_controller(source, printer)
+    end = play_for(controller, source, 1, 0.0)
+    assert controller.press(end).printed
+    assert controller.press_tracklist(end + 1.0).outcome is PressOutcome.COOLDOWN
+
+
+def test_tracklist_length_limits_the_entries(source: FakeSource, printer: RecordingPrinter) -> None:
+    controller = tracklist_controller(source, printer, length=3)
+    end = 0.0
+    for track_id in range(1, 6):
+        end = play_for(controller, source, track_id, end + 1.0)
+    result = controller.press_tracklist(end)
+    assert [entry.title for entry in result.entries] == ["Title 5", "Title 4", "Title 3"]
+
+
+@pytest.mark.parametrize("length", [2, 21])
+def test_tracklist_length_is_validated(
+    source: FakeSource, printer: RecordingPrinter, length: int
+) -> None:
+    with pytest.raises(ValueError, match="length"):
+        tracklist_controller(source, printer, length=length)
