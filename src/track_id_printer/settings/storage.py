@@ -149,6 +149,25 @@ class SettingsStore:
             if self._after_write is not None:
                 self._after_write()
 
+    def erase(self) -> None:
+        """Delete the settings file and every asset in one write window (factory reset).
+
+        Missing files are fine. Raises :class:`OSError` if a file cannot be removed.
+        """
+        if self._before_write is not None:
+            self._before_write()
+        try:
+            self.path.unlink(missing_ok=True)
+            _fsync_directory_if_exists(self.path.parent)
+            if self.assets_dir.is_dir():
+                for entry in self.assets_dir.iterdir():
+                    if entry.is_file() or entry.is_symlink():
+                        entry.unlink()
+                _fsync_directory_if_exists(self.assets_dir)
+        finally:
+            if self._after_write is not None:
+                self._after_write()
+
     def _write(self, files: list[tuple[Path, bytes]]) -> None:
         """Run the hooks around atomic writes."""
         if self._before_write is not None:
@@ -177,6 +196,11 @@ def atomic_write(path: Path, data: bytes) -> None:
         temp.unlink(missing_ok=True)
         raise
     _fsync_directory(directory)
+
+
+def _fsync_directory_if_exists(directory: Path) -> None:
+    if directory.is_dir():
+        _fsync_directory(directory)
 
 
 def _fsync_directory(directory: Path) -> None:

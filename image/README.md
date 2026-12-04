@@ -80,7 +80,7 @@ hardware.
   generated file. `tests/test_image_firewall.py` checks that the generated files
   equal the Python output.
 - **Service.** `track-id-printer.service` runs
-  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
+  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
   as user `tip`.
 - **Python environment** (ADR 0015). The release virtual environments are created
   with `--system-site-packages` (by `update/apply.py` and by
@@ -164,7 +164,10 @@ actions.
 `systemctl start --wait tip-action@data-rw.service`, writes (temporary file,
 `fsync`, rename), then runs `systemctl start --wait tip-action@data-ro.service`,
 which does `sync` and `mount -o remount,ro /data`. This is the `before_write` /
-`after_write` pair of the settings store. The service's mount namespace marks
+`after_write` pair of the settings store (`privileged.py`), enabled by `--remount-data`
+in the unit; writers nest, so the partition goes read-only again when the last one
+is done. A factory reset and the application of an update (see "Software update")
+use the same window. The service's mount namespace marks
 `/data` as writable (`ReadWritePaths=/data`), so only the remount of the
 partition itself changes what it can do. The remount to read-only fails with
 `EBUSY` while a file is still open for writing; the caller must have closed it.
@@ -293,10 +296,6 @@ application and will be implemented in the next change:
 - **Known Wi-Fi networks:** create the NetworkManager profiles from the settings
   at service start (autoconnect off). NetworkManager's state is in RAM, so
   profiles created at runtime are gone after a reboot.
-- **Settings hooks:** the `before_write` / `after_write` hooks of the settings
-  store must run `systemctl start --wait tip-action@data-rw.service` and
-  `tip-action@data-ro.service`. `update/apply.py` must do the same around its
-  writes to `/data`.
 - **Host name:** the host name from the settings is not applied to the system, and
   avahi is not told about a change.
 - **NTP on Ethernet:** `systemd-timesyncd` is part of the image. If the DJ network

@@ -132,6 +132,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="network interface of the DJ network (bound with SO_BINDTODEVICE; needs CAP_NET_RAW)",
     )
     run.add_argument(
+        "--remount-data",
+        action="store_true",
+        help="remount /data read-write around every write through the privileged actions of "
+        "the image (the device; needs polkit and tip-action@.service)",
+    )
+    run.add_argument(
         "--health-dir",
         type=Path,
         default=None,
@@ -209,6 +215,7 @@ def _run(args: argparse.Namespace) -> int:
         fake_hardware=args.fake_hardware,
         wifi=not args.no_wifi,
         interface=args.interface,
+        remount_data=args.remount_data,
     )
     report = _noop
     if args.health_dir is not None:

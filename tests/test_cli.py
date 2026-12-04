@@ -33,6 +33,7 @@ def test_run_options() -> None:
             "--no-wifi",
             "--interface",
             "eth0",
+            "--remount-data",
         ]
     )
     assert args.command == "run"
@@ -43,6 +44,7 @@ def test_run_options() -> None:
     assert args.fake_hardware
     assert args.no_wifi
     assert args.interface == "eth0"
+    assert args.remount_data
 
 
 def test_run_defaults() -> None:
@@ -52,6 +54,7 @@ def test_run_defaults() -> None:
     assert args.printer is None
     assert not args.fake_hardware
     assert not args.no_wifi
+    assert not args.remount_data
 
 
 def test_unknown_printer_is_rejected() -> None:

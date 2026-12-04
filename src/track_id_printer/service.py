@@ -71,6 +71,7 @@ from track_id_printer.network.wifi import (
 from track_id_printer.printer import PngPrinter, ReceiptPrinter, SerialPrinter
 from track_id_printer.printer.escpos import PrintDensity
 from track_id_printer.printer.serial_printer import DEFAULT_PORT, FlowControl
+from track_id_printer.privileged import DataPartition, PrivilegedActions
 from track_id_printer.prodj.listener import ListenerPorts, ProDjListener
 from track_id_printer.prodj.packets import Packet
 from track_id_printer.selection import select_tracks
@@ -151,6 +152,8 @@ class ServiceOptions:
     wifi: bool = True
     interface: str | None = None
     """Network interface of the DJ network; the listener binds to it when running as root."""
+    remount_data: bool = False
+    """Remount ``/data`` read-write around every write (the device; see ``privileged.py``)."""
 
     @property
     def printer_kind(self) -> PrinterKind:
@@ -385,6 +388,7 @@ class DeviceService:
         report_healthy: Callable[[], None] = _noop,
         healthy_after_s: float = HEALTHY_RUN_S,
         set_system_clock: Callable[[datetime], None] = _set_realtime_clock,
+        privileged: PrivilegedActions | None = None,
     ) -> None:
         """Create the service; nothing is opened until :meth:`start` (or :meth:`run`)."""
         self._options = options
@@ -413,7 +417,15 @@ class DeviceService:
         self._stop_requested = threading.Event()
 
         # Set up by start().
-        self.store = SettingsStore(options.settings_path, assets_dir=options.assets_dir)
+        self.privileged = privileged or PrivilegedActions()
+        self.data_partition = DataPartition(self.privileged)
+        remount = options.remount_data
+        self.store = SettingsStore(
+            options.settings_path,
+            assets_dir=options.assets_dir,
+            before_write=self.data_partition.before_write if remount else None,
+            after_write=self.data_partition.after_write if remount else None,
+        )
         self._settings: Settings | None = None
         self._hardware: Hardware | None = None
         self._ring: LedRing | None = None
