@@ -1,5 +1,10 @@
 # Track ID Printer
 
+[![CI](https://github.com/FilHouston/track-id-printer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FilHouston/track-id-printer/actions/workflows/ci.yml)
+[![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-green)](https://reuse.software/)
+[![Software license: GPL-3.0-or-later](https://img.shields.io/badge/software-GPL--3.0--or--later-blue)](LICENSE)
+[![Hardware license: CERN-OHL-S-2.0](https://img.shields.io/badge/hardware-CERN--OHL--S--2.0-blue)](hardware/LICENSE)
+
 A small standalone box that plugs into the network switch of a Pro DJ Link
 setup and, at the push of a button, prints a receipt with the track that is
 playing right now: title, artist, time, an optional logo and a QR code.
