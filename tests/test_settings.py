@@ -801,3 +801,62 @@ def test_to_receipt_layout_for_other_profile() -> None:
     s = sample_settings()
     layout = to_receipt_layout(s, None, s.receipt.profiles[0])
     assert layout.qr_mode is QrMode.OFF
+
+
+def _bundled_font() -> bytes:
+    from importlib import resources
+
+    font = resources.files("track_id_printer.ticket") / "fonts" / "IBMPlexSans-Regular.ttf"
+    return font.read_bytes()
+
+
+def test_to_receipt_layout_applies_font_file_and_language(tmp_path: Path) -> None:
+    data = _bundled_font()
+    (tmp_path / "custom.ttf").write_bytes(data)
+    profile = replace(ReceiptProfile(), font_file="custom.ttf", language="de")
+    s = replace(Settings(), receipt=ReceiptSettings(profiles=(profile,), active_profile="Default"))
+    layout = to_receipt_layout(s, tmp_path)
+    assert layout.font_data == data
+    assert layout.language == "de"
+    assert to_receipt_layout(Settings(), tmp_path).font_data is None
+    assert to_receipt_layout(Settings(), tmp_path).language == "en"
+
+
+def test_to_receipt_layout_falls_back_to_the_bundled_font(tmp_path: Path) -> None:
+    profile = replace(ReceiptProfile(), font_file="custom.ttf")
+    s = replace(Settings(), receipt=ReceiptSettings(profiles=(profile,), active_profile="Default"))
+    assert to_receipt_layout(s, tmp_path).font_data is None  # missing
+    assert to_receipt_layout(s, None).font_data is None
+    (tmp_path / "custom.ttf").write_bytes(b"not a font")
+    assert to_receipt_layout(s, tmp_path).font_data is None  # broken
+    (tmp_path / "custom.ttf").write_bytes(b"\x00" * (2 * 1024 * 1024 + 1))
+    assert to_receipt_layout(s, tmp_path).font_data is None  # too large
+
+
+def test_remove_assets_deletes_files_inside_the_write_window(tmp_path: Path) -> None:
+    calls: list[str] = []
+    store = SettingsStore(
+        tmp_path / "settings.json",
+        before_write=lambda: calls.append("before"),
+        after_write=lambda: calls.append("after"),
+    )
+    store.write_assets({"a.png": b"1", "b.png": b"2"})
+    calls.clear()
+    store.remove_assets(["a.png", "missing.png"])
+    assert calls == ["before", "after"]
+    assert not (store.assets_dir / "a.png").exists()
+    assert (store.assets_dir / "b.png").exists()
+    calls.clear()
+    store.remove_assets([])
+    assert calls == []
+
+
+@pytest.mark.parametrize("name", ["../settings.json", "sub/a.png", "", "/etc/passwd"])
+def test_remove_assets_refuses_names_with_a_path(tmp_path: Path, name: str) -> None:
+    (tmp_path / "settings.json").write_text("{}")
+    store = SettingsStore(tmp_path / "settings.json")
+    store.write_assets({"a.png": b"1"})
+    with pytest.raises(ValueError, match="plain file names"):
+        store.remove_assets(["a.png", name])
+    assert (tmp_path / "settings.json").exists()
+    assert (store.assets_dir / "a.png").exists()

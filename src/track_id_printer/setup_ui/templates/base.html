@@ -10,6 +10,7 @@
   <title>{% block title %}Track ID Printer{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 <body>
   <header class="top">
@@ -17,14 +18,12 @@
     {% if show_nav %}
     <nav aria-label="Main">
       <a href="{{ url_for('pages.home') }}"{% if current == 'pages.home' %} aria-current="page"{% endif %}>Home</a>
-      {# PLACEHOLDER: receipt designer, issue #12 #}
-      <a href="{{ url_for('pages.receipt') }}"{% if current == 'pages.receipt' %} aria-current="page"{% endif %}>Receipt</a>
+      <a href="{{ url_for('designer.index') }}"{% if current == 'designer.index' %} aria-current="page"{% endif %}>Receipt</a>
       <a href="{{ url_for('pages.behaviour') }}"{% if current == 'pages.behaviour' %} aria-current="page"{% endif %}>Behaviour</a>
       <a href="{{ url_for('pages.printer') }}"{% if current == 'pages.printer' %} aria-current="page"{% endif %}>Printer</a>
       <a href="{{ url_for('pages.network') }}"{% if current == 'pages.network' %} aria-current="page"{% endif %}>Network</a>
       <a href="{{ url_for('pages.system') }}"{% if current == 'pages.system' %} aria-current="page"{% endif %}>System</a>
-      {# PLACEHOLDER: status page, issue #14 #}
-      <a href="{{ url_for('pages.status') }}"{% if current == 'pages.status' %} aria-current="page"{% endif %}>Status</a>
+      <a href="{{ url_for('status_page.page') }}"{% if current == 'status_page.page' %} aria-current="page"{% endif %}>Status</a>
       <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="link">Log out</button>

@@ -43,7 +43,7 @@ summary { cursor: pointer; font-weight: 600; }
 .field { margin: 0 0 0.9rem; }
 .field label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 .field.check label { font-weight: 400; display: flex; gap: 0.5rem; align-items: center; min-height: 2.75rem; }
-input[type="text"], input[type="number"], input[type="password"], input[type="file"], select {
+input[type="text"], input[type="number"], input[type="password"], input[type="file"], select, textarea {
   width: 100%; min-height: 2.75rem; padding: 0.5rem 0.6rem; font: inherit;
   border: 1px solid var(--line); border-radius: 0.4rem; background: #fff; color: var(--fg);
 }
@@ -73,3 +73,26 @@ form > button { margin: 0 0.5rem 0.5rem 0; }
 @media (min-width: 40rem) {
   .cards { grid-template-columns: 1fr 1fr; }
 }
+
+/* Receipt designer and status page */
+[hidden] { display: none !important; }
+textarea { width: 100%; padding: 0.5rem 0.6rem; font: inherit; border: 1px solid var(--line); border-radius: 0.4rem; background: #fff; color: var(--fg); }
+.field.invalid textarea { border-color: var(--danger); }
+.profiles { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.profiles li { background: var(--card); border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.4rem 0.8rem; }
+.profiles a[aria-current="page"] { font-weight: 700; }
+.badge { font-size: 0.8rem; color: var(--ok); border: 1px solid var(--ok); border-radius: 0.8rem; padding: 0 0.5rem; margin-left: 0.3rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
+.actions form, .inline-form { margin: 0 0 0.75rem; }
+.inline-form label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+.inline-form input[type="text"] { width: 14rem; max-width: 100%; }
+.previews { display: flex; flex-wrap: wrap; gap: 1rem; }
+.previews figure { margin: 0; }
+.previews figcaption { color: var(--muted); font-size: 0.9rem; }
+.receipt-preview { display: block; max-width: 100%; height: auto; background: #fff; border: 1px solid var(--line); image-rendering: pixelated; }
+table { width: 100%; border-collapse: collapse; background: var(--card); margin: 0 0 1rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); }
+thead th { font-size: 0.9rem; color: var(--muted); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0 0 1rem; }
+dt { font-weight: 600; }
+dd { margin: 0; }

@@ -1,0 +1,102 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{# The part of the status page that is refreshed; also returned by /status.json. #}
+{% macro yes_no(value) %}{% if value is none %}unknown{% elif value %}yes{% else %}no{% endif %}{% endmacro %}
+{% if not view.has_data %}
+<p class="notice">The device service has not reported a status yet.</p>
+{% else %}
+<section aria-labelledby="st-press">
+  <h2 id="st-press">Would a press print?</h2>
+  <p class="notice {% if view.would_print %}success{% else %}error{% endif %}">{{ view.verdict }}</p>
+  {% if view.mixer_present is not none %}
+  <p class="muted">Mixer with on-air information: {{ yes_no(view.mixer_present) }}. If there is none, the on-air condition is ignored.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="st-decks">
+  <h2 id="st-decks">Decks and selection</h2>
+  {% if view.decks %}
+  <table>
+    <thead><tr><th scope="col">Deck</th><th scope="col">Track</th><th scope="col">State</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+    {% for deck in view.decks %}
+      <tr>
+        <th scope="row">{{ deck.device }}</th>
+        <td>{% if deck.title or deck.artist %}{{ deck.title or "unknown title" }}<br><span class="muted">{{ deck.artist or "unknown artist" }}</span>{% else %}<span class="muted">not known</span>{% endif %}</td>
+        <td>{{ "playing" if deck.playing else "not playing" }}{% if deck.on_air %}, on air{% endif %}{% if deck.master %}, tempo master{% endif %}</td>
+        <td>{% if deck.selected %}<strong>{{ deck.reason }}</strong>{% else %}{{ deck.reason }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No deck is sending status. Check the network cable and that the players are on.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="st-players">
+  <h2 id="st-players">Players and mixer</h2>
+  {% if view.players %}
+  <table>
+    <thead><tr><th scope="col">No.</th><th scope="col">Kind</th><th scope="col">Model</th><th scope="col">Address</th></tr></thead>
+    <tbody>
+    {% for player in view.players %}
+      <tr><th scope="row">{{ player.device }}</th><td>{{ player.kind }}</td><td>{{ player.name }}</td><td>{{ player.address }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No players or mixers detected.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="st-media">
+  <h2 id="st-media">Media</h2>
+  {% if view.media %}
+  <table>
+    <thead><tr><th scope="col">Player</th><th scope="col">Medium</th><th scope="col">Track data</th></tr></thead>
+    <tbody>
+    {% for item in view.media %}
+      <tr>
+        <th scope="row">{{ item.player }}</th><td>{{ item.slot }}</td>
+        <td>{{ item.state_text }}{% if item.error %}<br><span class="muted">{{ item.error }}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No medium with track data yet.</p>
+  {% endif %}
+  {% if view.media_paused %}<p class="muted">Reading is paused while a deck loads a track.</p>{% endif %}
+</section>
+
+<section aria-labelledby="st-printer">
+  <h2 id="st-printer">Printer and receipts</h2>
+  <dl>
+    <dt>Printer</dt><dd>{{ view.printer_backend }}{% if view.printer_busy %}, printing now{% endif %}</dd>
+    <dt>Last job</dt>
+    <dd>{% if view.last_print %}{{ "succeeded" if view.last_print.ok else "failed" }} at {{ view.last_print.at }}{% if view.last_print.detail %} ({{ view.last_print.detail }}){% endif %}{% else %}no job since start{% endif %}</dd>
+  </dl>
+  {% if view.recent_prints %}
+  <table>
+    <thead><tr><th scope="col">Time</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+    {% for item in view.recent_prints %}
+      <tr><td>{{ item.at }}</td><td>{{ "printed" if item.ok else "failed" }}{% if item.detail %}: {{ item.detail }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section aria-labelledby="st-system">
+  <h2 id="st-system">System</h2>
+  <dl>
+    <dt>Software version</dt><dd>{{ view.version or "unknown" }}</dd>
+    <dt>Uptime</dt><dd>{{ view.uptime }}</dd>
+    <dt>Service healthy</dt><dd>{{ yes_no(view.healthy) }}</dd>
+    <dt>Wi-Fi</dt>
+    <dd>{{ view.wifi_text }}{% if view.wifi_ssid %}: {{ view.wifi_ssid }}{% endif %}{% if view.wifi_remaining %}, closes in {{ view.wifi_remaining }}{% endif %}</dd>
+  </dl>
+</section>
+{% endif %}

@@ -64,6 +64,8 @@ CSRF_FIELD: Final = "csrf_token"
 # Endpoints reachable without a login (first-run page and login page).
 _PUBLIC_ENDPOINTS: Final = frozenset({"auth.login", "auth.login_submit"})
 _FIRST_RUN_ENDPOINTS: Final = frozenset({"auth.first_run", "auth.first_run_submit"})
+# Polled by an open page without a person acting: they must not keep a session alive.
+_PASSIVE_ENDPOINTS: Final = frozenset({"status_page.data"})
 
 _ERROR_TEXTS: Final = {
     400: "The request could not be understood.",
@@ -90,6 +92,8 @@ class Services:
     throttle: LoginThrottle
     lock: threading.Lock = field(default_factory=threading.Lock)
     """Serialises read-modify-write cycles of the settings file."""
+    preview_lock: threading.Lock = field(default_factory=threading.Lock)
+    """One receipt preview is rendered at a time, so the previews cannot starve the device."""
 
     def load(self) -> Settings:
         """Return the current settings, read once per request."""
@@ -192,9 +196,13 @@ def create_app(
     # Imported here because the views import this module.
     from track_id_printer.setup_ui.views_auth import auth
     from track_id_printer.setup_ui.views_pages import pages
+    from track_id_printer.setup_ui.views_receipt import designer
+    from track_id_printer.setup_ui.views_status import status_page
 
     app.register_blueprint(auth)
     app.register_blueprint(pages)
+    app.register_blueprint(designer)
+    app.register_blueprint(status_page)
     app.before_request(_guard)
     app.after_request(_add_headers)
     app.register_error_handler(HTTPException, _http_error)
@@ -246,7 +254,8 @@ def _check_session(settings: Settings, shared: Services) -> None:
         session.clear()
         flash("Your session expired. Log in again.", "error")
         return
-    session["seen"] = now
+    if request.endpoint not in _PASSIVE_ENDPOINTS:
+        session["seen"] = now
     g.authenticated = True
 
 

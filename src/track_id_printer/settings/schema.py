@@ -33,6 +33,7 @@ from track_id_printer.settings.passwords import (
     is_valid_password_hash,
 )
 from track_id_printer.ticket.layout import (
+    LABEL_LANGUAGES,
     PAPER_58MM_DOTS,
     PAPER_80MM_DOTS,
     LogoMode,
@@ -50,7 +51,6 @@ DEFAULT_AP_NAME: Final = "track-id-printer-XXXX"
 AP_NAME_PLACEHOLDER: Final = "XXXX"
 DEFAULT_HOST_NAME: Final = "track-id-printer"
 BUNDLED_FONTS: Final = ("default",)
-LABEL_LANGUAGES: Final = ("en", "de")
 PAPER_WIDTHS_MM: Final = (58, 80)
 SERIAL_SPEEDS: Final = (9600, 19200, 38400, 115200)
 

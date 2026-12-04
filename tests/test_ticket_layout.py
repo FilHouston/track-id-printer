@@ -477,3 +477,60 @@ def test_text_receipt_has_paper_width_and_grows_with_its_content() -> None:
 def test_text_receipt_needs_a_line() -> None:
     with pytest.raises(ValueError, match="at least one"):
         render_text_receipt(["", " "], ReceiptLayout())
+
+
+# ---------------------------------------------------------------------------
+# Uploaded font and language of the fixed labels
+# ---------------------------------------------------------------------------
+
+
+def _font_file(name: str) -> bytes:
+    return (resources.files("track_id_printer.ticket") / "fonts" / name).read_bytes()
+
+
+def test_explicit_defaults_render_like_the_default_layout() -> None:
+    receipt = content(TRACK, OTHER)
+    plain = render_receipt(receipt, ReceiptLayout())
+    explicit = render_receipt(receipt, ReceiptLayout(font_data=None, language="en"))
+    assert plain.tobytes() == explicit.tobytes()
+
+
+def test_uploaded_font_replaces_the_bundled_one_for_all_text() -> None:
+    receipt = content(TRACK, OTHER)
+    plain = render_receipt(receipt, ReceiptLayout())
+    # The regular face also stands in for bold, so titles and the tag change.
+    custom = render_receipt(receipt, ReceiptLayout(font_data=_font_file("IBMPlexSans-Regular.ttf")))
+    assert custom.size[0] == plain.size[0]
+    assert custom.tobytes() != plain.tobytes()
+    assert load_font(20, data=_font_file("IBMPlexSans-Bold.ttf")).getlength("Ag") > 0
+
+
+def test_uploaded_font_is_used_by_tracklist_and_text_receipt() -> None:
+    data = _font_file("IBMPlexSans-Regular.ttf")
+    entries = tracklist_entries(3)
+    assert (
+        render_tracklist(entries, ReceiptLayout(font_data=data), 10).tobytes()
+        != render_tracklist(entries, ReceiptLayout(), 10).tobytes()
+    )
+    assert (
+        render_text_receipt(["Heading"], ReceiptLayout(font_data=data)).tobytes()
+        != render_text_receipt(["Heading"], ReceiptLayout()).tobytes()
+    )
+
+
+def test_german_labels_change_the_receipt_and_the_tracklist() -> None:
+    track = ReceiptTrack(title="Strobe", artist="Example Artist", key="8A", year=2024)
+    layout = ReceiptLayout(fields=frozenset({TrackField.KEY, TrackField.YEAR}))
+    english = render_receipt(content(track), layout)
+    german = render_receipt(content(track), replace(layout, language="de"))
+    assert english.tobytes() != german.tobytes()
+    entries = tracklist_entries(3)
+    assert (
+        render_tracklist(entries, ReceiptLayout(), 10).tobytes()
+        != render_tracklist(entries, ReceiptLayout(language="de"), 10).tobytes()
+    )
+
+
+def test_unknown_language_is_rejected() -> None:
+    with pytest.raises(ValueError, match="language"):
+        ReceiptLayout(language="fr")

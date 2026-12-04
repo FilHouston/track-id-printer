@@ -35,8 +35,6 @@ _ELLIPSIS: Final = "…"
 _TITLE_MAX_LINES: Final = 3
 _FIELD_MAX_LINES: Final = 2
 _URL_MAX_LINES: Final = 4
-_MASTER_LABEL: Final = "MASTER"
-_TRACKLIST_TITLE: Final = "TRACKLIST"
 MIN_TRACKLIST_LENGTH: Final = 3
 """Shortest tracklist that can be configured."""
 MAX_TRACKLIST_LENGTH: Final = 20
@@ -66,13 +64,44 @@ class TrackField(enum.Enum):
     YEAR = "year"
 
 
-_FIELD_LABELS: Final = {
-    TrackField.ALBUM: "Album",
-    TrackField.LABEL: "Label",
-    TrackField.GENRE: "Genre",
-    TrackField.BPM: "BPM",
-    TrackField.KEY: "Key",
-    TrackField.YEAR: "Year",
+LABEL_LANGUAGES: Final = ("en", "de")
+"""Languages of the fixed labels on the receipt."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Labels:
+    """The fixed texts of one language."""
+
+    master: str
+    tracklist: str
+    fields: Mapping[TrackField, str]
+
+
+_LABELS: Final = {
+    "en": _Labels(
+        master="MASTER",
+        tracklist="TRACKLIST",
+        fields={
+            TrackField.ALBUM: "Album",
+            TrackField.LABEL: "Label",
+            TrackField.GENRE: "Genre",
+            TrackField.BPM: "BPM",
+            TrackField.KEY: "Key",
+            TrackField.YEAR: "Year",
+        },
+    ),
+    "de": _Labels(
+        master="MASTER",
+        tracklist="TRACKLISTE",
+        fields={
+            TrackField.ALBUM: "Album",
+            TrackField.LABEL: "Label",
+            TrackField.GENRE: "Genre",
+            TrackField.BPM: "BPM",
+            TrackField.KEY: "Tonart",
+            TrackField.YEAR: "Jahr",
+        },
+    ),
 }
 
 
@@ -162,6 +191,10 @@ class ReceiptLayout:
     artist_size: int = 22
     text_size: int = 18
     margin: int = 12
+    font_data: bytes | None = None
+    """Content of an uploaded TTF or OTF font used for all text; ``None`` is the bundled font."""
+    language: str = "en"
+    """Language of the fixed labels (``en`` or ``de``)."""
 
     def __post_init__(self) -> None:
         """Reject values that cannot produce a sensible receipt."""
@@ -175,6 +208,8 @@ class ReceiptLayout:
             raise ValueError(f"font sizes must be at least {_MIN_FONT_SIZE}")
         if self.margin < 0 or 2 * self.margin >= self.paper_width_dots // 2:
             raise ValueError("margin too large for the paper width")
+        if self.language not in _LABELS:
+            raise ValueError(f"language must be one of {', '.join(LABEL_LANGUAGES)}")
 
 
 def fill_text_placeholders(template: str, values: Mapping[str, str]) -> str:
@@ -229,9 +264,15 @@ def _font_bytes(name: str) -> bytes:
     return (resources.files(_FONT_PACKAGE) / _FONT_DIR / name).read_bytes()
 
 
-def load_font(size: int, *, bold: bool = False) -> ImageFont.FreeTypeFont:
-    """Load the bundled font; a new object per call, FreeType objects are not shared."""
-    data = _font_bytes(_FONT_BOLD if bold else _FONT_REGULAR)
+def load_font(
+    size: int, *, bold: bool = False, data: bytes | None = None
+) -> ImageFont.FreeTypeFont:
+    """Load the bundled font, or the font file content in ``data`` (used for regular and bold).
+
+    A new object per call, FreeType objects are not shared.
+    """
+    if data is None:
+        data = _font_bytes(_FONT_BOLD if bold else _FONT_REGULAR)
     return ImageFont.truetype(BytesIO(data), size)
 
 
@@ -399,7 +440,7 @@ def _render_qr(url: str, target_width: int, max_width: int) -> Image.Image | Non
     return image
 
 
-def _format_field(track: ReceiptTrack, which: TrackField) -> str | None:
+def _format_field(track: ReceiptTrack, which: TrackField, labels: _Labels) -> str | None:
     """Return "Label: value" for an optional field, or None if the value is unknown."""
     values = {
         TrackField.ALBUM: track.album,
@@ -410,7 +451,7 @@ def _format_field(track: ReceiptTrack, which: TrackField) -> str | None:
         TrackField.YEAR: "" if track.year is None else str(track.year),
     }
     value = values[which]
-    name = _FIELD_LABELS[which]
+    name = labels.fields[which]
     return f"{name}: {value}" if value.strip() else None
 
 
@@ -423,10 +464,12 @@ def render_receipt(content: ReceiptContent, layout: ReceiptLayout) -> Image.Imag
     """Render a receipt as a 1-bit image exactly as wide as the paper."""
     canvas = _Canvas(layout.paper_width_dots, layout.margin)
     inner = canvas.inner
-    title_font = load_font(layout.title_size, bold=True)
-    artist_font = load_font(layout.artist_size)
-    text_font = load_font(layout.text_size)
-    tag_font = load_font(max(_MIN_FONT_SIZE, layout.text_size - 4), bold=True)
+    labels = _LABELS[layout.language]
+    data = layout.font_data
+    title_font = load_font(layout.title_size, bold=True, data=data)
+    artist_font = load_font(layout.artist_size, data=data)
+    text_font = load_font(layout.text_size, data=data)
+    tag_font = load_font(max(_MIN_FONT_SIZE, layout.text_size - 4), bold=True, data=data)
     gap = max(4, layout.text_size // 2)
 
     date_text = content.printed_at.strftime(layout.date_format)
@@ -460,12 +503,12 @@ def render_receipt(content: ReceiptContent, layout: ReceiptLayout) -> Image.Imag
         for which in TrackField:
             if which not in layout.fields:
                 continue
-            line = _format_field(track, which)
+            line = _format_field(track, which, labels)
             if line is not None:
                 canvas.text(wrap_text(line, text_font, inner, _FIELD_MAX_LINES), text_font)
         if show_master and track.is_master:
             canvas.gap(2)
-            canvas.tag(_MASTER_LABEL, tag_font)
+            canvas.tag(labels.master, tag_font)
         canvas.gap(gap * 2)
 
     canvas.text([f"{date_text} {time_text}"], text_font, center=True)
@@ -516,9 +559,11 @@ def render_tracklist(
     stamp = printed_at if printed_at is not None else shown[0].played_at
     canvas = _Canvas(layout.paper_width_dots, layout.margin)
     inner = canvas.inner
-    title_font = load_font(layout.artist_size, bold=True)
-    heading_font = load_font(layout.title_size, bold=True)
-    text_font = load_font(layout.text_size)
+    labels = _LABELS[layout.language]
+    data = layout.font_data
+    title_font = load_font(layout.artist_size, bold=True, data=data)
+    heading_font = load_font(layout.title_size, bold=True, data=data)
+    text_font = load_font(layout.text_size, data=data)
     gap = max(4, layout.text_size // 2)
 
     date_text = stamp.strftime(layout.date_format)
@@ -539,7 +584,7 @@ def render_tracklist(
         )
         canvas.gap(gap)
 
-    canvas.text([_TRACKLIST_TITLE], heading_font, center=True)
+    canvas.text([labels.tracklist], heading_font, center=True)
     if layout.header_text.strip():
         header = fill_text_placeholders(layout.header_text, values)
         canvas.text(wrap_text(header, text_font, inner), text_font, center=True)
@@ -582,9 +627,9 @@ def render_text_receipt(lines: Sequence[str], layout: ReceiptLayout) -> Image.Im
     if not blocks:
         raise ValueError("a text receipt needs at least one line")
     canvas = _Canvas(layout.paper_width_dots, layout.margin)
-    heading_font = load_font(layout.title_size, bold=True)
-    value_font = load_font(layout.artist_size, bold=True)
-    label_font = load_font(layout.text_size)
+    heading_font = load_font(layout.title_size, bold=True, data=layout.font_data)
+    value_font = load_font(layout.artist_size, bold=True, data=layout.font_data)
+    label_font = load_font(layout.text_size, data=layout.font_data)
     gap = max(4, layout.text_size // 2)
     canvas.gap(layout.margin)
     heading, *rest = blocks

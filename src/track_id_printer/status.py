@@ -4,14 +4,17 @@
 """Read-only status of the running device, for the web interface.
 
 Plain immutable data: :meth:`track_id_printer.service.DeviceService.status`
-builds it, the web interface (a later change) only formats it.
+builds it, the web interface only formats it. :func:`to_dict` converts it to
+the JSON-safe dictionary that ``SetupHooks.status`` returns and that the
+status page and ``/status.json`` consume.
 """
 
 from __future__ import annotations
 
 import enum
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from datetime import datetime
+from typing import Any
 
 from track_id_printer.selection import Reason
 
@@ -23,6 +26,19 @@ class MediaReadState(enum.Enum):
     READY = "ready"
     FAILED = "failed"
     """The last attempt failed; the source retries with a growing delay."""
+
+
+@dataclass(frozen=True, slots=True)
+class PlayerStatus:
+    """A device that announced itself on the Pro DJ Link network."""
+
+    device_number: int
+    name: str
+    """Model name as the device announces it."""
+    kind: str
+    """``player`` or ``mixer``."""
+    address: str
+    """IPv4 address."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,3 +115,27 @@ class ServiceStatus:
     printer: PrinterStatus
     wifi: WifiStatus
     healthy_reported: bool
+    players: tuple[PlayerStatus, ...] = ()
+    """Detected players and mixers, by device number."""
+    recent_prints: tuple[PrintStatus, ...] = ()
+    """The last receipts, newest first."""
+
+
+def to_dict(value: object) -> Any:
+    """Convert status data to JSON-safe values.
+
+    Dataclasses become dictionaries (field name to value), enums their value,
+    times ISO 8601 strings and tuples lists. The result of
+    ``to_dict(service_status)`` has the keys of :class:`ServiceStatus`; its
+    ``decks``, ``media``, ``players`` and ``recent_prints`` are lists of
+    objects, ``printer.last`` and the ``error`` of a medium may be ``None``.
+    """
+    if is_dataclass(value) and not isinstance(value, type):
+        return {f.name: to_dict(getattr(value, f.name)) for f in fields(value)}
+    if isinstance(value, enum.Enum):
+        return value.value
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, (tuple, list)):
+        return [to_dict(item) for item in value]
+    return value

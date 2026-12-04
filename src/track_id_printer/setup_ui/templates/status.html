@@ -1,0 +1,16 @@
+{# SPDX-FileCopyrightText: 2026 Fil Houston #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends "base.html" %}
+{% block title %}Status{% endblock %}
+{% block head %}
+{# Without JavaScript the page reloads itself. A content security policy does not restrict this. #}
+<noscript><meta http-equiv="refresh" content="{{ noscript_s }}"></noscript>
+{% endblock %}
+{% block content %}
+<h1>Status</h1>
+{% if problem %}<p class="notice error" role="alert">The status is not available: {{ problem }}</p>{% endif %}
+<div id="status-body" data-status-url="{{ url_for('status_page.data') }}" data-refresh-ms="{{ refresh_ms }}">
+{{ body | safe }}
+</div>
+<p id="status-note" class="muted" role="status">Updates every {{ refresh_ms // 1000 }} seconds.</p>
+{% endblock %}
