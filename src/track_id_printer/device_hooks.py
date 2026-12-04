@@ -72,6 +72,7 @@ class DeviceHooks:
     def status(self) -> dict[str, object]:
         """Return the status of the device as plain data for the status page."""
         try:
-            return to_dict(self._service.status())
+            result: dict[str, object] = to_dict(self._service.status())
+            return result
         except RuntimeError as error:
             raise HookError(str(error)) from error

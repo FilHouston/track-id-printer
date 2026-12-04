@@ -163,7 +163,7 @@ def test_status_to_dict_is_plain_json_data() -> None:
     assert data["printer"] == {
         "backend": "png",
         "busy": False,
-        "last": {"ok": True, "at": "2026-05-06T23:15:07", "detail": "ok"},
+        "last": {"ok": True, "at": "2026-05-06T23:15:07.123456", "detail": "ok"},
     }
     assert data["wifi"] == {
         "enabled": True,

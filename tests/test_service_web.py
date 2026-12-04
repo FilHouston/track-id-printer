@@ -505,3 +505,50 @@ def test_web_thread_can_save_while_the_loop_runs(
     thread.join(timeout=5)
     harness.advance(0.05)
     assert harness.service.settings.behaviour.cooldown_s == 19
+
+
+# --- Status content ------------------------------------------------------------------------
+
+
+def test_status_lists_the_announced_players_and_the_mixer(
+    build_harness: Callable[..., Harness],
+) -> None:
+    harness = build_harness()
+    harness.feed_deck(mixer=True)
+    players = harness.service.status().players
+    assert [(p.device_number, p.kind, p.address) for p in players] == [(1, "player", "127.0.0.1")]
+    assert players[0].name
+    data = harness.service.hooks.status()
+    assert data["players"][0]["address"] == "127.0.0.1"  # type: ignore[index]
+
+
+def test_players_that_went_quiet_are_dropped(build_harness: Callable[..., Harness]) -> None:
+    harness = build_harness()
+    harness.feed_deck()
+    assert harness.service.status().players
+    harness.advance(service_module.PLAYER_TIMEOUT_S + 1)
+    assert harness.service.status().players == ()
+
+
+def test_status_keeps_the_last_ten_prints_newest_first(
+    build_harness: Callable[..., Harness],
+) -> None:
+    harness = build_harness()
+    for _ in range(12):
+        harness.service.hooks.test_print()
+        harness.wait_for_printer()
+    recent = harness.service.status().recent_prints
+    assert len(recent) == service_module.RECENT_PRINTS == 10
+    assert all(entry.ok for entry in recent)
+    assert [e.at for e in recent] == sorted((e.at for e in recent), reverse=True)
+
+
+def test_dj_link_traffic_is_remembered_for_the_update_check(
+    build_harness: Callable[..., Harness],
+) -> None:
+    harness = build_harness()
+    assert not harness.service.dj_link_seen_within(60.0)
+    harness.feed_deck()
+    assert harness.service.dj_link_seen_within(60.0)
+    harness.clock.now += 61.0
+    assert not harness.service.dj_link_seen_within(60.0)

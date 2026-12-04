@@ -80,7 +80,7 @@ from track_id_printer.printer.escpos import PrintDensity
 from track_id_printer.printer.serial_printer import DEFAULT_PORT, FlowControl
 from track_id_printer.privileged import DataPartition, PrivilegedActions
 from track_id_printer.prodj.listener import ListenerPorts, ProDjListener
-from track_id_printer.prodj.packets import Packet
+from track_id_printer.prodj.packets import KeepAlive, Packet
 from track_id_printer.selection import select_tracks
 from track_id_printer.settings import (
     LoadStatus,
@@ -104,6 +104,7 @@ from track_id_printer.status import (
     DeckStatus,
     MediaReadState,
     MediaStatus,
+    PlayerStatus,
     PrinterStatus,
     PrintStatus,
     ServiceStatus,
@@ -151,6 +152,12 @@ LINK_POLL_INTERVAL_S: Final = 5.0
 """How often a connected Wi-Fi client link is checked for loss."""
 
 RATE_WINDOW_S: Final = 60.0
+
+RECENT_PRINTS: Final = 10
+"""How many finished print jobs the status keeps."""
+
+PLAYER_TIMEOUT_S: Final = 10.0
+"""A device that has not announced itself for this long is no longer listed."""
 
 _DEFAULT_HEATING_DOTS: Final = 11
 _DEFAULT_HEATING_TIME: Final = 80
@@ -266,6 +273,7 @@ class PrintWorker:
         self._lock = threading.Lock()
         self._pending = 0
         self._last: PrintStatus | None = None
+        self._recent: deque[PrintStatus] = deque(maxlen=RECENT_PRINTS)
 
     @property
     def busy(self) -> bool:
@@ -278,6 +286,12 @@ class PrintWorker:
         """The outcome of the last finished job."""
         with self._lock:
             return self._last
+
+    @property
+    def recent(self) -> tuple[PrintStatus, ...]:
+        """The outcomes of the last jobs, newest first."""
+        with self._lock:
+            return tuple(reversed(self._recent))
 
     def print_receipt(self, image: Image.Image) -> Future[PrintStatus]:
         """Queue the receipt; the future yields the outcome and never raises."""
@@ -311,6 +325,7 @@ class PrintWorker:
         with self._lock:
             self._pending -= 1
             self._last = outcome
+            self._recent.append(outcome)
         return outcome
 
 
@@ -506,6 +521,9 @@ class DeviceService:
         self._hooks: SetupHooks | None = None
         self._client_address: str | None = None
         """Set by the Wi-Fi thread: the address on the client network, while connected."""
+        self._devices: dict[int, tuple[PlayerStatus, float]] = {}
+        self._devices_lock = threading.Lock()
+        self._last_dj_packet: float | None = None
         self._pending_settings: Settings | None = None
         self._settings_lock = threading.Lock()
         self._restart_requested = False
@@ -1172,6 +1190,8 @@ class DeviceService:
             ),
             wifi=self._wifi_status(now),
             healthy_reported=self._healthy_reported,
+            players=self._players(now),
+            recent_prints=self._print_worker.recent,
         )
 
     def _wifi_status(self, now: float) -> WifiStatus:
@@ -1227,4 +1247,27 @@ class DeviceService:
 
     def _on_packet(self, packet: Packet, now: float) -> None:
         assert self._source  # noqa: S101
+        self._last_dj_packet = now
+        if isinstance(packet, KeepAlive):
+            device = PlayerStatus(
+                device_number=packet.device_number,
+                name=packet.name,
+                kind="mixer" if packet.is_mixer else "player",
+                address=str(packet.ip),
+            )
+            with self._devices_lock:
+                self._devices[packet.device_number] = (device, now)
         self._source.handle_packet(packet, now)
+
+    def dj_link_seen_within(self, seconds: float) -> bool:
+        """Whether any Pro DJ Link device was heard on Ethernet within ``seconds``."""
+        last = self._last_dj_packet
+        return last is not None and 0 <= self._clock() - last <= seconds
+
+    def _players(self, now: float) -> tuple[PlayerStatus, ...]:
+        with self._devices_lock:
+            return tuple(
+                device
+                for number, (device, seen) in sorted(self._devices.items())
+                if 0 <= now - seen <= PLAYER_TIMEOUT_S
+            )
