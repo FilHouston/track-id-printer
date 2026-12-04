@@ -15,7 +15,7 @@ facts, nothing copied.
 
 ## Runtime dependencies
 
-Pillow and segno are used (receipt rendering, PNG output, QR codes) and are
+Pillow, segno and pyserial are used (receipt rendering, PNG output, QR codes, printer UART) and are
 declared in `pyproject.toml`. The components below them are planned; each is
 added in the milestone that needs it.
 
@@ -23,13 +23,13 @@ added in the milestone that needs it.
 | --- | --- | --- | --- | --- |
 | [Pillow](https://github.com/python-pillow/Pillow) | Receipt rendering, PNG output, logo processing | MIT-CMU | Yes | Used. Permissive (formerly listed as HPND). |
 | [segno](https://github.com/heuer/segno) | QR code generation | BSD-3-Clause | Yes | Used. Preferred over `qrcode`: no dependencies, clean metadata. |
+| [pyserial](https://github.com/pyserial/pyserial) | UART to the printer | BSD-3-Clause | Yes | Used. |
 
 ### Runtime dependencies (planned)
 
 | Component | Purpose | License (SPDX) | GPL-3.0-or-later | Notes |
 | --- | --- | --- | --- | --- |
 | [qrcode](https://github.com/lincolnloop/python-qrcode) | Alternative QR code generator | BSD-3-Clause | Yes | Pulled in indirectly by python-escpos; PyPI metadata contains a stray "Proprietary" classifier, the license file is BSD-3-Clause. |
-| [pyserial](https://github.com/pyserial/pyserial) | UART to the printer | BSD-3-Clause | Yes | |
 | [python-escpos](https://github.com/python-escpos/python-escpos) | ESC/POS printer commands (optional) | MIT | Yes | Optional; the few commands needed (ADR 0012) may be implemented directly. Its own dependencies are listed below. |
 | [gpiozero](https://github.com/gpiozero/gpiozero) | Button input, PWM for the LED ring | BSD-3-Clause | Yes | |
 | [lgpio](https://github.com/joan2937/lg) | GPIO back end for gpiozero | Unlicense | Yes | Public-domain dedication. |

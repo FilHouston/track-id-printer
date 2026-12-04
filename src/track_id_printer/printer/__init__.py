@@ -9,5 +9,6 @@ writes the rendered receipt to a PNG file.
 
 from track_id_printer.printer.base import ReceiptPrinter
 from track_id_printer.printer.png import PngPrinter
+from track_id_printer.printer.serial_printer import FlowControl, SerialPrinter, SerialTransport
 
-__all__ = ["PngPrinter", "ReceiptPrinter"]
+__all__ = ["FlowControl", "PngPrinter", "ReceiptPrinter", "SerialPrinter", "SerialTransport"]
