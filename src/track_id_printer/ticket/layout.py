@@ -561,3 +561,39 @@ def render_tracklist(
 
     canvas.gap(layout.margin)
     return canvas.build()
+
+
+def render_text_receipt(lines: Sequence[str], layout: ReceiptLayout) -> Image.Image:
+    """Render a plain text receipt, for example the access point credentials.
+
+    Blank lines separate blocks. The first block is the heading (centred, large).
+    In every other block the first line is a label in the normal text size and
+    the remaining lines are values in bold; long values such as passwords are
+    broken at the paper width instead of being cut off. No logo, header or
+    footer is added.
+    """
+    blocks: list[list[str]] = [[]]
+    for line in lines:
+        if line.strip():
+            blocks[-1].append(line)
+        elif blocks[-1]:
+            blocks.append([])
+    blocks = [block for block in blocks if block]
+    if not blocks:
+        raise ValueError("a text receipt needs at least one line")
+    canvas = _Canvas(layout.paper_width_dots, layout.margin)
+    heading_font = load_font(layout.title_size, bold=True)
+    value_font = load_font(layout.artist_size, bold=True)
+    label_font = load_font(layout.text_size)
+    gap = max(4, layout.text_size // 2)
+    canvas.gap(layout.margin)
+    heading, *rest = blocks
+    for line in heading:
+        canvas.text(wrap_text(line, heading_font, canvas.inner), heading_font, center=True)
+    for block in rest:
+        canvas.gap(gap * 2)
+        canvas.text(wrap_text(block[0], label_font, canvas.inner), label_font)
+        for value in block[1:]:
+            canvas.text(wrap_text(value, value_font, canvas.inner), value_font)
+    canvas.gap(layout.margin)
+    return canvas.build()

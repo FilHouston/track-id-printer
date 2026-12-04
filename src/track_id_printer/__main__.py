@@ -3,22 +3,72 @@
 
 """Command line entry point.
 
-The device service is not implemented yet; see docs/roadmap.md. The
-``simulate`` subcommand runs a scenario on a normal computer.
+``run`` starts the device service, ``simulate`` runs a scenario on a normal
+computer and ``--self-check`` verifies an installation without touching any
+hardware (ADR 0015).
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
+import logging
+import os
 import queue
 import sys
 import threading
 from pathlib import Path
 
 from track_id_printer import __version__
+from track_id_printer.hardware.button import Gesture
+from track_id_printer.selfcheck import run_self_check
+from track_id_printer.service import (
+    DEFAULT_SETTINGS_PATH,
+    DeviceService,
+    PrinterKind,
+    ServiceOptions,
+)
 from track_id_printer.simulation import ScenarioError, Simulator, load_scenario
+from track_id_printer.update.state import report_healthy
 
+EXIT_FAILURE = 1
 EXIT_SCENARIO_ERROR = 2
+
+_SYSLOG_PRIORITY = {
+    logging.DEBUG: 7,
+    logging.INFO: 6,
+    logging.WARNING: 4,
+    logging.ERROR: 3,
+    logging.CRITICAL: 2,
+}
+
+
+class JournalFormatter(logging.Formatter):
+    """Prefix lines with the syslog priority, which journald reads from stderr.
+
+    journald adds the timestamp itself, so none is written.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        """Format one record as ``<priority>logger: message``."""
+        priority = _SYSLOG_PRIORITY.get(record.levelno, 6)
+        text = f"{record.name}: {record.getMessage()}"
+        if record.exc_info:
+            text += "\n" + self.formatException(record.exc_info)
+        # journald makes one entry per line; every line needs its own priority.
+        return "\n".join(f"<{priority}>{line}" for line in text.splitlines())
+
+
+def configure_logging() -> None:
+    """Log to stderr; without timestamps and with priorities when run by systemd."""
+    handler = logging.StreamHandler(sys.stderr)
+    if os.environ.get("INVOCATION_ID"):
+        handler.setFormatter(JournalFormatter())
+    else:
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    root = logging.getLogger()
+    root.handlers[:] = [handler]
+    root.setLevel(logging.INFO)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -28,7 +78,62 @@ def build_parser() -> argparse.ArgumentParser:
         description="Print the currently playing track from a Pro DJ Link network.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument(
+        "--self-check",
+        action="store_true",
+        help="import everything, load the settings and render a sample receipt; no hardware",
+    )
+    parser.add_argument(
+        "--check-settings",
+        type=Path,
+        default=DEFAULT_SETTINGS_PATH,
+        metavar="PATH",
+        help=f"settings file for --self-check (default: {DEFAULT_SETTINGS_PATH})",
+    )
     commands = parser.add_subparsers(dest="command", metavar="command")
+    run = commands.add_parser(
+        "run",
+        help="run the device: listen to the players, react to the button, print",
+        description="Run the device service until SIGTERM or SIGINT.",
+    )
+    run.add_argument(
+        "--settings",
+        type=Path,
+        default=DEFAULT_SETTINGS_PATH,
+        help=f"settings file (default: {DEFAULT_SETTINGS_PATH})",
+    )
+    run.add_argument(
+        "--assets", type=Path, default=None, help="assets directory (default: next to the settings)"
+    )
+    run.add_argument(
+        "--printer",
+        choices=[kind.value for kind in PrinterKind],
+        default=None,
+        help="printer back end (default: png with --fake-hardware, serial otherwise)",
+    )
+    run.add_argument(
+        "--png-dir",
+        type=Path,
+        default=Path("receipts"),
+        help="directory for PNG receipts (default: ./receipts)",
+    )
+    run.add_argument(
+        "--fake-hardware",
+        action="store_true",
+        help="no GPIO, RTC or Wi-Fi; stdin: Enter = press, d = double press, l = long press",
+    )
+    run.add_argument("--no-wifi", action="store_true", help="do not manage Wi-Fi")
+    run.add_argument(
+        "--interface",
+        default=None,
+        help="network interface of the DJ network (bound with SO_BINDTODEVICE; needs CAP_NET_RAW)",
+    )
+    run.add_argument(
+        "--health-dir",
+        type=Path,
+        default=None,
+        help="report healthy to the update boot guard in this directory (ADR 0015)",
+    )
     simulate = commands.add_parser(
         "simulate",
         help="run a scenario without network or hardware and write receipts as PNG files",
@@ -50,10 +155,70 @@ def main(argv: list[str] | None = None) -> int:
     """Run the command line interface and return the process exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.self_check:
+        return _self_check(args.check_settings)
+    if args.command == "run":
+        return _run(args)
     if args.command == "simulate":
         return _simulate(args.scenario, args.out, interactive=args.interactive)
     parser.print_help()
     return 0
+
+
+def _self_check(settings_path: Path) -> int:
+    problems = run_self_check(settings_path)
+    for problem in problems:
+        print(f"self-check: {problem}", file=sys.stderr)
+    if problems:
+        return EXIT_FAILURE
+    print("self-check: ok")
+    return 0
+
+
+def _noop() -> None:
+    """Do nothing."""
+
+
+def _run(args: argparse.Namespace) -> int:
+    configure_logging()
+    options = ServiceOptions(
+        settings_path=args.settings,
+        assets_dir=args.assets,
+        printer=PrinterKind(args.printer) if args.printer else None,
+        png_dir=args.png_dir,
+        fake_hardware=args.fake_hardware,
+        wifi=not args.no_wifi,
+        interface=args.interface,
+    )
+    report = _noop
+    if args.health_dir is not None:
+        health_dir: Path = args.health_dir
+
+        def report() -> None:
+            report_healthy(health_dir)
+
+    service = DeviceService(options, report_healthy=report)
+    if args.fake_hardware and sys.stdin is not None:
+        _feed_gestures(service)
+    try:
+        asyncio.run(service.run())
+    except Exception:
+        logging.getLogger(__name__).exception("the service failed")
+        return EXIT_FAILURE
+    return 0
+
+
+def _feed_gestures(service: DeviceService) -> None:
+    """Turn stdin lines into gestures (fake hardware): Enter, ``d`` and ``l``."""
+    gestures = {"": Gesture.SINGLE, "d": Gesture.DOUBLE, "l": Gesture.LONG}
+
+    def read() -> None:
+        for line in sys.stdin:
+            gesture = gestures.get(line.strip().lower())
+            if gesture is not None:
+                service.inject_gesture(gesture)
+
+    threading.Thread(target=read, name="stdin-gestures", daemon=True).start()
 
 
 def _simulate(scenario_path: Path, out_dir: Path, *, interactive: bool) -> int:
