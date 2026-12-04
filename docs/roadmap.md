@@ -44,7 +44,8 @@ Milestone: [M3](https://github.com/FilHouston/track-id-printer/milestone/3) · f
 - Measured: does a non-announcing listener receive status packets? Effect of
   NFS reads on track loading times.
 - Test protocol for "does not disturb a set" (load times, link loads, sync,
-  master handover) with and without the device.
+  master handover) with and without the device:
+  [no-disturbance-protocol.md](testing/no-disturbance-protocol.md).
 
 **Exit:** a two-hour test set on CDJ-900NXS players without any measurable
 disturbance, with correct receipts.
@@ -81,8 +82,8 @@ Milestone: [M5](https://github.com/FilHouston/track-id-printer/milestone/5) · f
 
 Milestone: [M6](https://github.com/FilHouston/track-id-printer/milestone/6) · first issue: [#6](https://github.com/FilHouston/track-id-printer/issues/6)
 
-- Run the M3 test protocol on CDJ-2000NXS2 and CDJ-3000 setups, with and
-  without a link-capable mixer.
+- Run the [M3 test protocol](testing/no-disturbance-protocol.md) on
+  CDJ-2000NXS2 and CDJ-3000 setups, with and without a link-capable mixer.
 - Record results in a compatibility table in the README; turn deviations into
   synthetic test cases.
 
