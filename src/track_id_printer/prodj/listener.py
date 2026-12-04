@@ -23,7 +23,6 @@ example a development tool) can coexist.
 from __future__ import annotations
 
 import logging
-import os
 import selectors
 import socket
 import threading
@@ -96,27 +95,24 @@ class ReceiveOnlySocket:
         self._sock.close()
 
 
-def _is_root() -> bool:
-    return hasattr(os, "geteuid") and os.geteuid() == 0
-
-
 def open_receive_only(
     port: int,
     *,
     interface: str | None = None,
     bind_address: str = "0.0.0.0",  # noqa: S104  # receive only; Ethernet is selected by interface
-    is_root: Callable[[], bool] = _is_root,
 ) -> ReceiveOnlySocket:
     """Open a UDP socket on ``port`` that can only receive.
 
-    ``interface`` is honoured only when ``is_root`` returns true; otherwise
-    the socket is bound without it and a note is logged.
+    With ``interface``, the socket is bound to that device (``SO_BINDTODEVICE``,
+    which needs ``CAP_NET_RAW``; the service unit grants only that capability).
+    Without the capability the socket listens on all interfaces and a warning is
+    logged.
     """
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         if interface is not None:
-            _bind_to_interface(sock, interface, is_root)
+            _bind_to_interface(sock, interface)
         sock.bind((bind_address, port))
     except BaseException:
         sock.close()
@@ -124,10 +120,10 @@ def open_receive_only(
     return ReceiveOnlySocket(sock)
 
 
-def _bind_to_interface(sock: socket.socket, interface: str, is_root: Callable[[], bool]) -> None:
+def _bind_to_interface(sock: socket.socket, interface: str) -> None:
     option = getattr(socket, "SO_BINDTODEVICE", None)
-    if option is None or not is_root():
-        _LOGGER.info("not binding to interface %s (needs root); listening on all", interface)
+    if option is None:
+        _LOGGER.warning("cannot bind to interface %s on this platform; listening on all", interface)
         return
     try:
         sock.setsockopt(socket.SOL_SOCKET, option, interface.encode())
@@ -146,7 +142,6 @@ class ProDjListener:
         interface: str | None = None,
         bind_address: str = "0.0.0.0",  # noqa: S104  # see open_receive_only
         clock: Callable[[], float] = time.monotonic,
-        is_root: Callable[[], bool] = _is_root,
     ) -> None:
         """Create a listener; nothing is bound until :meth:`start`.
 
@@ -158,7 +153,6 @@ class ProDjListener:
         self._interface = interface
         self._bind_address = bind_address
         self._clock = clock
-        self._is_root = is_root
         self._sockets: dict[int, ReceiveOnlySocket] = {}
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -191,7 +185,6 @@ class ProDjListener:
                     port,
                     interface=self._interface,
                     bind_address=self._bind_address,
-                    is_root=self._is_root,
                 )
         except BaseException:
             self._close_sockets()

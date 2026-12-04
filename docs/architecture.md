@@ -38,9 +38,12 @@ them is a bug, regardless of what it enables.
    with certainty what is playing, it prints nothing and the LED ring does not
    breathe.
 
-Invariants 2–6 are enforced in code by having a single, small module that is
-allowed to send anything on the DJ network; it has its own tests that assert
-the exact set of packets it can emit.
+Invariants 2–6 are enforced in code: the only sockets on the Pro DJ Link ports
+belong to a receive-only listener that exposes no way to send, the NFS client
+implements only read procedures, and a test runs the whole service and asserts
+that no datagram is ever sent to UDP ports 50000–50002. Should announcing ever
+become necessary (ADR 0005), it will live in one small module with tests that
+enumerate every packet it can emit.
 
 ## Context
 

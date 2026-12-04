@@ -11,10 +11,10 @@ that can block runs on a worker thread: receiving packets, reading
 ``export.pdb`` over NFS, printing and ``nmcli``.
 
 Health: once the settings are loaded, the hardware is initialised and the
-listener is running, the service calls ``report_healthy()`` exactly once, before
-it enters the loop. The default does nothing. The update mechanism
-(ADR 0015) provides a callback that signals the boot guard, and may delay the
-signal itself if it wants the loop to have run for a while first.
+listener is running, and the main loop has then run for ``healthy_after_s``
+seconds (ADR 0015: 30 s) without an unhandled error, the service calls
+``report_healthy()`` exactly once. The default does nothing; on the device the
+CLI passes the boot guard's signal (``--health-dir``).
 
 The service never sends anything on the Pro DJ Link ports: the only sockets it
 opens for them belong to :class:`~track_id_printer.prodj.listener.ProDjListener`,
@@ -107,6 +107,7 @@ from track_id_printer.ticket import (
     render_receipt,
     render_text_receipt,
 )
+from track_id_printer.update.state import HEALTHY_RUN_S
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -382,6 +383,7 @@ class DeviceService:
         fetcher: MetadataFetcher | None = None,
         listener_ports: ListenerPorts | None = None,
         report_healthy: Callable[[], None] = _noop,
+        healthy_after_s: float = HEALTHY_RUN_S,
         set_system_clock: Callable[[datetime], None] = _set_realtime_clock,
     ) -> None:
         """Create the service; nothing is opened until :meth:`start` (or :meth:`run`)."""
@@ -396,6 +398,8 @@ class DeviceService:
         self._fetcher_override = fetcher
         self._listener_ports = listener_ports or ListenerPorts()
         self._report_healthy = report_healthy
+        self._healthy_after_s = healthy_after_s
+        self._healthy_due: float | None = None
         self._set_system_clock = set_system_clock
 
         self._started = False
@@ -505,7 +509,7 @@ class DeviceService:
         self._listener.start()
         _LOGGER.info("listening on UDP ports %s", self._listener.bound_ports)
 
-        self._report_health()
+        self._healthy_due = now + self._healthy_after_s
 
         if self._options.wifi:
             self._start_wifi(settings, now)
@@ -682,6 +686,12 @@ class DeviceService:
         controller.observe(now)
         self._tick_wifi(now)
         self._tick_led(now)
+        if (
+            not self._healthy_reported
+            and self._healthy_due is not None
+            and now >= self._healthy_due
+        ):
+            self._report_health()
 
     def _require_started(self) -> tuple[PrintController, Hardware]:
         if self._controller is None or self._hardware is None:

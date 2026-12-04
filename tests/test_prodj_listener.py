@@ -173,12 +173,28 @@ def test_interface_binding_needs_root(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(socket.socket, "setsockopt", record)
 
-    open_receive_only(0, interface="eth0", bind_address=LOCALHOST, is_root=lambda: False).close()
-    assert (bind_to_device, b"eth0") not in options
+    open_receive_only(0, bind_address=LOCALHOST).close()
+    assert all(option != bind_to_device for option, _ in options)
 
-    open_receive_only(0, interface="eth0", bind_address=LOCALHOST, is_root=lambda: True).close()
+    open_receive_only(0, interface="eth0", bind_address=LOCALHOST).close()
     assert (bind_to_device, b"eth0") in options
     assert (socket.SO_REUSEADDR, 1) in options
+
+
+def test_missing_capability_for_interface_binding_falls_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = socket.socket.setsockopt
+    bind_to_device = socket.SO_BINDTODEVICE
+
+    def refuse(self: socket.socket, level: int, option: int, value: object) -> None:
+        if option == bind_to_device:
+            raise PermissionError(1, "Operation not permitted")
+        original(self, level, option, value)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(socket.socket, "setsockopt", refuse)
+    sock = open_receive_only(0, interface="eth0", bind_address=LOCALHOST)
+    sock.close()
 
 
 # --- The listener never sends -----------------------------------------------------

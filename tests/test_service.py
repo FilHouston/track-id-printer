@@ -513,8 +513,11 @@ def test_healthy_is_reported_once_after_the_listener_runs(
 
     harness = build_harness(report_healthy=report)
     harness.advance(1.0)
+    assert seen == []  # not before the loop has run for 30 s
+    harness.advance(29.5)
     harness.advance(1.0)
-    assert seen == [True]  # once, with the listener already running
+    harness.advance(1.0)
+    assert seen == [True]  # once, with the listener still running
     assert harness.service.status().healthy_reported
 
 
@@ -525,6 +528,7 @@ def test_a_failing_health_callback_does_not_stop_the_service(
         raise RuntimeError("boom")
 
     harness = build_harness(report_healthy=report)
+    harness.advance(31.0)
     harness.advance(1.0)
 
 
@@ -724,6 +728,7 @@ def test_sigterm_ends_the_running_service(tmp_path: Path) -> None:
         hardware_factory=lambda _settings: Hardware(FakeButton(), led, FakeRtc(WALL, WALL), closer),
         listener_ports=ListenerPorts(keep_alive=0, status=0),
         report_healthy=ready.set,
+        healthy_after_s=0.0,
     )
 
     def stop_by_signal() -> None:

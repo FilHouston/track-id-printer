@@ -29,6 +29,7 @@ from track_id_printer.service import (
     ServiceOptions,
 )
 from track_id_printer.simulation import ScenarioError, Simulator, load_scenario
+from track_id_printer.update.state import report_healthy
 
 EXIT_FAILURE = 1
 EXIT_SCENARIO_ERROR = 2
@@ -125,7 +126,13 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--interface",
         default=None,
-        help="network interface of the DJ network (bound with SO_BINDTODEVICE when root)",
+        help="network interface of the DJ network (bound with SO_BINDTODEVICE; needs CAP_NET_RAW)",
+    )
+    run.add_argument(
+        "--health-dir",
+        type=Path,
+        default=None,
+        help="report healthy to the update boot guard in this directory (ADR 0015)",
     )
     simulate = commands.add_parser(
         "simulate",
@@ -168,6 +175,10 @@ def _self_check(settings_path: Path) -> int:
     return 0
 
 
+def _noop() -> None:
+    """Do nothing."""
+
+
 def _run(args: argparse.Namespace) -> int:
     configure_logging()
     options = ServiceOptions(
@@ -179,7 +190,14 @@ def _run(args: argparse.Namespace) -> int:
         wifi=not args.no_wifi,
         interface=args.interface,
     )
-    service = DeviceService(options)
+    report = _noop
+    if args.health_dir is not None:
+        health_dir: Path = args.health_dir
+
+        def report() -> None:
+            report_healthy(health_dir)
+
+    service = DeviceService(options, report_healthy=report)
     if args.fake_hardware and sys.stdin is not None:
         _feed_gestures(service)
     try:
