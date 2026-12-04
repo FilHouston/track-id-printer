@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Build the wheelhouse for the device (application and dependencies as wheels
+# for 64-bit ARM and CPython 3.11) on a GitHub-hosted ARM runner, check that it
+# installs offline and starts, and publish it as an artifact. The artifact is
+# the input of image/scripts/add-data-partition.sh and of
+# `track-id-printer-bundle build`. Not a required status check.
+
+name: Wheelhouse
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pyproject.toml"
+      - "src/**"
+      - "image/scripts/build-wheelhouse.sh"
+      - "image/scripts/check-wheelhouse.py"
+      - ".github/workflows/wheelhouse.yml"
+  pull_request:
+    paths:
+      - "pyproject.toml"
+      - "src/**"
+      - "image/scripts/build-wheelhouse.sh"
+      - "image/scripts/check-wheelhouse.py"
+      - ".github/workflows/wheelhouse.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wheelhouse:
+    name: wheelhouse (${{ matrix.mode }})
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        # native: pip on the runner's Python 3.11 (the path for an ARM host).
+        # container: python:3.11-slim-bookworm in Docker (the path for any
+        # other host; on this runner without emulation).
+        mode: [native, container]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Build the wheelhouse
+        env:
+          # An interpreter that does not exist forces the container path.
+          PYTHON: ${{ matrix.mode == 'native' && 'python3.11' || 'no-such-python' }}
+        run: image/scripts/build-wheelhouse.sh "$RUNNER_TEMP/wheelhouse"
+
+      - name: Install offline and start
+        run: |
+          python3.11 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check \
+            --no-index --find-links "$RUNNER_TEMP/wheelhouse" track-id-printer
+          "$RUNNER_TEMP/venv/bin/pip" check
+          "$RUNNER_TEMP/venv/bin/track-id-printer" --version
+          "$RUNNER_TEMP/venv/bin/track-id-printer" --self-check \
+            --check-settings "$RUNNER_TEMP/settings.json"
+          ls -l "$RUNNER_TEMP/wheelhouse"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.mode == 'native'
+        with:
+          name: wheelhouse-aarch64-cp311
+          path: ${{ runner.temp }}/wheelhouse/*.whl
+          if-no-files-found: error
+          retention-days: 30

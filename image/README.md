@@ -28,6 +28,8 @@ hardware.
 | `files/` | Copied to `/` in the image (units, NetworkManager, polkit, nftables, guard, wrappers) |
 | `scripts/generate-firewall.py` | Writes the nftables ruleset and the sysctl file from `network/firewall.py` |
 | `scripts/add-data-partition.sh` | Appends the `tipdata` partition to the built image, optionally installs a first release |
+| `scripts/build-wheelhouse.sh` | Builds the wheelhouse (application and dependencies as aarch64 wheels for CPython 3.11) |
+| `scripts/check-wheelhouse.py` | Checks that every wheel of a wheelhouse fits the image |
 | `pi-gen/config`, `pi-gen/stage-tip/` | pi-gen configuration and the custom stage |
 | `build.sh` | Prepares pi-gen and runs the Docker build |
 
@@ -296,8 +298,29 @@ aarch64 wheels; the script creates the virtual environment at its final place
 inside the image (through `qemu-user-static` on a non-ARM host), installs the
 wheels with `pip install --no-index --no-deps`, writes `COMPLETE` and points
 `current` at it. The pi-gen output must be decompressed first
-(`DEPLOY_COMPRESSION=none` or unpack the `.xz`). Building the wheelhouse is part
-of the release process, not of this directory.
+(`DEPLOY_COMPRESSION=none` or unpack the `.xz`).
+
+The wheelhouse is built with
+
+```sh
+image/scripts/build-wheelhouse.sh            # result in build/wheelhouse
+```
+
+On a 64-bit ARM host with Python 3.11 pip runs directly; on any other host it
+runs in the public container image `python:3.11-slim-bookworm` for
+`linux/arm64` (Docker, plus `qemu-user-static` with binfmt support on a non-ARM
+host). `gpiozero` and `lgpio` are left out because the image provides them.
+`check-wheelhouse.py` then checks every wheel against the image: CPython 3.11,
+`aarch64`, glibc 2.36 at most, nothing that the image provides, exactly one
+application wheel. The same wheels go into an update bundle
+(`track-id-printer-bundle build`).
+
+The workflow `.github/workflows/wheelhouse.yml` builds the wheelhouse on a
+GitHub-hosted ARM runner for every change to the application, both natively and
+in the container, installs it offline into a fresh environment, runs
+`--self-check`, and publishes it as the artifact `wheelhouse-aarch64-cp311`.
+Everything needed to build and flash the device is in this repository and in
+public sources (pi-gen, PyPI, the container image).
 
 ## Flashing
 

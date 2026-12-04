@@ -370,19 +370,23 @@ Die Anwendung und ihre Python-Abhängigkeiten kommen als Wheels für 64-Bit-ARM 
 (das System-Python von Bookworm) auf die Datenpartition.
 `gpiozero` und `lgpio` dürfen **nicht** enthalten sein; das Image liefert sie mit.
 
-Das Projekt dokumentiert diesen Schritt noch nicht (er gehört zum Release-Prozess,
-der noch geschrieben werden muss). Ein Weg, der funktionieren sollte, **UNGETESTET**, nutzt einen
-ARM-Container über qemu:
-
 ```sh
-docker run --rm --platform linux/arm64 -v "$PWD":/src -w /src \
-    python:3.11-slim-bookworm \
-    pip wheel --wheel-dir /src/build/wheelhouse .
+image/scripts/build-wheelhouse.sh
 ```
 
-Danach muss `build/wheelhouse/` ein `track_id_printer-….whl` und je ein
-Wheel für Flask, Pillow, pyserial, segno, waitress und deren
-Abhängigkeiten enthalten.
+Auf einem 64-Bit-ARM-Rechner mit Python 3.11 nutzt das Skript pip direkt; auf
+jedem anderen Rechner startet es pip im öffentlichen Container-Image
+`python:3.11-slim-bookworm` für ARM (Docker mit `qemu-user-static`, siehe
+[Werkzeug](#werkzeug)). Das Ergebnis landet in `build/wheelhouse/` und wird
+automatisch geprüft: Jedes Wheel muss zum Image passen, und das Wheel der
+Anwendung muss genau einmal vorhanden sein.
+
+Alternativ lädst du das Artefakt `wheelhouse-aarch64-cp311` des letzten
+erfolgreichen Laufs des
+[Wheelhouse-Workflows](https://github.com/FilHouston/track-id-printer/actions/workflows/wheelhouse.yml)
+herunter (dafür braucht es ein GitHub-Konto) und entpackst es nach
+`build/wheelhouse/`. Der Workflow baut dieselben Wheels auf ARM-Runnern von
+GitHub und testet, dass sie sich installieren und starten lassen.
 
 ### 8.5 Datenpartition hinzufügen
 

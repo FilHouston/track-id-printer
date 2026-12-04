@@ -53,6 +53,7 @@ jobs:
           shellcheck \
             image/build.sh \
             image/scripts/add-data-partition.sh \
+            image/scripts/build-wheelhouse.sh \
             image/pi-gen/stage-tip/prerun.sh \
             image/pi-gen/stage-tip/01-files/00-run.sh \
             image/pi-gen/stage-tip/02-system/00-run-chroot.sh
