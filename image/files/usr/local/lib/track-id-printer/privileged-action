@@ -1,0 +1,52 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The few things the service needs root for, one fixed action per name. It is
+# started as tip-action@<name>.service; polkit lets the user "tip" start only
+# the names listed in /etc/polkit-1/rules.d/50-track-id-printer.rules.
+# Anything else is refused here as well.
+#
+#   rtc-load      system clock <- DS3231
+#   rtc-store     system clock -> DS3231
+#   data-rw       remount /data read-write
+#   data-ro       remount /data read-only
+#   regdom-XX     set the Wi-Fi regulatory domain to the country XX
+
+set -eu
+export LC_ALL=C
+
+action="${1:-}"
+
+case "${action}" in
+    rtc-load)
+        # The kernel module for the DS3231 is loaded asynchronously at boot.
+        tries=0
+        while [ ! -e /dev/rtc0 ] && [ "${tries}" -lt 20 ]; do
+            tries=$((tries + 1))
+            sleep 0.5
+        done
+        exec /usr/sbin/hwclock --hctosys --utc --noadjfile
+        ;;
+    rtc-store)
+        exec /usr/sbin/hwclock --systohc --utc --noadjfile
+        ;;
+    data-rw)
+        exec /usr/bin/mount -o remount,rw /data
+        ;;
+    data-ro)
+        sync
+        exec /usr/bin/mount -o remount,ro /data
+        ;;
+    regdom-[[:upper:]][[:upper:]])
+        /usr/sbin/iw reg set "${action#regdom-}"
+        # A new image may start with the Wi-Fi radio soft-blocked until a
+        # country is set. NetworkManager's radio switch stays off until the
+        # service turns it on.
+        /usr/sbin/rfkill unblock wifi || true
+        ;;
+    *)
+        echo "privileged-action: unknown action '${action}'" >&2
+        exit 2
+        ;;
+esac

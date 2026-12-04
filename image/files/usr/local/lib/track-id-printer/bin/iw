@@ -1,0 +1,29 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Stand-in for iw on the service's PATH. Setting the regulatory domain needs
+# CAP_NET_ADMIN, which the service does not have: "iw reg set XX"
+# (src/track_id_printer/network/manager.py) is handed to tip-action@.service.
+# Every other invocation runs the real iw unchanged, as the service's user.
+
+set -eu
+export LC_ALL=C
+
+if [ "$#" -ge 2 ] && [ "$1" = reg ] && [ "$2" = set ]; then
+    if [ "$#" -ne 3 ]; then
+        echo "iw: usage: iw reg set <country>" >&2
+        exit 2
+    fi
+    case "$3" in
+        [[:upper:]][[:upper:]])
+            exec /usr/bin/systemctl start --wait --no-ask-password "tip-action@regdom-$3.service"
+            ;;
+        *)
+            echo "iw: country must be two capital letters" >&2
+            exit 2
+            ;;
+    esac
+fi
+
+exec /usr/sbin/iw "$@"

@@ -1,0 +1,26 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Stand-in for hwclock on the service's PATH. The service runs as an
+# unprivileged user and calls "hwclock --hctosys" and "hwclock --systohc"
+# (src/track_id_printer/hardware/rtc.py); this wrapper asks systemd to run the
+# real command as root through tip-action@.service. Nothing else is accepted.
+
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo "hwclock: only --hctosys or --systohc is supported here" >&2
+    exit 2
+fi
+
+case "$1" in
+    --hctosys) action=rtc-load ;;
+    --systohc) action=rtc-store ;;
+    *)
+        echo "hwclock: only --hctosys or --systohc is supported here" >&2
+        exit 2
+        ;;
+esac
+
+exec /usr/bin/systemctl start --wait --no-ask-password "tip-action@${action}.service"

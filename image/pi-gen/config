@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# pi-gen configuration (see https://github.com/RPi-Distro/pi-gen). image/build.sh
+# copies this file and appends FIRST_USER_PASS.
+
+IMG_NAME='track-id-printer'
+# Raspberry Pi OS Bookworm, 64 bit (pi-gen branch bookworm-arm64).
+RELEASE='bookworm'
+STAGE_LIST='stage0 stage1 stage2 stage-tip'
+DEPLOY_COMPRESSION='xz'
+
+TARGET_HOSTNAME='track-id-printer'
+LOCALE_DEFAULT='en_US.UTF-8'
+KEYBOARD_KEYMAP='us'
+KEYBOARD_LAYOUT='English (US)'
+TIMEZONE_DEFAULT='UTC'
+
+# No SSH, no login: the build user exists only during the build and is locked
+# by the stage. WPA_COUNTRY stays unset: the Wi-Fi country is a user setting.
+ENABLE_SSH=0
+FIRST_USER_NAME='tipbuild'
+DISABLE_FIRST_BOOT_USER_RENAME=1

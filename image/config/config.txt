@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Appended to /boot/firmware/config.txt by the image build. Later lines win,
+# so these override the defaults above them. Pins: hardware/wiring.md.
+
+[all]
+# Printer UART on GPIO14/15. Moving Bluetooth away from the PL011 UART makes it
+# the primary UART (/dev/serial0 -> ttyAMA0) with a stable clock.
+enable_uart=1
+dtoverlay=disable-bt
+
+# I2C on GPIO2/3 and the DS3231 real-time clock (kernel driver rtc-ds1307,
+# device /dev/rtc0, I2C address 0x68).
+dtparam=i2c_arm=on
+dtoverlay=i2c-rtc,ds3231
+
+# The LED ring on GPIO18 is dimmed by the application (gpiozero PWMLED with
+# lgpio), so no PWM overlay is needed. The on-board PWM audio would claim that
+# pin's PWM channel, so audio is off.
+dtparam=audio=off
