@@ -42,5 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Enter key into the button. Example scenarios for single deck, transition,
   mixed-out master with and without mixer, track just started and no metadata
   in `examples/scenarios/`.
+- ESC/POS printer back end that sends the receipt image as raster bands over the
+  UART, with chunked writing and optional flow control. New dependency: pyserial.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
