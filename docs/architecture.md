@@ -304,4 +304,5 @@ Tracked as issues on the corresponding milestones ([roadmap](roadmap.md)):
 - Which mixers provide usable on-air information? (M3, M6)
 - Behaviour with several media containing the same rekordbox IDs, and with
   link loads between players. (M3)
-- Prototype of the update process from ADR 0015, including rollback. (M5)
+- Update process from ADR 0015 on a real device: power cuts during an update
+  and a full rollback after a failed trial boot. (M5)
