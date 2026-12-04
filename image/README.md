@@ -82,6 +82,16 @@ hardware.
 - **Service.** `track-id-printer.service` runs
   `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
   as user `tip`.
+- **Python environment** (ADR 0015). The release virtual environments are created
+  with `--system-site-packages` (by `update/apply.py` and by
+  `add-data-partition.sh`), so `gpiozero` and `lgpio` come from the packages
+  `python3-gpiozero` and `python3-lgpio` (Raspberry Pi archive, Bookworm
+  versions 2.0 and 0.2.2; `lgpio` has no aarch64 wheel on PyPI). Bundles and the
+  wheelhouse carry the application and its other dependencies, not these two;
+  pip installs with `--ignore-installed`, so a package with the same version on
+  the system never replaces a listed wheel. The Debian package `python3-lgpio`
+  is built for the system Python of the image (3.11), so bundles must be built
+  for that interpreter.
 - **Boot guard** (ADR 0015). `boot-guard.py`, a standard-library wrapper around the
   application's `update/state.py` (see "Boot guard"), on the
   read-only root, with the units `tip-boot-guard.service` (decides before the
@@ -289,13 +299,6 @@ application and will be implemented in the next change:
   writes to `/data`.
 - **Host name:** the host name from the settings is not applied to the system, and
   avahi is not told about a change.
-- **Virtual environment and GPIO libraries:** `update/apply.py` creates the
-  release's virtual environment with plain `python -m venv` (no
-  `--system-site-packages`), and `add-data-partition.sh` does the same. The
-  Debian packages `python3-gpiozero` and `python3-rpi-lgpio` of Raspberry Pi OS
-  are therefore not visible to it, and `lgpio` has no aarch64 wheel on PyPI.
-  Either the bundle carries a built `lgpio` wheel or the venv gets
-  `--system-site-packages` in both places; to be decided with the bundle format.
 - **NTP on Ethernet:** `systemd-timesyncd` is part of the image. If the DJ network
   provides a route to the internet it can send NTP requests on Ethernet; the
   generated firewall does not restrict output (`network/firewall.py`). The

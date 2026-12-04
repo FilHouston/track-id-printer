@@ -6,6 +6,12 @@
 # Listed explicitly so the image does not depend on what stage2 installs.
 python3
 python3-venv
+# GPIO for the button and the LED ring. The release virtual environments use
+# --system-site-packages (ADR 0015), so these packages are what the application
+# imports; there is no aarch64 wheel of lgpio on PyPI. Both come from the
+# Raspberry Pi archive.
+python3-gpiozero
+python3-lgpio
 network-manager
 # DHCP and DNS for the access point (NetworkManager starts it itself; the
 # dnsmasq service is not installed and never runs on Ethernet).

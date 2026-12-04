@@ -14,7 +14,8 @@
 #
 #   IMAGE       the .img file from pi-gen (not compressed)
 #   WHEELHOUSE  directory with the application wheel and every dependency as
-#               aarch64 wheels (the same files an update bundle carries)
+#               aarch64 wheels (the same files an update bundle carries; not
+#               gpiozero and lgpio, which the image provides as packages)
 #   VERSION     release name for /data/releases/<VERSION>
 #
 # Environment: DATA_SIZE_MIB (default 1536) size of the data partition.
@@ -102,9 +103,12 @@ if [[ -n ${wheelhouse} ]]; then
     mount --bind --read-only "${wheelhouse}" "${work_dir}/root/mnt/wheelhouse"
 
     release="/data/releases/${version}"
-    chroot "${work_dir}/root" /usr/bin/python3 -m venv "${release}/venv"
+    # --system-site-packages: gpiozero and lgpio come from the image's packages
+    # (python3-gpiozero, python3-lgpio), exactly as for a release installed by
+    # update/apply.py (ADR 0015). The wheelhouse must not contain them.
+    chroot "${work_dir}/root" /usr/bin/python3 -m venv --system-site-packages "${release}/venv"
     chroot "${work_dir}/root" "${release}/venv/bin/python" -m pip install \
-        --no-index --no-deps --find-links /mnt/wheelhouse /mnt/wheelhouse/*.whl
+        --no-index --no-deps --ignore-installed --find-links /mnt/wheelhouse /mnt/wheelhouse/*.whl
     touch "${data}/releases/${version}/COMPLETE"
     ln -s "releases/${version}" "${data}/current"
     chown -R "${tip_ids}" "${data}/releases"
