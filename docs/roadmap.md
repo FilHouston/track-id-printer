@@ -7,6 +7,8 @@ a date.
 
 ## M1 – Simulation
 
+Milestone: [M1](https://github.com/FilHouston/track-id-printer/milestone/1) · first issue: [#1](https://github.com/FilHouston/track-id-printer/issues/1)
+
 Captured or synthetic packets plus synthetic `export.pdb` fixtures produce a
 receipt as a PNG file, on any computer.
 
@@ -23,6 +25,8 @@ the scenarios single deck, transition, on-air with mixer, no metadata.
 
 ## M2 – Printing on real hardware
 
+Milestone: [M2](https://github.com/FilHouston/track-id-printer/milestone/2) · first issue: [#2](https://github.com/FilHouston/track-id-printer/issues/2)
+
 - ESC/POS raster output over UART; band size and speed measured.
 - Button and breathing LED ring on GPIO; DS3231 time.
 - First wiring built and documented in `hardware/`.
@@ -31,6 +35,8 @@ the scenarios single deck, transition, on-air with mixer, no metadata.
 from the Pi, triggered by the real button.
 
 ## M3 – Operation with CDJ-900NXS
+
+Milestone: [M3](https://github.com/FilHouston/track-id-printer/milestone/3) · first issue: [#3](https://github.com/FilHouston/track-id-printer/issues/3)
 
 - Live listener on the DJ network; NFS reading with rate limiting and pauses
   during track loads.
@@ -44,6 +50,8 @@ disturbance, with correct receipts.
 
 ## M4 – Setup interface
 
+Milestone: [M4](https://github.com/FilHouston/track-id-printer/milestone/4) · first issue: [#4](https://github.com/FilHouston/track-id-printer/issues/4)
+
 - Setup mode via button at power-up; Wi-Fi access point with printed
   credentials.
 - Web interface: logo, header and footer, QR target, clock, test print.
@@ -52,6 +60,8 @@ disturbance, with correct receipts.
 **Exit:** a fresh device is configured from a phone in under five minutes.
 
 ## M5 – Robust image
+
+Milestone: [M5](https://github.com/FilHouston/track-id-printer/milestone/5) · first issue: [#5](https://github.com/FilHouston/track-id-printer/issues/5)
 
 - Reproducible Raspberry Pi OS Lite image build: read-only overlay root, RTC,
   UART, DHCP client with link-local fallback, Wi-Fi off by default.
@@ -62,6 +72,8 @@ disturbance, with correct receipts.
 **Exit:** 100 random power cuts without corruption; update and rollback work.
 
 ## M6 – Compatibility test CDJ-2000NXS2 / CDJ-3000
+
+Milestone: [M6](https://github.com/FilHouston/track-id-printer/milestone/6) · first issue: [#6](https://github.com/FilHouston/track-id-printer/issues/6)
 
 - Run the M3 test protocol on CDJ-2000NXS2 and CDJ-3000 setups, with and
   without a link-capable mixer.
