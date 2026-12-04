@@ -99,7 +99,25 @@ Read-only information for troubleshooting on site:
 - Per medium: whether `export.pdb` was found and how much of it has been read.
 - What a button press would print right now, and why (selection result).
 - Printer status (connected, paper), last receipts with time.
-- Software version, uptime, network state.
+- Software version, uptime, network state, whether the service reports itself
+  healthy.
+
+The page refreshes itself every two seconds from `/status.json` (login
+required): the JSON contains the raw status and the rendered page body. The
+script that polls does not extend the session, so an open status page does not
+keep a login alive. Without JavaScript a `<noscript>` meta refresh reloads the
+page every five seconds; the content security policy limits scripts, styles,
+images, frames and form targets, not this kind of navigation.
+
+The status is the dictionary returned by `SetupHooks.status()`, which is
+`track_id_printer.status.to_dict` of a `ServiceStatus`: `version`, `uptime_s`,
+`decks` (device number, selection `reason`, `selected`, `playing`, `on_air`,
+`tempo_master`, `title`, `artist`), `mixer_present`, `printable`,
+`cooldown_running`, `rate_limited`, `media` (source player, slot, `state`
+`reading`, `ready` or `failed`, `error`), `media_paused`, `printer` (`backend`,
+`busy`, `last`), `wifi`, `healthy_reported`, `players` (device number, model
+name, `kind`, address) and `recent_prints`. Missing keys only make the page
+show less.
 
 ## Limits and storage
 

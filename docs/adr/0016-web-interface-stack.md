@@ -32,8 +32,9 @@ the rest (CSRF token, login throttling, headers) in a few small modules.
 
 **Front end: HTML forms, plain CSS, almost no JavaScript.** Every page works
 as a classic form post with a redirect. A small vanilla JavaScript file
-(served from the device itself) only fills the browser's time and time zone
-into form fields and asks for confirmation before a restart. The CSS is
+(served from the device itself) fills the browser's time and time zone into
+form fields, asks for confirmation before a restart, redraws the receipt
+preview while a form is edited and refreshes the status page. The CSS is
 mobile-first and hand-written. A content security policy of
 `default-src 'self'` forbids inline scripts and styles and any external
 resource.

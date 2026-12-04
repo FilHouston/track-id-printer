@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Small helpers; every page works without them except setting the clock. The receipt
-// preview also works without them, but updates only on reload.
+// preview and the status page also work without them, but update only on reload.
 "use strict";
 
 // Ask before a risky form is sent.
@@ -105,4 +105,43 @@ document.querySelectorAll("button[data-fill-time-zone]").forEach((button) => {
   };
   form.addEventListener("input", schedule);
   form.addEventListener("change", schedule);
+})();
+
+// Status page: replace the page body with the one the server renders, every two seconds.
+(() => {
+  const body = document.getElementById("status-body");
+  const note = document.getElementById("status-note");
+  if (!body || !body.dataset.statusUrl) {
+    return;
+  }
+  const interval = Number(body.dataset.refreshMs) || 2000;
+  const setNote = (text) => {
+    if (note) {
+      note.textContent = text;
+    }
+  };
+  const poll = async () => {
+    try {
+      const response = await fetch(body.dataset.statusUrl, {
+        credentials: "same-origin",
+        redirect: "manual",
+      });
+      const type = response.headers.get("Content-Type") || "";
+      if (response.type === "opaqueredirect" || !type.startsWith("application/json")) {
+        setNote("You are logged out. Reload the page to log in again.");
+        return;
+      }
+      const data = await response.json();
+      if (typeof data.html === "string") {
+        body.innerHTML = data.html;
+        setNote("Updates every " + Math.round(interval / 1000) + " seconds.");
+      } else {
+        setNote("The status is not available right now.");
+      }
+    } catch (error) {
+      setNote("Connection lost. Trying again.");
+    }
+    window.setTimeout(poll, interval);
+  };
+  window.setTimeout(poll, interval);
 })();

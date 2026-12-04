@@ -11,11 +11,23 @@ records the calls for tests and for the development command.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Protocol
 
 from track_id_printer import __version__
+from track_id_printer.selection import Reason
 from track_id_printer.settings import Settings
+from track_id_printer.status import (
+    DeckStatus,
+    MediaReadState,
+    MediaStatus,
+    PlayerStatus,
+    PrinterStatus,
+    PrintStatus,
+    ServiceStatus,
+    WifiStatus,
+    to_dict,
+)
 
 
 class HookError(RuntimeError):
@@ -55,8 +67,88 @@ class SetupHooks(Protocol):
         ...
 
     def status(self) -> dict[str, object]:
-        """Read-only information for the status page."""
+        """Read-only information for the status page.
+
+        The dictionary is ``track_id_printer.status.to_dict`` of a
+        :class:`~track_id_printer.status.ServiceStatus`. The page copes with
+        missing keys, so a partial dictionary only shows less.
+        """
         ...
+
+
+def sample_status() -> dict[str, object]:
+    """Return a realistic status for tests and the development command."""
+    data = ServiceStatus(
+        version=__version__,
+        uptime_s=3 * 3600 + 25 * 60 + 7,
+        decks=(
+            DeckStatus(
+                device_number=1,
+                reason=Reason.SELECTED,
+                selected=True,
+                playing=True,
+                on_air=True,
+                tempo_master=True,
+                title="Sample Title One",
+                artist="Example Artist One",
+            ),
+            DeckStatus(
+                device_number=2,
+                reason=Reason.NOT_ON_AIR,
+                selected=False,
+                playing=True,
+                on_air=False,
+                tempo_master=False,
+                title="Sample Title Two",
+                artist="Example Artist Two",
+            ),
+        ),
+        mixer_present=True,
+        printable=True,
+        cooldown_running=False,
+        rate_limited=False,
+        media=(
+            MediaStatus(source_player=1, slot=3, state=MediaReadState.READY),
+            MediaStatus(
+                source_player=2,
+                slot=2,
+                state=MediaReadState.FAILED,
+                error="export.pdb not found",
+            ),
+        ),
+        media_paused=False,
+        printer=PrinterStatus(
+            backend="serial",
+            busy=False,
+            last=PrintStatus(
+                ok=True, at=datetime(2026, 1, 2, 22, 41, 5, tzinfo=UTC), detail="sent 412 bytes"
+            ),
+        ),
+        wifi=WifiStatus(
+            enabled=True,
+            state="access_point",
+            access_point_ssid="track-id-printer-a1b2",
+            access_point_remaining_s=734.0,
+        ),
+        healthy_reported=True,
+        players=(
+            PlayerStatus(device_number=1, name="CDJ-900NXS", kind="player", address="169.254.8.11"),
+            PlayerStatus(device_number=2, name="CDJ-900NXS", kind="player", address="169.254.8.12"),
+            PlayerStatus(
+                device_number=33, name="DJM-900NXS2", kind="mixer", address="169.254.8.20"
+            ),
+        ),
+        recent_prints=(
+            PrintStatus(
+                ok=True, at=datetime(2026, 1, 2, 22, 41, 5, tzinfo=UTC), detail="sent 412 bytes"
+            ),
+            PrintStatus(
+                ok=False, at=datetime(2026, 1, 2, 22, 12, 40, tzinfo=UTC), detail="paper out"
+            ),
+        ),
+    )
+    result: dict[str, object] = to_dict(data)
+    return result
 
 
 class FakeHooks:
@@ -69,9 +161,12 @@ class FakeHooks:
         status: dict[str, object] | None = None,
         on_factory_reset: Callable[[], None] | None = None,
     ) -> None:
-        """Create hooks; ``on_factory_reset`` lets the development command delete the file."""
+        """Create hooks; ``status`` defaults to :func:`sample_status`.
+
+        ``on_factory_reset`` lets the development command delete the file.
+        """
         self._version = version
-        self._status = status if status is not None else {}
+        self._status = status if status is not None else sample_status()
         self.on_factory_reset = on_factory_reset
         self.calls: list[str] = []
         self.clock_values: list[datetime] = []

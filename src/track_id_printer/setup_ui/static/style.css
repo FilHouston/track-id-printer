@@ -74,7 +74,7 @@ form > button { margin: 0 0.5rem 0.5rem 0; }
   .cards { grid-template-columns: 1fr 1fr; }
 }
 
-/* Receipt designer */
+/* Receipt designer and status page */
 [hidden] { display: none !important; }
 textarea { width: 100%; padding: 0.5rem 0.6rem; font: inherit; border: 1px solid var(--line); border-radius: 0.4rem; background: #fff; color: var(--fg); }
 .field.invalid textarea { border-color: var(--danger); }
@@ -90,3 +90,9 @@ textarea { width: 100%; padding: 0.5rem 0.6rem; font: inherit; border: 1px solid
 .previews figure { margin: 0; }
 .previews figcaption { color: var(--muted); font-size: 0.9rem; }
 .receipt-preview { display: block; max-width: 100%; height: auto; background: #fff; border: 1px solid var(--line); image-rendering: pixelated; }
+table { width: 100%; border-collapse: collapse; background: var(--card); margin: 0 0 1rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); }
+thead th { font-size: 0.9rem; color: var(--muted); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0 0 1rem; }
+dt { font-weight: 600; }
+dd { margin: 0; }

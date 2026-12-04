@@ -10,8 +10,7 @@
   <li><a href="{{ url_for('pages.printer') }}"><strong>Printer</strong><span>Paper, density, serial speed, test print</span></a></li>
   <li><a href="{{ url_for('pages.network') }}"><strong>Network</strong><span>Known Wi-Fi networks, access point, host name</span></a></li>
   <li><a href="{{ url_for('pages.system') }}"><strong>System</strong><span>Password, time zone, clock, backup, restart</span></a></li>
-  {# PLACEHOLDER: status page, issue #14 #}
-  <li><a href="{{ url_for('pages.status') }}"><strong>Status</strong><span>Players, media, printer (coming soon)</span></a></li>
+  <li><a href="{{ url_for('status_page.page') }}"><strong>Status</strong><span>Players, media, printer, why a press would or would not print</span></a></li>
 </ul>
 <p class="muted">Software version {{ hooks.version }}</p>
 {% endblock %}

@@ -3,7 +3,7 @@
 
 """The pages behind the login: home, behaviour, printer, network and system.
 
-The receipt designer has its own module.
+The receipt designer and the status page have their own modules.
 """
 
 from __future__ import annotations
@@ -128,16 +128,6 @@ def _form_context(
 def home() -> ResponseReturnValue:
     """Overview with links to the sections."""
     return _page("home.html")
-
-
-@pages.get("/status")
-def status() -> ResponseReturnValue:
-    """Show a placeholder until the status page exists (issue #14)."""
-    return _page(
-        "placeholder.html",
-        title="Status",
-        text="The status page for troubleshooting is not available yet.",
-    )
 
 
 # ---------------------------------------------------------------------------

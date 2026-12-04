@@ -105,7 +105,6 @@ def test_every_page_renders_with_navigation(tmp_path: Path) -> None:
         html = html_of(response)
         for label in ("Receipt", "Behaviour", "Printer", "Network", "System", "Status"):
             assert f">{label}</a>" in html
-    assert "not available yet" in html_of(env.client.get("/status"))
 
 
 def test_pages_use_no_inline_script_style_or_external_resource(tmp_path: Path) -> None:
