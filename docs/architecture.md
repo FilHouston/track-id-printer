@@ -191,6 +191,21 @@ The receipt is rendered completely as a 1-bit image of the printer width
 code pages, so titles in any script print correctly as long as the bundled
 font covers them.
 
+Printing encodes the image as ESC/POS: initialise, optional print density
+(`ESC 7`), the image as `GS v 0` raster bands of at most 255 rows, a paper
+feed and an optional cut. The bytes are written to the UART (`/dev/serial0`,
+9600 baud by default) in small chunks, optionally with a pause between
+chunks or with RTS/CTS or XON/XOFF flow control, so cheap printers do not
+overrun. The port is opened per receipt and always closed; the encoder is
+pure and tested byte for byte, and the serial port is replaceable in tests.
+
+The serial speed limits how fast receipts come out: a 384-dot row is 48 bytes,
+so 9600 baud carries only about 20 rows per second and a typical receipt of
+600–900 rows takes 30–45 seconds to transfer. Many of these printers can be
+switched to a higher baud rate (19200 to 115200); the achievable speed and the
+printer's own print speed are measured in milestone M2, and the default is
+adjusted then.
+
 Content, top to bottom: optional logo, optional header text, one block per
 selected track (title, artist; the tempo master is marked when there are
 several), date and time, optional QR code, optional
