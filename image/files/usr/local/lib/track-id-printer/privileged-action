@@ -12,11 +12,24 @@
 #   data-rw       remount /data read-write
 #   data-ro       remount /data read-only
 #   regdom-XX     set the Wi-Fi regulatory domain to the country XX
+#   hostname-NAME set the host name to NAME (a lower-case RFC 1123 label) and
+#                 let avahi announce it
+#   reboot        reboot the device (after an update)
 
 set -eu
 export LC_ALL=C
 
 action="${1:-}"
+
+# A host name label as RFC 1123 allows it, in lower case: 1 to 63 characters,
+# letters, digits and hyphens, not starting or ending with a hyphen. Same rule
+# as the settings validation and the polkit rule.
+valid_label() {
+    case "$1" in
+        "" | -* | *- | *[!a-z0-9-]*) return 1 ;;
+    esac
+    [ "${#1}" -le 63 ]
+}
 
 case "${action}" in
     rtc-load)
@@ -44,6 +57,20 @@ case "${action}" in
         # country is set. NetworkManager's radio switch stays off until the
         # service turns it on.
         /usr/sbin/rfkill unblock wifi || true
+        ;;
+    hostname-*)
+        name="${action#hostname-}"
+        if ! valid_label "${name}"; then
+            echo "privileged-action: invalid host name '${name}'" >&2
+            exit 2
+        fi
+        /usr/bin/hostnamectl set-hostname "${name}"
+        # avahi announces the host name of the system; it only notices a
+        # change when it is restarted.
+        /usr/bin/systemctl try-restart avahi-daemon.service || true
+        ;;
+    reboot)
+        exec /usr/bin/systemctl reboot
         ;;
     *)
         echo "privileged-action: unknown action '${action}'" >&2

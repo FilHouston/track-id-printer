@@ -138,6 +138,12 @@ def build_parser() -> argparse.ArgumentParser:
         "the image (the device; needs polkit and tip-action@.service)",
     )
     run.add_argument(
+        "--set-host-name",
+        action="store_true",
+        help="apply the host name of the settings to the system (the device; needs the "
+        "hostname-<name> privileged action of the image)",
+    )
+    run.add_argument(
         "--health-dir",
         type=Path,
         default=None,
@@ -216,6 +222,7 @@ def _run(args: argparse.Namespace) -> int:
         wifi=not args.no_wifi,
         interface=args.interface,
         remount_data=args.remount_data,
+        set_host_name=args.set_host_name,
     )
     report = _noop
     if args.health_dir is not None:

@@ -159,6 +159,8 @@ class ServiceOptions:
     """Network interface of the DJ network; the listener binds to it when running as root."""
     remount_data: bool = False
     """Remount ``/data`` read-write around every write (the device; see ``privileged.py``)."""
+    set_host_name: bool = False
+    """Apply the host name of the settings to the system through a privileged action."""
 
     @property
     def printer_kind(self) -> PrinterKind:
@@ -446,6 +448,8 @@ class DeviceService:
         self._wifi_lock = threading.Lock()
         self._wifi_events: queue.SimpleQueue[WifiEvent] = queue.SimpleQueue()
         self._wifi_executor: ThreadPoolExecutor | None = None
+        self._system_executor: ThreadPoolExecutor | None = None
+        self._applied_host_name: str | None = None
         self._wifi_next_tick = 0.0
         self._link_next_poll = 0.0
         self._link_poll_running = False
@@ -528,6 +532,8 @@ class DeviceService:
 
         self._healthy_due = now + self._healthy_after_s
 
+        self._system_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="system")
+        self._apply_host_name(settings.network.host_name)
         if self._options.wifi:
             self._start_wifi(settings, now)
         else:
@@ -669,6 +675,8 @@ class DeviceService:
             self._fetch.close()
         if self._wifi_executor is not None:
             self._wifi_executor.shutdown(wait=False, cancel_futures=True)
+        if self._system_executor is not None:
+            self._system_executor.shutdown(wait=False, cancel_futures=True)
         if self._print_worker is not None:
             # A receipt that is already being printed is finished (the interpreter waits for it).
             self._print_worker.close()
@@ -812,6 +820,25 @@ class DeviceService:
                 self._print_credentials(action)
             elif self._wifi_executor is not None:
                 self._wifi_executor.submit(self._run_wifi_action, action)
+
+    def _apply_host_name(self, name: str) -> None:
+        """Set the system host name on a worker thread (once per value)."""
+        if (
+            not self._options.set_host_name
+            or name == self._applied_host_name
+            or self._system_executor is None
+        ):
+            return
+        self._applied_host_name = name
+        self._system_executor.submit(self._set_host_name, name)
+
+    def _set_host_name(self, name: str) -> None:
+        try:
+            self.privileged.set_hostname(name)
+            _LOGGER.info("host name set to %s", name)
+        except Exception:
+            _LOGGER.exception("setting the host name failed")
+            self._applied_host_name = None  # try again at the next change
 
     def _sync_profiles(self, settings: Settings) -> None:
         """Create, update and delete the NetworkManager profiles of the known networks."""

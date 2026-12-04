@@ -80,7 +80,7 @@ hardware.
   generated file. `tests/test_image_firewall.py` checks that the generated files
   equal the Python output.
 - **Service.** `track-id-printer.service` runs
-  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
+  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
   as user `tip`.
 - **Python environment** (ADR 0015). The release virtual environments are created
   with `--system-site-packages` (by `update/apply.py` and by
@@ -138,15 +138,17 @@ sudo:
 | Need | Mechanism |
 | --- | --- |
 | `nmcli` (scan, radio, profiles, connect, access point) | polkit rule: user `tip` may use five NetworkManager actions |
-| `hwclock --hctosys/--systohc`, remount `/data`, `iw reg set` | polkit rule: user `tip` may start exactly `tip-action@{rtc-load,rtc-store,data-rw,data-ro,regdom-XX}.service`; `privileged-action` runs the fixed command as root |
+| `hwclock --hctosys/--systohc`, remount `/data`, `iw reg set`, host name, reboot | polkit rule: user `tip` may start exactly `tip-action@{rtc-load,rtc-store,data-rw,data-ro,reboot,regdom-XX,hostname-<label>}.service`; `privileged-action` runs the fixed command as root |
 
 Why polkit and not a sudoers rule: `NoNewPrivileges=yes` makes setuid programs
 such as `sudo` ineffective, so a sudoers rule would force the service to give up
 that hardening for everything it runs. With polkit the service stays fully
 unprivileged; the root part is a template unit that accepts five fixed action
-names (checked by polkit by regular expression and again by the script), has a
-capability bound of `CAP_SYS_ADMIN`, `CAP_SYS_TIME` and `CAP_NET_ADMIN`, and
-takes no arguments except the two-letter country. The service finds
+names and two with one argument (checked by polkit by regular expression and
+again by the script), has a capability bound of `CAP_SYS_ADMIN`, `CAP_SYS_TIME`
+and `CAP_NET_ADMIN`, and takes no arguments except the two-letter country and a
+host name label (lower case, 1 to 63 characters of `a-z`, `0-9` and `-`, not
+starting or ending with `-`; RFC 1123). The service finds
 `hwclock` and `iw` through wrappers first on its `PATH`
 (`files/usr/local/lib/track-id-printer/bin`), so `rtc.py` and `manager.py` need
 no change: the wrappers accept exactly the calls those modules make and pass
@@ -157,6 +159,23 @@ device, so `tip` could in principle also take Ethernet down; the code only ever
 names the Wi-Fi interface and its own access point profile
 (`network/manager.py`). Anyone who can run code as `tip` can start the five
 actions.
+
+### Known networks and host name
+
+At every start, and whenever the settings change, the service creates one
+NetworkManager profile per known network (`tip-wifi-<SSID>`: Wi-Fi interface
+only, autoconnect off, WPA-PSK or open) and deletes stale profiles with that
+prefix; other profiles, in particular the Ethernet profile and the access point
+profile, are never touched (`NmcliWifiManager.sync_known_networks`). NetworkManager's
+profiles live in RAM on this image, so they are gone after a reboot and
+recreated at the next start.
+
+The host name from the settings is applied at every start and when it changes,
+through `tip-action@hostname-<name>.service`: the script validates the label,
+runs `hostnamectl set-hostname` and restarts `avahi-daemon` so that the new
+`<name>.local` is announced. `/etc` is an overlay in RAM, so the name has to be
+applied again after every boot. The service starts this action only with
+`--set-host-name`, which the unit passes.
 
 ### Writing to /data
 
@@ -293,11 +312,6 @@ above; none of these behaviours has been observed.
 The image provides the mechanisms; these parts are not yet used by the
 application and will be implemented in the next change:
 
-- **Known Wi-Fi networks:** create the NetworkManager profiles from the settings
-  at service start (autoconnect off). NetworkManager's state is in RAM, so
-  profiles created at runtime are gone after a reboot.
-- **Host name:** the host name from the settings is not applied to the system, and
-  avahi is not told about a change.
 - **NTP on Ethernet:** `systemd-timesyncd` is part of the image. If the DJ network
   provides a route to the internet it can send NTP requests on Ethernet; the
   generated firewall does not restrict output (`network/firewall.py`). The
