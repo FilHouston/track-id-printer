@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+# Third-party files (fonts and their license text) must stay byte-identical
+# to upstream, so no hook may rewrite them.
+exclude: ^src/track_id_printer/ticket/fonts/
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

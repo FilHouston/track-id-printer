@@ -38,6 +38,8 @@ _URL_MAX_LINES: Final = 4
 _MASTER_LABEL: Final = "MASTER"
 _LINE_SPACING: Final = 2
 _QR_QUIET_MODULES: Final = 2
+_QR_MIN_MODULE_DOTS: Final = 2
+"""Smaller modules (0.125 mm per dot) are not reliably scannable on thermal paper."""
 _QR_WIDTH_FRACTION: Final = {"small": 0.4, "medium": 0.6, "large": 0.8}
 _BLACK: Final = 0
 _WHITE: Final = 255
@@ -351,12 +353,26 @@ class _Canvas:
         )
 
 
-def _render_qr(url: str, target_width: int) -> Image.Image:
-    """Draw a QR code with whole-pixel modules, no larger than `target_width`."""
-    code = segno.make_qr(url, error="m")
-    rows = [list(row) for row in code.matrix]
-    modules = len(rows) + 2 * _QR_QUIET_MODULES
-    scale = max(1, target_width // modules)
+def _render_qr(url: str, target_width: int, max_width: int) -> Image.Image | None:
+    """Draw a QR code with whole-dot modules, aiming at ``target_width``.
+
+    Uses error correction M, or L if that is needed to fit. Returns ``None`` if
+    the data does not fit into a QR code or the code cannot be printed with
+    modules of at least :data:`_QR_MIN_MODULE_DOTS` within ``max_width``; a
+    code that would be clipped or too fine to scan is never printed.
+    """
+    for error in ("m", "l"):
+        try:
+            code = segno.make_qr(url, error=error, boost_error=False)
+        except segno.DataOverflowError:
+            continue
+        rows = [list(row) for row in code.matrix]
+        modules = len(rows) + 2 * _QR_QUIET_MODULES
+        if modules * _QR_MIN_MODULE_DOTS <= max_width:
+            break
+    else:
+        return None
+    scale = max(_QR_MIN_MODULE_DOTS, target_width // modules)
     image = Image.new("L", (modules * scale, modules * scale), _WHITE)
     draw = ImageDraw.Draw(image)
     for y, row in enumerate(rows):
@@ -443,10 +459,13 @@ def render_receipt(content: ReceiptContent, layout: ReceiptLayout) -> Image.Imag
     url = build_qr_url(layout, content.tracks)
     if url is not None:
         target = round(inner * _QR_WIDTH_FRACTION[layout.qr_size.value])
-        canvas.image(_render_qr(url, target))
+        qr = _render_qr(url, target, inner)
+        if qr is not None:
+            canvas.image(qr)
         if layout.qr_show_url:
             canvas.text(wrap_text(url, text_font, inner, _URL_MAX_LINES), text_font, center=True)
-        canvas.gap(gap)
+        if qr is not None or layout.qr_show_url:
+            canvas.gap(gap)
 
     if layout.footer_text.strip():
         footer = fill_text_placeholders(layout.footer_text, values)

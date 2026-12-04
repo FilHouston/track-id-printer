@@ -176,6 +176,39 @@ def test_qr_code_changes_height() -> None:
     assert off < with_qr < with_url
 
 
+@pytest.mark.parametrize("length", [3000, 10000])
+def test_qr_code_that_does_not_fit_is_omitted(length: int) -> None:
+    receipt = content(TRACK)
+    base = height(ReceiptLayout(), receipt)
+    huge = ReceiptLayout(
+        qr_mode=QrMode.FIXED, qr_url="https://example.org/" + "x" * length, qr_show_url=False
+    )
+    image = render_receipt(receipt, huge)
+    assert image.width == PAPER_58MM_DOTS
+    assert image.height == base
+
+
+def test_long_qr_code_on_narrow_paper_is_omitted_not_clipped() -> None:
+    receipt = content(TRACK)
+    narrow = ReceiptLayout(paper_width_dots=128)
+    base = height(narrow, receipt)
+    layout = replace(
+        narrow, qr_mode=QrMode.FIXED, qr_url="https://example.org/" + "z" * 400, qr_show_url=False
+    )
+    image = render_receipt(receipt, layout)
+    assert image.width == 128
+    assert image.height == base
+
+
+def test_qr_code_never_exceeds_inner_width() -> None:
+    url = "https://example.org/" + "y" * 200
+    for size in QrSize:
+        layout = ReceiptLayout(qr_mode=QrMode.FIXED, qr_url=url, qr_size=size, qr_show_url=False)
+        image = render_receipt(content(TRACK), layout)
+        assert image.width == PAPER_58MM_DOTS
+        assert image.height > height(ReceiptLayout(), content(TRACK))
+
+
 def test_qr_size_changes_height() -> None:
     base = ReceiptLayout(qr_mode=QrMode.FIXED, qr_url="https://example.org", qr_show_url=False)
     sizes = [height(replace(base, qr_size=size), content(TRACK)) for size in QrSize]
