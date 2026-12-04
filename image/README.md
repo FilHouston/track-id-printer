@@ -79,6 +79,17 @@ hardware.
   only declares and deletes the table (so a reload replaces it) and includes the
   generated file. `tests/test_image_firewall.py` checks that the generated files
   equal the Python output.
+  An `output` chain (policy accept) drops, on `eth0` only, every packet to UDP
+  destination ports 50000-50002, 123 and 5353 and every packet from UDP source
+  port 67, as a second line of defence for the invariants (architecture,
+  "Invariants"). This is also what keeps `systemd-timesyncd` (part of the image,
+  needed for NTP on a known Wi-Fi network) off the DJ network: its NTP requests
+  on Ethernet are dropped. A DNS lookup of the time server's name could still
+  leave on Ethernet if the DHCP server hands out a DNS server; it carries no
+  Pro DJ Link or NTP traffic and is not blocked. Avahi is restricted to `wlan0`
+  and `eth0` is denied (`avahi-daemon.conf`; `tests/test_image_firewall.py`
+  checks both). **UNTESTED (M5):** that `nft -c` accepts the ruleset (CI checks
+  this) and that nothing the data path needs is caught by the drops.
 - **Service.** `track-id-printer.service` runs
   `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
   as user `tip`.
@@ -294,7 +305,8 @@ above; none of these behaviours has been observed.
 - Firewall in operation: no forwarding between Wi-Fi and Ethernet while the access
   point is active (NetworkManager adds its own sharing rules; the `forward` drop at
   priority -10 is meant to win), web interface unreachable on Ethernet, data path
-  not blocked.
+  not blocked, and the output drops leave the DHCP client, NFS and the access point's
+  DHCP server alone.
 - polkit rules: the five NetworkManager actions are sufficient for every `nmcli`
   call in `manager.py` (in particular activating the shared access point), and
   the rule file is loaded for a process outside a login session.
@@ -312,9 +324,5 @@ above; none of these behaviours has been observed.
 The image provides the mechanisms; these parts are not yet used by the
 application and will be implemented in the next change:
 
-- **NTP on Ethernet:** `systemd-timesyncd` is part of the image. If the DJ network
-  provides a route to the internet it can send NTP requests on Ethernet; the
-  generated firewall does not restrict output (`network/firewall.py`). The
-  architecture says NTP is used on a known Wi-Fi network only.
 - **Trixie:** images based on pi-gen `master` (Trixie) are not covered; package
   names and the overlay mechanism were only checked for Bookworm.

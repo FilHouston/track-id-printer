@@ -13,6 +13,10 @@ while an access point is active and adds masquerading rules. The sysctl value
 alone is therefore not a guarantee: the nftables ``forward`` chain with policy
 ``drop`` is. A ``drop`` in any base chain on the forward hook wins, so rules
 that NetworkManager adds cannot re-enable forwarding.
+
+Defence in depth for the invariants: the ``output`` chain drops what must never
+leave the Ethernet interface, whatever a bug or a misconfigured service tries
+(see :func:`nftables_ruleset`).
 """
 
 from __future__ import annotations
@@ -22,6 +26,14 @@ from typing import Final
 
 PRO_DJ_LINK_PORTS: Final = (50000, 50001, 50002)
 """UDP ports of Pro DJ Link (announce, beat, status) the device listens on."""
+
+NTP_PORT: Final = 123
+MDNS_PORT: Final = 5353
+DHCP_SERVER_PORT: Final = 67
+
+ETHERNET_BLOCKED_UDP_DESTINATIONS: Final = (*PRO_DJ_LINK_PORTS, NTP_PORT, MDNS_PORT)
+"""UDP destination ports nothing may send to on Ethernet: Pro DJ Link (invariants 2 and 3),
+NTP (time comes from the RTC or a known Wi-Fi network) and mDNS (announced on Wi-Fi only)."""
 
 _INTERFACE_NAME: Final = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,14}$")
 
@@ -55,7 +67,13 @@ def nftables_ruleset(
       the device's own requests (NFS, portmapper) via connection tracking; the
       web interface port is not open there.
     - ``input`` on Wi-Fi: the web interface, DHCP and DNS for the access point.
-    - Output is not restricted.
+    - ``output`` on Ethernet: every packet to UDP destination ports 50000-50002
+      (Pro DJ Link), 123 (NTP) or 5353 (mDNS) and every packet from UDP source
+      port 67 (a DHCP server) is dropped, so that even a bug cannot announce on
+      the DJ network, serve addresses there (invariant 6) or ask a time server.
+      The DHCP client (68 to 67), NFS and the portmapper stay allowed, and so
+      does the DHCP server of the access point, which sits on Wi-Fi.
+    - Output on Wi-Fi is not restricted.
     """
     wifi = _check_interface(wifi_interface)
     eth = _check_interface(ethernet_interface)
@@ -64,6 +82,7 @@ def nftables_ruleset(
     if not 1 <= web_port <= 65535:
         raise ValueError(f"invalid port: {web_port}")
     pdl = ", ".join(str(port) for port in PRO_DJ_LINK_PORTS)
+    blocked = ", ".join(str(port) for port in ETHERNET_BLOCKED_UDP_DESTINATIONS)
     return f"""\
 table inet track_id_printer {{
     chain forward {{
@@ -80,6 +99,12 @@ table inet track_id_printer {{
         iifname "{eth}" udp sport 67 udp dport 68 accept
         iifname "{wifi}" tcp dport {web_port} accept
         iifname "{wifi}" udp dport {{ 53, 67 }} accept
+    }}
+
+    chain output {{
+        type filter hook output priority -10; policy accept;
+        oifname "{eth}" udp dport {{ {blocked} }} drop
+        oifname "{eth}" udp sport {DHCP_SERVER_PORT} drop
     }}
 }}
 """

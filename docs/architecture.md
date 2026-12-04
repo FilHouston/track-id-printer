@@ -45,6 +45,17 @@ that no datagram is ever sent to UDP ports 50000–50002. Should announcing ever
 become necessary (ADR 0005), it will live in one small module with tests that
 enumerate every packet it can emit.
 
+On the device a second, independent layer sits in the kernel: the nftables
+`output` chain generated from `network/firewall.py` drops every packet that
+leaves the Ethernet interface to UDP destination ports 50000–50002 (Pro DJ
+Link, invariants 2 and 3), 123 (NTP: the time comes from the RTC or from a known
+Wi-Fi network, so `systemd-timesyncd` cannot use Ethernet) and 5353 (mDNS,
+which Avahi is restricted from anyway), and every packet with UDP source port 67
+(a DHCP server, invariant 6). The DHCP client, NFS and the portmapper are not
+affected, and neither is the DHCP server of the access point, which sits on
+Wi-Fi. A bug in the application, a library or a system service therefore cannot
+break these rules on the wire, even though the code never tries.
+
 ## Context
 
 ```mermaid
