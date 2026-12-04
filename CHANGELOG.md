@@ -51,5 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   available in the simulation (`press_double`).
 - Test protocol proving that the device does not disturb a running DJ set, and
   ADR 0015 on signed, atomically applied update bundles.
+- Wi-Fi state machine for configuration (known networks, time-limited access
+  point, long press), NetworkManager adapter and firewall rules that keep Wi-Fi
+  and the DJ network apart.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
