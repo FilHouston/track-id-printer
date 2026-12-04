@@ -65,6 +65,7 @@ flowchart LR
 - UART on GPIO14/15 for the printer, Bluetooth disabled so the full UART is
   available, serial console disabled.
 - I2C enabled, DS3231 kernel overlay for the RTC.
-- Wi-Fi disabled in normal operation; enabled only in setup mode.
+- Wi-Fi only for configuration: client for known networks, or a
+  time-limited access point (ADR 0014); never bridged to Ethernet.
 
 The exact settings are part of the image build in milestone M5.

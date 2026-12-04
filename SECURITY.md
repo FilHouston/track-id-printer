@@ -24,8 +24,8 @@ Security reports are especially welcome for:
 - anything that could make the device **send** traffic that disturbs a Pro DJ
   Link network (see the invariants in [docs/architecture.md](docs/architecture.md#invariants)),
 - anything that could make the device **write** to players or media,
-- the setup Wi-Fi access point and web interface (authentication, uploads,
-  update mechanism),
+- the Wi-Fi access point, the Wi-Fi client configuration and the web
+  interface (authentication, uploads, update mechanism),
 - parsing of untrusted input (network packets, `export.pdb`, uploaded images).
 
 ## Supported versions

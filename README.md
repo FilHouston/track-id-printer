@@ -42,12 +42,22 @@ a goal:
   in sync.
 - It never writes to players or media. Media access is read-only, rate limited
   and paused while a player is loading a track.
-- It never runs a DHCP server. It is a DHCP client and falls back to a
-  link-local address (169.254.0.0/16), like the players do.
+- It never runs a DHCP server on the DJ network. It is a DHCP client and
+  falls back to a link-local address (169.254.0.0/16), like the players do.
+- It never offers its web interface on the DJ network and never connects the
+  DJ network to Wi-Fi.
 - If it does not know for sure what is playing, it prints nothing and the LED
   ring does not breathe.
 
 Any change that weakens one of these points will not be accepted.
+
+## Configuration
+
+Logo, texts, fonts, QR code, printer and network settings are configured in a
+web interface with live preview and test print. The device joins a known
+Wi-Fi network, or opens its own password-protected access point for 15 minutes
+after power-up (or after a long button press). See
+[docs/settings.md](docs/settings.md).
 
 ## Supported setups
 

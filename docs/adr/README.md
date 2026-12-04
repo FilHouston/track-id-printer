@@ -10,10 +10,11 @@
 | [0006](0006-data-path-status-packets-and-export-pdb.md) | Data path: status packets and export.pdb over NFS | accepted |
 | [0007](0007-track-selection-rule.md) | Track selection rule | superseded by 0013 |
 | [0008](0008-read-only-root-and-rtc.md) | Read-only root file system and real-time clock | accepted |
-| [0009](0009-setup-via-temporary-access-point.md) | Setup via a temporary Wi-Fi access point | accepted |
+| [0009](0009-setup-via-temporary-access-point.md) | Setup via a temporary Wi-Fi access point | superseded by 0014 |
 | [0010](0010-hardware-free-testability.md) | Hardware-free testability and simulation | accepted |
 | [0011](0011-own-protocol-and-database-parsers.md) | Own protocol, NFS and database parsers | accepted |
 | [0012](0012-receipt-as-raster-image.md) | Render the receipt as a raster image | accepted |
 | [0013](0013-track-selection-audible-and-mid-track.md) | Track selection: audible and mid-track | accepted |
+| [0014](0014-wifi-client-and-timed-access-point.md) | Wi-Fi client and time-limited access point for configuration | accepted |
 
 New ADRs start from [0000-template.md](0000-template.md).

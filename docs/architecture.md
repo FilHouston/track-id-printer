@@ -30,10 +30,10 @@ them is a bug, regardless of what it enables.
 5. **Be a quiet client.** Media reads are rate limited, serialised, and paused
    while any player is loading a track, because a second NFS client on a
    player's medium can slow down track loading on older players.
-6. **No DHCP server, no router.** The device is a DHCP client with a fallback
-   to a link-local address in 169.254.0.0/16, the same behaviour as the players.
-   It never hands out addresses, never routes and never bridges Wi-Fi and
-   Ethernet.
+6. **No DHCP server, no router.** On Ethernet the device is a DHCP client with
+   a fallback to a link-local address in 169.254.0.0/16, the same behaviour as
+   the players. It never hands out addresses there, never serves the web
+   interface there, and never routes or bridges between Wi-Fi and Ethernet.
 7. **Print nothing rather than something wrong.** If the device cannot tell
    with certainty what is playing, it prints nothing and the LED ring does not
    breathe.
@@ -54,7 +54,7 @@ flowchart LR
     SW ---|Ethernet| TIP[Track ID Printer]
     BTN[Button with LED ring] --> TIP
     TIP --> PRN[58 mm thermal printer]
-    PHONE[Phone or laptop] -.->|setup Wi-Fi, only in setup mode| TIP
+    PHONE[Phone or laptop] -.->|Wi-Fi: known network or<br/>time-limited access point| TIP
 ```
 
 ## Runtime components
@@ -70,7 +70,7 @@ The Python package `track_id_printer` is split along these responsibilities:
 | `ticket` | Pure function: tracks + time + settings → 1-bit raster image | — |
 | `printer` | Send the raster to the printer (ESC/POS over UART) or write it to PNG (simulation) | serial port, file system |
 | `hardware` | Button, LED ring (PWM), real-time clock; fake implementations for tests | GPIO, I2C |
-| `setup_ui` | Small web interface in setup mode | HTTP over the setup Wi-Fi |
+| `setup_ui` | Web interface for settings, preview, test print and status | HTTP over Wi-Fi only |
 
 ```mermaid
 flowchart LR
@@ -191,7 +191,8 @@ font covers them.
 Content, top to bottom: optional logo, optional header text, one block per
 selected track (title, artist; the tempo master is marked when there are
 several), date and time, optional QR code, optional
-footer text. Logo, texts and QR target are set in the setup interface.
+footer text. All of this is configured in the web interface; see
+[settings.md](settings.md).
 
 ## Hardware
 
@@ -212,27 +213,36 @@ Details: [hardware/](../hardware/).
 - **Read-only root file system.** The root file system runs with an overlay so
   that pulling the plug at any time cannot corrupt it
   ([ADR 0008](adr/0008-read-only-root-and-rtc.md)). Settings live on a small
-  separate partition that is only written in setup mode, with atomic replace
-  and `fsync`.
+  separate partition that is only written when the user saves settings, with
+  atomic replace and `fsync`.
 - **Time.** The DS3231 provides the time at boot. There is usually no internet
-  on a DJ network; the setup interface can set the clock from the phone's time.
-- **Network.** DHCP client with link-local fallback; no other network services
-  on the Ethernet interface.
+  on a DJ network; the web interface can set the clock from the browser's
+  time, and NTP is used when a known Wi-Fi network has internet access.
+- **Network.** On Ethernet: DHCP client with link-local fallback; no other
+  network services, and a firewall that admits only the data path. Wi-Fi is
+  used only for configuration (see below).
 - **Updates.** An update bundle is applied from a USB stick or uploaded in the
-  setup interface. The format and integrity checks are defined in milestone M5.
+  web interface. The format and integrity checks are defined in milestone M5.
 
-## Setup mode
+## Configuration over Wi-Fi
 
-([ADR 0009](adr/0009-setup-via-temporary-access-point.md))
+([ADR 0014](adr/0014-wifi-client-and-timed-access-point.md))
 
-- Setup mode is entered by holding the button during power-up. The device
-  then opens a Wi-Fi access point with a random password, prints the network
-  name, password and address on a receipt, and serves the setup interface.
-- The interface allows: logo upload, header and footer text, QR target, setting
-  the clock, test print, software update.
-- Setup mode ends after saving, on a button press, or after an inactivity
-  timeout. In normal operation Wi-Fi is switched off.
-- The access point never bridges or routes to the DJ network.
+- **Known Wi-Fi:** at power-up the device looks for known Wi-Fi networks and
+  connects as a client if it finds one. The web interface is then reachable on
+  that network.
+- **Time-limited access point:** if no known network is found, the device opens
+  its own WPA2 access point for a limited window (default 15 minutes, extended
+  while the interface is in use). Afterwards Wi-Fi stays off until the next
+  power-up. A lost client connection never opens the access point by itself.
+- **On demand:** a 5-second press of the button opens the access point at any
+  time and prints network name, password and address.
+- **Web interface:** admin password required; receipt design with live
+  preview and test print, behaviour, printer, network and system settings,
+  status page. The full list is in [settings.md](settings.md).
+- The LED ring blinks briefly while the access point is open.
+- The web interface is never served on Ethernet; nothing is routed or bridged
+  between Wi-Fi and Ethernet.
 
 ## Testability
 
@@ -253,11 +263,13 @@ Pi ([ADR 0010](adr/0010-hardware-free-testability.md)).
 
 ## Security
 
-- The device only parses input from the DJ network and from the setup
+- The device only parses input from the DJ network and from the web
   interface. All parsers treat input as untrusted and bound every length and
   offset.
-- The setup interface is reachable only over the setup access point, only in
-  setup mode, protected by the per-session password.
+- The web interface is reachable only over Wi-Fi (a known network or the
+  WPA2-protected, time-limited access point) and requires an admin password.
+  Uploads (logo, fonts, settings files, updates) are size-limited and
+  validated before use.
 - See [SECURITY.md](../SECURITY.md) for reporting vulnerabilities.
 
 ## Open questions
