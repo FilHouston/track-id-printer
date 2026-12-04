@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: 2026 FilHouston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Bug report
+description: Something does not work as expected.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please do not attach real `export.pdb` files,
+        firmware or recordings of your music library. If the device disturbed a
+        DJ set in any way, say so in the title — that is the highest priority.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Load a track on player 2 from USB
+        2. Press the button
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: disturbed
+    attributes:
+      label: Did the device disturb the DJ setup?
+      description: For example lost sync, slow track loading, players changing numbers.
+      options:
+        - "No"
+        - "Yes"
+        - "Not sure"
+    validations:
+      required: true
+  - type: input
+    id: players
+    attributes:
+      label: Player models
+      description: All players on the network, e.g. "2x CDJ-2000NXS2, 1x CDJ-900NXS".
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Player firmware versions
+      placeholder: "e.g. 1.86 (CDJ-2000NXS2), 2.10 (CDJ-3000)"
+    validations:
+      required: true
+  - type: input
+    id: mixer
+    attributes:
+      label: Mixer model and firmware
+      description: Write "none" if no mixer is connected to the network.
+    validations:
+      required: true
+  - type: input
+    id: rekordbox
+    attributes:
+      label: rekordbox version used for the export
+      placeholder: "e.g. 7.2.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: media
+    attributes:
+      label: Media
+      multiple: true
+      options:
+        - USB stick
+        - SD card
+        - Other
+  - type: textarea
+    id: network
+    attributes:
+      label: Network setup
+      description: Switch model, DHCP or link-local addresses, other devices on the network. Do not post addresses of your private network.
+  - type: input
+    id: version
+    attributes:
+      label: Track ID Printer version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant log output. Remove track titles if you consider them private.
+      render: text

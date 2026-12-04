@@ -1,0 +1,112 @@
+# Third-party licenses
+
+This project is licensed under GPL-3.0-or-later (software) and CERN-OHL-S-2.0
+(hardware). This page lists every third-party component the project uses or
+plans to use, its license, and whether it is compatible with
+GPL-3.0-or-later. Licenses were checked against the projects' own license
+files on 2026-12-04.
+
+**Rule:** a new dependency is only added together with an entry here. Licenses
+that are incompatible with GPL-3.0-or-later are not used.
+
+Legend: **Yes** – compatible; **Conditional** – compatible only in the way
+described; **No** – not compatible, not used; **Reference** – only read for
+facts, nothing copied.
+
+## Runtime dependencies (planned)
+
+None of these are added yet; each is added in the milestone that needs it.
+
+| Component | Purpose | License (SPDX) | GPL-3.0-or-later | Notes |
+| --- | --- | --- | --- | --- |
+| [Pillow](https://github.com/python-pillow/Pillow) | Receipt rendering, PNG output, logo processing | MIT-CMU | Yes | Permissive (formerly listed as HPND). |
+| [segno](https://github.com/heuer/segno) | QR code generation | BSD-3-Clause | Yes | Preferred over `qrcode`: no dependencies, clean metadata. |
+| [qrcode](https://github.com/lincolnloop/python-qrcode) | Alternative QR code generator | BSD-3-Clause | Yes | Pulled in indirectly by python-escpos; PyPI metadata contains a stray "Proprietary" classifier, the license file is BSD-3-Clause. |
+| [pyserial](https://github.com/pyserial/pyserial) | UART to the printer | BSD-3-Clause | Yes | |
+| [python-escpos](https://github.com/python-escpos/python-escpos) | ESC/POS printer commands (optional) | MIT | Yes | Optional; the few commands needed (ADR 0012) may be implemented directly. Its own dependencies are listed below. |
+| [gpiozero](https://github.com/gpiozero/gpiozero) | Button input, PWM for the LED ring | BSD-3-Clause | Yes | |
+| [lgpio](https://github.com/joan2937/lg) | GPIO back end for gpiozero | Unlicense | Yes | Public-domain dedication. |
+| [rpi-lgpio](https://github.com/waveform80/rpi-lgpio) | GPIO compatibility shim (if needed) | MIT | Yes | License file says MIT, PyPI says BSD-3-Clause; compatible either way. |
+| [smbus2](https://github.com/kplindegaard/smbus2) | I2C access to the DS3231 (if not done by the kernel driver) | MIT | Yes | The kernel `rtc-ds3231` driver is preferred. |
+| [construct](https://github.com/construct/construct) | Declarative binary parsing (optional) | MIT | Yes | Only if it simplifies the PDB parser. |
+| Python standard library (`asyncio`, `socket`, `http.server`, …) | Networking, NFS client, setup web server | PSF-2.0 | Yes | Preferred for the setup UI to keep the image small. |
+| [Flask](https://github.com/pallets/flask) | Setup web interface (alternative) | BSD-3-Clause | Yes | With Werkzeug, Jinja2, MarkupSafe, itsdangerous, click (BSD-3-Clause) and blinker (MIT). Only if the standard library is not enough. |
+| [Bottle](https://github.com/bottlepy/bottle) | Setup web interface (alternative) | MIT | Yes | Single file, no dependencies. |
+
+### Dependencies of python-escpos (if used)
+
+| Component | License (SPDX) | GPL-3.0-or-later |
+| --- | --- | --- |
+| argcomplete | Apache-2.0 | Yes |
+| importlib_resources | Apache-2.0 | Yes |
+| platformdirs | MIT | Yes |
+| python-barcode | MIT | Yes |
+| PyYAML | MIT | Yes |
+| qrcode | BSD-3-Clause | Yes |
+| Pillow | MIT-CMU | Yes |
+| setuptools | MIT | Yes |
+| pyusb (optional) | BSD-3-Clause | Yes |
+
+## Fonts (planned, bundled as data files)
+
+The receipt is rendered with a bundled font (ADR 0012). Fonts are shipped as
+separate files next to the program and are not compiled into it; this is
+aggregation, not a combined work. Each font keeps its own license file in
+`LICENSES/` and is annotated in `REUSE.toml`.
+
+| Font | License | GPL-3.0-or-later | Notes |
+| --- | --- | --- | --- |
+| [DejaVu Sans](https://github.com/dejavu-fonts/dejavu-fonts) | Bitstream Vera license and Arev license (DejaVu changes are public domain) | Conditional | Free license; ship license text; modified versions must be renamed. Good Latin, Greek and Cyrillic coverage. |
+| [Inter](https://github.com/rsms/inter) / [IBM Plex](https://github.com/IBM/plex) / Noto Sans | OFL-1.1 | Conditional | The FSF lists OFL-1.1 as a free license, not as GPL-compatible; fine as a separate data file. Ship license text, do not sell the font alone, respect reserved font names. |
+
+The font choice is made in M1 based on glyph coverage at 384 dots width.
+
+## System components (separate programs)
+
+These run as separate programs on Raspberry Pi OS and are not linked with the
+project's code.
+
+| Component | Purpose | License | Notes |
+| --- | --- | --- | --- |
+| Raspberry Pi OS Lite | Operating system | Various free licenses (Debian) | Distributed as part of the image (M5) with its own source offer. |
+| NetworkManager or dhcpcd | DHCP client with link-local fallback, setup access point | GPL-2.0-or-later / BSD-2-Clause | |
+| hostapd | Setup access point (if not via NetworkManager) | BSD-3-Clause | |
+| dnsmasq | DHCP/DNS on the setup Wi-Fi only (never on Ethernet) | GPL-2.0-only OR GPL-3.0-only | Separate program. |
+| rtc-ds3231 kernel driver, overlayfs | RTC, read-only root | GPL-2.0-only | Part of the Linux kernel. |
+
+## Development and CI tools (not distributed)
+
+| Component | License (SPDX) | GPL-3.0-or-later |
+| --- | --- | --- |
+| pytest | MIT | Yes |
+| mypy | MIT | Yes |
+| ruff | MIT | Yes |
+| pre-commit, pre-commit-hooks | MIT | Yes |
+| reuse | Apache-2.0 AND CC0-1.0 AND CC-BY-SA-4.0 AND GPL-3.0-or-later | Yes |
+| hatchling | MIT | Yes |
+| Kaitai Struct compiler (not planned) | GPL-3.0-or-later | Yes |
+
+## Protocol and format references
+
+Protocol facts (ports, offsets, field meanings) are not copyrightable; code,
+prose, tables and diagrams are. See
+[ADR 0011](adr/0011-own-protocol-and-database-parsers.md).
+
+| Project | Content | License (SPDX) | GPL-3.0-or-later | How it is used |
+| --- | --- | --- | --- | --- |
+| [DJ Link Ecosystem Analysis](https://djl-analysis.deepsymmetry.org/) (Deep Symmetry) | Protocol and export format documentation | No explicit license for the prose (copyright Deep Symmetry); sources in the dysentery repository (EPL-1.0) | Reference | Read for facts only. No text, tables or diagrams copied. Credited. |
+| [dysentery](https://github.com/Deep-Symmetry/dysentery) | Protocol analysis tool | EPL-1.0 | No | Not used. |
+| [beat-link](https://github.com/Deep-Symmetry/beat-link) | Java Pro DJ Link library | EPL-2.0 (no secondary license) | No | Not used; no code ported. |
+| [crate-digger](https://github.com/Deep-Symmetry/crate-digger) incl. `rekordbox_pdb.ksy`, `rekordbox_anlz.ksy` | Java export parser, Kaitai Struct format descriptions | EPL-2.0 with secondary licenses; `.ksy` files: EPL-2.0 OR MPL-2.0 OR LGPL-3.0-only | Conditional | Not used for now. If ever needed: only under the LGPL-3.0-only option, unmodified, with original notices (ADR 0011). |
+| [python-prodj-link](https://github.com/flesniak/python-prodj-link) | Python Pro DJ Link client, NFSv2 client, PDB parser | Apache-2.0 | Yes | Reference; code may be adapted with attribution. |
+| [rekordcrate](https://github.com/Holzhaus/rekordcrate) | Rust export parser | MPL-2.0 | Conditional | Reference only (different language). |
+| [prolink-connect](https://github.com/EvanPurkhiser/prolink-connect) | TypeScript Pro DJ Link library | MIT | Yes | Reference only (different language). |
+| [pyrekordbox](https://github.com/dylanljones/pyrekordbox) | rekordbox desktop database, ANLZ and XML | MIT | Yes | Not used: it does not parse `export.pdb`. |
+| [libnfs-python](https://github.com/sahlberg/libnfs-python) | NFS client bindings | LGPL-2.1 | Conditional | Not used: needs a native library and is unmaintained; the project's own read-only NFSv2 client is smaller. |
+
+## Result
+
+No core building block is available only under an incompatible license. The
+project implements its own packet parser, NFSv2 client and PDB parser (ADR
+0011); all planned runtime dependencies are permissively licensed and
+compatible with GPL-3.0-or-later.

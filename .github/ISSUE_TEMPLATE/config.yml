@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 FilHouston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/FilHouston/track-id-printer/discussions
+    about: Ask questions and share builds in GitHub Discussions.
+  - name: Security vulnerability
+    url: https://github.com/FilHouston/track-id-printer/security/advisories/new
+    about: Report security problems privately.

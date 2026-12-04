@@ -1,0 +1,90 @@
+# SPDX-FileCopyrightText: 2026 FilHouston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "track-id-printer"
+version = "0.0.0"
+description = "Standalone receipt printer that prints the currently playing track from a Pro DJ Link network at the push of a button."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "LICENSES/*"]
+authors = [{ name = "FilHouston" }]
+requires-python = ">=3.11"
+keywords = ["dj", "pro-dj-link", "rekordbox", "thermal-printer", "raspberry-pi", "esc-pos"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Sound/Audio",
+  "Topic :: Printing",
+  "Typing :: Typed",
+]
+# Runtime dependencies are added together with the code that needs them.
+# Every addition must be listed in docs/licenses.md first.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "mypy==2.4.1",
+  "pre-commit==4.7.0",
+  "pytest==9.2.0",
+  "reuse==6.3.0",
+  "ruff==0.17.6",
+]
+
+[project.scripts]
+track-id-printer = "track_id_printer.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/FilHouston/track-id-printer"
+Issues = "https://github.com/FilHouston/track-id-printer/issues"
+Changelog = "https://github.com/FilHouston/track-id-printer/blob/main/CHANGELOG.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/track_id_printer"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W",   # pycodestyle
+  "F",        # pyflakes
+  "I",        # isort
+  "B",        # bugbear
+  "UP",       # pyupgrade
+  "SIM",      # simplify
+  "RUF",      # ruff-specific
+  "S",        # bandit (security)
+  "PTH",      # pathlib
+  "D",        # pydocstyle
+]
+ignore = ["D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "D"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]

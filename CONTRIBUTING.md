@@ -1,0 +1,113 @@
+# Contributing
+
+Thanks for your interest! This project is in early development. Issues,
+measurements from real setups and pull requests are welcome.
+
+Please read the [architecture](docs/architecture.md), in particular the
+[invariants](docs/architecture.md#invariants): the device must never disturb a
+running DJ set. Changes that weaken an invariant will not be merged.
+
+## Ground rules
+
+- Everything in this repository is written in English: code, comments,
+  documentation, commit messages, issues and pull requests.
+- Never commit manufacturer data: no firmware, no memory or network dumps of
+  proprietary software, no real `export.pdb` files or music libraries. Test
+  fixtures are generated synthetically by code in `tests/`.
+- Packet captures from your own setup may only be contributed if they contain
+  nothing but Pro DJ Link traffic, are reduced to the packets a test needs, and
+  contain no personal data (track titles from your library count as personal
+  data — replace them with synthetic ones).
+- No secrets, no addresses from your private network, no personal data.
+
+## Workflow
+
+1. Open an issue first for anything larger than a small fix, so we can agree on
+   the approach.
+2. Fork the repository and create a branch from `main`:
+   `feat/<topic>`, `fix/<topic>`, `docs/<topic>`, `chore/<topic>`.
+3. Make focused commits (see below) and open a pull request against `main`.
+4. CI must be green. Pull requests are merged with squash merge.
+
+Direct pushes to `main` are not possible; every change goes through a pull
+request.
+
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```
+<type>(<optional scope>): <summary in imperative mood>
+
+<optional body: what and why>
+
+Signed-off-by: Your Name <you@example.org>
+```
+
+Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`,
+`chore`. Scopes follow the package layout, e.g. `prodj`, `library`,
+`selection`, `ticket`, `printer`, `hardware`, `setup-ui`, `hw` (for the
+`hardware/` design files).
+
+The pull request title must also follow this format; it becomes the squash
+commit title.
+
+## Developer Certificate of Origin
+
+This project uses the [Developer Certificate of Origin 1.1](https://developercertificate.org/)
+(DCO) instead of a contributor license agreement. By adding a `Signed-off-by`
+line to a commit, you certify that you wrote the change or otherwise have the
+right to submit it under the project's licenses.
+
+Sign off every commit with:
+
+```sh
+git commit -s
+```
+
+The `Signed-off-by` name and e-mail must match the commit author. A CI check
+verifies this for every commit in a pull request. To fix a missing sign-off on
+your last commit: `git commit --amend -s --no-edit`, then force-push **your
+branch**.
+
+## Development setup
+
+Requirements: Python 3.11 or newer. No DJ equipment and no Raspberry Pi are
+needed for development.
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+pip install -e '.[dev]'
+pre-commit install
+```
+
+Checks (the same ones run in CI):
+
+```sh
+ruff check .
+ruff format --check .
+mypy
+pytest
+reuse lint
+```
+
+## Tests
+
+- Every change to protocol parsing, metadata lookup or track selection needs
+  tests.
+- Tests must run without network access, DJ equipment or Raspberry Pi
+  hardware. Use synthetic packets, synthetic `export.pdb` fixtures built in
+  code, and the fake hardware back ends.
+- Type hints are required; `mypy` runs in strict mode.
+
+## Licensing of contributions
+
+Contributions are accepted under the license of the part of the repository
+they touch: GPL-3.0-or-later for software and documentation, CERN-OHL-S-2.0 for
+files under `hardware/`. New files must carry REUSE-compatible license
+information (an SPDX header or an entry in `REUSE.toml`); `reuse lint` must
+pass.
+
+New third-party dependencies must be compatible with GPL-3.0-or-later and must
+be added to [docs/licenses.md](docs/licenses.md) in the same pull request.

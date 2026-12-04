@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Project foundation: licensing (GPL-3.0-or-later for software,
+  CERN-OHL-S-2.0 for hardware), REUSE compliance, contribution guidelines,
+  code of conduct and security policy.
+- Architecture documentation, architecture decision records and roadmap.
+- Python package skeleton with smoke tests, strict type checking and CI.
+- Hardware bill of materials, wiring plan and enclosure placeholder.
+- License review of planned third-party components.
+
+[Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

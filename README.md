@@ -1,0 +1,112 @@
+# Track ID Printer
+
+A small standalone box that plugs into the network switch of a Pro DJ Link
+setup and, at the push of a button, prints a receipt with the track that is
+playing right now: title, artist, time, an optional logo and a QR code.
+
+It needs no laptop, no cloud service and no other infrastructure: one network
+cable to the DJ switch, one USB-C power supply.
+
+> **Status: early development.** Nothing works yet. This repository currently
+> contains the architecture, the project skeleton and the hardware plan. See the
+> [roadmap](docs/roadmap.md).
+
+## How it works
+
+1. The device listens to the status packets that Pro DJ Link players already
+   send on the network: which track is loaded on which player, whether it is
+   playing, which player is tempo master and, if a link-capable mixer is
+   present, which channel is on air.
+2. When the button is pressed, it decides which track is "currently playing"
+   (see [selection rule](docs/architecture.md#track-selection)).
+3. It reads title and artist from the rekordbox `export.pdb` on the player's
+   USB stick or SD card over the network, strictly read-only.
+4. It renders a receipt and prints it on a built-in 58 mm thermal printer.
+
+Details: [docs/architecture.md](docs/architecture.md) and the
+[architecture decision records](docs/adr/).
+
+## Safety promise
+
+The device must never disturb a running DJ set. This is a hard invariant, not
+a goal:
+
+- It never takes a player number. It only uses a device number above every
+  possible player number.
+- It never sends beat packets, never claims tempo master and never takes part
+  in sync.
+- It never writes to players or media. Media access is read-only, rate limited
+  and paused while a player is loading a track.
+- It never runs a DHCP server. It is a DHCP client and falls back to a
+  link-local address (169.254.0.0/16), like the players do.
+- If it does not know for sure what is playing, it prints nothing and the LED
+  ring does not breathe.
+
+Any change that weakens one of these points will not be accepted.
+
+## Supported setups
+
+| Setup | Status |
+| --- | --- |
+| Pioneer DJ / AlphaTheta players that support Pro DJ Link, playing tracks from a rekordbox USB/SD export | Target |
+| Development and testing hardware: CDJ-900NXS | Planned (milestone M3) |
+| CDJ-2000NXS2, CDJ-3000 | Planned (milestone M6, compatibility test) |
+| Link-capable mixer for on-air detection | Optional, improves the selection |
+| Tracks played from rekordbox on a laptop (Link Export), CDs, unanalysed files | Not supported |
+| Engine DJ, Traktor, Serato and other software or hardware ecosystems | Not supported |
+
+The project works with Pioneer DJ / AlphaTheta players that support Pro DJ
+Link. Brand and product names are used only to describe compatibility.
+
+## Hardware overview
+
+- Raspberry Pi Zero 2 W with an Ethernet/USB hub HAT
+- 58 mm panel-mount thermal receipt printer with TTL serial interface (ESC/POS)
+- Illuminated push button with LED ring
+- DS3231 real-time clock (correct time without internet)
+- USB-C PD trigger (9 V for the printer) and a 5 V step-down converter for the Pi
+- 3D-printed enclosure
+
+Bill of materials (about 133 EUR), wiring and enclosure: [hardware/](hardware/).
+
+## Development
+
+The whole software stack is designed to be tested without DJ equipment or a
+Raspberry Pi: recorded or synthetic packets, synthetic `export.pdb` fixtures,
+and a simulation mode that renders the receipt to a PNG file.
+
+```sh
+python -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]'
+pre-commit install
+pytest
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licensing
+
+This project uses different licenses for different parts. It is
+[REUSE](https://reuse.software/) compliant; every file carries or inherits
+its license information (see `REUSE.toml` and `LICENSES/`).
+
+| Part | License |
+| --- | --- |
+| Software (`src/`, `tests/`, tooling) and its documentation (`README.md`, `docs/` and other files outside `hardware/`) | [GPL-3.0-or-later](LICENSE) |
+| Hardware design files and hardware documentation (`hardware/`) | [CERN-OHL-S-2.0](hardware/LICENSE) |
+| `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1) | [CC-BY-4.0](LICENSES/CC-BY-4.0.txt) |
+
+The reasoning is recorded in [ADR 0002](docs/adr/0002-software-license-gpl-3.0-or-later.md)
+and [ADR 0003](docs/adr/0003-hardware-license-cern-ohl-s-2.0.md). Third-party
+components and their licenses are listed in [docs/licenses.md](docs/licenses.md).
+
+## Disclaimer
+
+This is an independent project. It is not affiliated with, endorsed by, or
+sponsored by Pioneer DJ, AlphaTheta or any other manufacturer. All trademarks
+are the property of their respective owners and are used only to describe
+compatibility. The repository contains no firmware, no software and no data
+from these manufacturers; all test fixtures are generated synthetically.
+
+The device is provided as is, without warranty. Build and use it at your own
+risk.

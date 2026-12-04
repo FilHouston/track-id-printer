@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 FilHouston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+version = 1
+
+# Default: software and its documentation.
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 FilHouston"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Hardware design files and hardware documentation.
+[[annotations]]
+path = "hardware/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 FilHouston"
+SPDX-License-Identifier = "CERN-OHL-S-2.0"
+
+# Contributor Covenant 2.1, adapted.
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+precedence = "override"
+SPDX-FileCopyrightText = "2014-2021 Coraline Ada Ehmke and Contributor Covenant contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
