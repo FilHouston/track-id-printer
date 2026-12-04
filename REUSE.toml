@@ -17,6 +17,14 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Fil Houston"
 SPDX-License-Identifier = "CERN-OHL-S-2.0"
 
+# IBM Plex Sans 3.006 (@ibm/plex-sans 1.3.6), bundled unmodified as receipt font.
+# Source: https://github.com/IBM/plex
+[[annotations]]
+path = "src/track_id_printer/ticket/fonts/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2017 IBM Corp. with Reserved Font Name \"Plex\""
+SPDX-License-Identifier = "OFL-1.1"
+
 # Contributor Covenant 2.1, adapted.
 [[annotations]]
 path = "CODE_OF_CONDUCT.md"

@@ -13,14 +13,21 @@ Legend: **Yes** – compatible; **Conditional** – compatible only in the way
 described; **No** – not compatible, not used; **Reference** – only read for
 facts, nothing copied.
 
-## Runtime dependencies (planned)
+## Runtime dependencies
 
-None of these are added yet; each is added in the milestone that needs it.
+Pillow and segno are used (receipt rendering, PNG output, QR codes) and are
+declared in `pyproject.toml`. The components below them are planned; each is
+added in the milestone that needs it.
 
 | Component | Purpose | License (SPDX) | GPL-3.0-or-later | Notes |
 | --- | --- | --- | --- | --- |
-| [Pillow](https://github.com/python-pillow/Pillow) | Receipt rendering, PNG output, logo processing | MIT-CMU | Yes | Permissive (formerly listed as HPND). |
-| [segno](https://github.com/heuer/segno) | QR code generation | BSD-3-Clause | Yes | Preferred over `qrcode`: no dependencies, clean metadata. |
+| [Pillow](https://github.com/python-pillow/Pillow) | Receipt rendering, PNG output, logo processing | MIT-CMU | Yes | Used. Permissive (formerly listed as HPND). |
+| [segno](https://github.com/heuer/segno) | QR code generation | BSD-3-Clause | Yes | Used. Preferred over `qrcode`: no dependencies, clean metadata. |
+
+### Runtime dependencies (planned)
+
+| Component | Purpose | License (SPDX) | GPL-3.0-or-later | Notes |
+| --- | --- | --- | --- | --- |
 | [qrcode](https://github.com/lincolnloop/python-qrcode) | Alternative QR code generator | BSD-3-Clause | Yes | Pulled in indirectly by python-escpos; PyPI metadata contains a stray "Proprietary" classifier, the license file is BSD-3-Clause. |
 | [pyserial](https://github.com/pyserial/pyserial) | UART to the printer | BSD-3-Clause | Yes | |
 | [python-escpos](https://github.com/python-escpos/python-escpos) | ESC/POS printer commands (optional) | MIT | Yes | Optional; the few commands needed (ADR 0012) may be implemented directly. Its own dependencies are listed below. |
@@ -47,7 +54,7 @@ None of these are added yet; each is added in the milestone that needs it.
 | setuptools | MIT | Yes |
 | pyusb (optional) | BSD-3-Clause | Yes |
 
-## Fonts (planned, bundled as data files)
+## Fonts (bundled as data files)
 
 The receipt is rendered with a bundled font (ADR 0012). Fonts are shipped as
 separate files next to the program and are not compiled into it; this is
@@ -59,7 +66,14 @@ aggregation, not a combined work. Each font keeps its own license file in
 | [DejaVu Sans](https://github.com/dejavu-fonts/dejavu-fonts) | Bitstream Vera license and Arev license (DejaVu changes are public domain) | Conditional | Free license; ship license text; modified versions must be renamed. Good Latin, Greek and Cyrillic coverage. |
 | [Inter](https://github.com/rsms/inter) / [IBM Plex](https://github.com/IBM/plex) / Noto Sans | OFL-1.1 | Conditional | The FSF lists OFL-1.1 as a free license, not as GPL-compatible; fine as a separate data file. Ship license text, do not sell the font alone, respect reserved font names. |
 
-The font choice is made in M1 based on glyph coverage at 384 dots width.
+Chosen: **IBM Plex Sans** 3.006 (Regular and Bold, static TTF, 208 KB and
+207 KB; npm package `@ibm/plex-sans` 1.3.6), taken unmodified from
+<https://github.com/IBM/plex> (`packages/plex-sans/fonts/complete/ttf/`).
+Copyright 2017 IBM Corp. with Reserved Font Name "Plex", OFL-1.1. The files
+are not modified or renamed, which respects the Reserved Font Name. They live
+in `src/track_id_printer/ticket/fonts/` together with the upstream license
+file and are annotated in `REUSE.toml`. Latin, Greek and Cyrillic are
+covered; CJK is not, so such characters print as the font's fallback glyph.
 
 ## System components (separate programs)
 

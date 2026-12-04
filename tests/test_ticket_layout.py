@@ -1,0 +1,399 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Tests for the receipt renderer. Structural checks only: FreeType output differs per machine."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import datetime
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+import pytest
+from PIL import Image, ImageDraw
+
+from track_id_printer.ticket import (
+    PAPER_58MM_DOTS,
+    PAPER_80MM_DOTS,
+    LogoMode,
+    QrMode,
+    QrSize,
+    ReceiptContent,
+    ReceiptLayout,
+    ReceiptTrack,
+    TrackField,
+    build_qr_url,
+    fill_text_placeholders,
+    prepare_logo,
+    render_receipt,
+)
+from track_id_printer.ticket.layout import load_font, wrap_text
+
+NOW = datetime(2026, 12, 4, 23, 5, 9)
+TRACK = ReceiptTrack(title="Strobe", artist="Example Artist", is_master=True)
+OTHER = ReceiptTrack(title="Second Track", artist="Another Artist")
+LONG_TITLE = "An Extremely Long Track Title That Keeps Going " * 6
+
+
+def content(*tracks: ReceiptTrack, event: str = "") -> ReceiptContent:
+    return ReceiptContent(tracks=tracks, printed_at=NOW, event_name=event)
+
+
+def height(layout: ReceiptLayout, receipt: ReceiptContent) -> int:
+    return render_receipt(receipt, layout).height
+
+
+def dark_pixels(image: Image.Image) -> int:
+    return sum(1 for value in image.convert("L").tobytes() if value == 0)
+
+
+def make_gradient_logo(mode: str = "RGB") -> Image.Image:
+    logo = Image.new("RGB", (200, 100), "white")
+    draw = ImageDraw.Draw(logo)
+    for x in range(200):
+        shade = round(x * 255 / 199)
+        draw.line((x, 0, x, 99), fill=(shade, shade, shade))
+    return logo.convert(mode)
+
+
+def test_default_layout_is_one_bit_and_as_wide_as_the_paper() -> None:
+    image = render_receipt(content(TRACK), ReceiptLayout())
+    assert image.mode == "1"
+    assert image.width == PAPER_58MM_DOTS
+    assert dark_pixels(image) > 0
+    assert image.getpixel((0, 0)) == 255
+
+
+@pytest.mark.parametrize("width", [PAPER_58MM_DOTS, PAPER_80MM_DOTS])
+def test_width_matches_paper(width: int) -> None:
+    image = render_receipt(content(TRACK, OTHER), ReceiptLayout(paper_width_dots=width))
+    assert image.mode == "1"
+    assert image.width == width
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"paper_width_dots": 100},
+        {"paper_width_dots": 0},
+        {"logo_width_percent": 0},
+        {"logo_width_percent": 101},
+        {"logo_threshold": 256},
+        {"title_size": 2},
+        {"margin": -1},
+        {"margin": 400},
+    ],
+)
+def test_invalid_layout_is_rejected(kwargs: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match=r"must|too large"):
+        ReceiptLayout(**kwargs)
+
+
+def test_height_grows_with_more_tracks() -> None:
+    layout = ReceiptLayout()
+    one = height(layout, content(TRACK))
+    two = height(layout, content(TRACK, OTHER))
+    three = height(layout, content(TRACK, OTHER, OTHER))
+    assert one < two < three
+
+
+def test_height_grows_with_header_lines() -> None:
+    receipt = content(TRACK)
+    plain = height(ReceiptLayout(), receipt)
+    one_line = height(ReceiptLayout(header_text="Hello"), receipt)
+    two_lines = height(ReceiptLayout(header_text="Hello\nWorld"), receipt)
+    assert plain < one_line < two_lines
+
+
+def test_footer_adds_height() -> None:
+    receipt = content(TRACK)
+    assert height(ReceiptLayout(footer_text="Thanks"), receipt) > height(ReceiptLayout(), receipt)
+
+
+def test_long_title_wraps_and_is_limited_to_three_lines() -> None:
+    layout = ReceiptLayout()
+    short = height(layout, content(ReceiptTrack(title="Short", artist="A")))
+    medium = height(layout, content(ReceiptTrack(title="Wrap me please " * 4, artist="A")))
+    huge = height(layout, content(ReceiptTrack(title=LONG_TITLE, artist="A")))
+    huger = height(layout, content(ReceiptTrack(title=LONG_TITLE * 3, artist="A")))
+    assert short < medium
+    assert medium <= huge
+    assert huge == huger
+
+
+def test_wrap_text_measures_pixels_and_truncates_with_ellipsis() -> None:
+    font = load_font(28, bold=True)
+    width = PAPER_58MM_DOTS - 24
+    lines = wrap_text(LONG_TITLE, font, width, max_lines=3)
+    assert len(lines) == 3
+    assert lines[-1].endswith("…")
+    assert all(font.getlength(line) <= width for line in lines)
+    assert len(wrap_text(LONG_TITLE, font, width)) > 3
+
+
+def test_wrap_text_breaks_words_wider_than_a_line() -> None:
+    font = load_font(28)
+    lines = wrap_text("W" * 80, font, 200)
+    assert len(lines) > 1
+    assert all(font.getlength(line) <= 200 for line in lines)
+
+
+def test_wrap_text_keeps_paragraphs() -> None:
+    font = load_font(18)
+    assert wrap_text("one\n\ntwo", font, 300) == ["one", "", "two"]
+
+
+def test_master_mark_only_with_more_than_one_track() -> None:
+    layout = ReceiptLayout()
+    plain = replace(TRACK, is_master=False)
+    assert height(layout, content(TRACK)) == height(layout, content(plain))
+    assert height(layout, content(TRACK, OTHER)) > height(layout, content(plain, OTHER))
+    off = replace(layout, master_mark=False)
+    assert height(off, content(TRACK, OTHER)) == height(off, content(plain, OTHER))
+
+
+def test_optional_fields_are_shown_only_when_selected_and_known() -> None:
+    full = replace(
+        TRACK, album="Album", label="Label", genre="Techno", bpm=128.0, key="8A", year=2020
+    )
+    none_selected = ReceiptLayout()
+    all_selected = ReceiptLayout(fields=frozenset(TrackField))
+    assert height(none_selected, content(full)) == height(none_selected, content(TRACK))
+    assert height(all_selected, content(TRACK)) == height(none_selected, content(TRACK))
+    assert height(all_selected, content(full)) > height(none_selected, content(full))
+    only_bpm = ReceiptLayout(fields=frozenset({TrackField.BPM}))
+    assert height(only_bpm, content(full)) < height(all_selected, content(full))
+
+
+def test_qr_code_changes_height() -> None:
+    receipt = content(TRACK)
+    off = height(ReceiptLayout(), receipt)
+    fixed = ReceiptLayout(qr_mode=QrMode.FIXED, qr_url="https://example.org/x", qr_show_url=False)
+    with_qr = height(fixed, receipt)
+    with_url = height(replace(fixed, qr_show_url=True), receipt)
+    assert off < with_qr < with_url
+
+
+@pytest.mark.parametrize("length", [3000, 10000])
+def test_qr_code_that_does_not_fit_is_omitted(length: int) -> None:
+    receipt = content(TRACK)
+    base = height(ReceiptLayout(), receipt)
+    huge = ReceiptLayout(
+        qr_mode=QrMode.FIXED, qr_url="https://example.org/" + "x" * length, qr_show_url=False
+    )
+    image = render_receipt(receipt, huge)
+    assert image.width == PAPER_58MM_DOTS
+    assert image.height == base
+
+
+def test_long_qr_code_on_narrow_paper_is_omitted_not_clipped() -> None:
+    receipt = content(TRACK)
+    narrow = ReceiptLayout(paper_width_dots=128)
+    base = height(narrow, receipt)
+    layout = replace(
+        narrow, qr_mode=QrMode.FIXED, qr_url="https://example.org/" + "z" * 400, qr_show_url=False
+    )
+    image = render_receipt(receipt, layout)
+    assert image.width == 128
+    assert image.height == base
+
+
+def test_qr_code_never_exceeds_inner_width() -> None:
+    url = "https://example.org/" + "y" * 200
+    for size in QrSize:
+        layout = ReceiptLayout(qr_mode=QrMode.FIXED, qr_url=url, qr_size=size, qr_show_url=False)
+        image = render_receipt(content(TRACK), layout)
+        assert image.width == PAPER_58MM_DOTS
+        assert image.height > height(ReceiptLayout(), content(TRACK))
+
+
+def test_qr_size_changes_height() -> None:
+    base = ReceiptLayout(qr_mode=QrMode.FIXED, qr_url="https://example.org", qr_show_url=False)
+    sizes = [height(replace(base, qr_size=size), content(TRACK)) for size in QrSize]
+    assert sizes == sorted(sizes)
+    assert sizes[0] < sizes[-1]
+
+
+def test_qr_modes_without_target_print_nothing() -> None:
+    receipt = content(TRACK)
+    base = height(ReceiptLayout(), receipt)
+    assert height(ReceiptLayout(qr_mode=QrMode.FIXED, qr_url=""), receipt) == base
+    assert height(ReceiptLayout(qr_mode=QrMode.OFF, qr_url="https://example.org"), receipt) == base
+    template = ReceiptLayout(qr_mode=QrMode.TEMPLATE, qr_url="https://example.org/?q={title}")
+    assert height(template, content()) == height(ReceiptLayout(), content())
+
+
+@pytest.mark.parametrize(
+    ("template", "expected"),
+    [
+        ("https://x.example/s?q={artist}", "https://x.example/s?q=AC%2FDC%20%26%20Friends"),
+        (
+            "https://x.example/{artist}/{title}",
+            "https://x.example/AC%2FDC%20%26%20Friends/Hell%27s%20Bells",
+        ),
+        ("https://x.example/?a={album}&l={label}", "https://x.example/?a=Back%20in%20Black&l="),
+        ("https://x.example/{unknown}/{genre}", "https://x.example/{unknown}/{genre}"),
+        ("https://x.example/{title.__class__}", "https://x.example/{title.__class__}"),
+    ],
+)
+def test_qr_template_url_encodes_values(template: str, expected: str) -> None:
+    track = ReceiptTrack(
+        title="Hell's Bells", artist="AC/DC & Friends", album="Back in Black", genre="Rock"
+    )
+    layout = ReceiptLayout(qr_mode=QrMode.TEMPLATE, qr_url=template)
+    assert build_qr_url(layout, (track,)) == expected
+
+
+def test_qr_template_uses_first_track_and_fixed_url_is_unchanged() -> None:
+    layout = ReceiptLayout(qr_mode=QrMode.TEMPLATE, qr_url="https://x.example/?q={title}")
+    assert build_qr_url(layout, (TRACK, OTHER)) == "https://x.example/?q=Strobe"
+    fixed = ReceiptLayout(qr_mode=QrMode.FIXED, qr_url="https://x.example/{title}")
+    assert build_qr_url(fixed, (TRACK,)) == "https://x.example/{title}"
+
+
+@pytest.mark.parametrize(
+    ("template", "expected"),
+    [
+        ("{event} on {date} at {time}", "Night on 2026-12-04 at 23:05"),
+        ("{unknown} {0} {}", "{unknown} {0} {}"),
+        ("{event.__class__} {date!r} {date:>20}", "{event.__class__} {date!r} {date:>20}"),
+        ("{{date}}", "{2026-12-04}"),
+        ("no placeholders", "no placeholders"),
+    ],
+)
+def test_text_placeholders_are_substituted_safely(template: str, expected: str) -> None:
+    values = {"date": "2026-12-04", "time": "23:05", "event": "Night"}
+    assert fill_text_placeholders(template, values) == expected
+
+
+def test_placeholders_in_header_are_expanded_when_rendering() -> None:
+    receipt = content(TRACK, event="E " * 80)
+    unknown = height(ReceiptLayout(header_text="{unknown}"), receipt)
+    expanded = height(ReceiptLayout(header_text="{event}"), receipt)
+    assert expanded > unknown
+
+
+def test_date_and_clock_formats_do_not_crash() -> None:
+    receipt = content(TRACK)
+    base = ReceiptLayout(header_text="{date} {time}")
+    for layout in (
+        replace(base, clock_24h=False, date_format="%d.%m.%Y"),
+        replace(base, date_format="%Q %"),
+        replace(base, date_format=""),
+    ):
+        assert render_receipt(receipt, layout).mode == "1"
+
+
+@pytest.mark.parametrize("logo_mode", list(LogoMode))
+@pytest.mark.parametrize("invert", [False, True])
+@pytest.mark.parametrize("source_mode", ["RGB", "L", "RGBA", "P", "1"])
+def test_prepare_logo_returns_one_bit_of_requested_width(
+    logo_mode: LogoMode, invert: bool, source_mode: str
+) -> None:
+    result = prepare_logo(make_gradient_logo(source_mode), width=120, mode=logo_mode, invert=invert)
+    assert result.mode == "1"
+    assert result.width == 120
+    assert result.height == 60
+
+
+def test_logo_threshold_and_invert_move_black_and_white() -> None:
+    logo = make_gradient_logo()
+    normal = prepare_logo(logo, width=100, threshold=128)
+    inverted = prepare_logo(logo, width=100, threshold=128, invert=True)
+    low = prepare_logo(logo, width=100, threshold=30)
+    assert normal.getpixel((5, 5)) == 0
+    assert normal.getpixel((95, 5)) == 255
+    assert inverted.getpixel((5, 5)) == 255
+    assert inverted.getpixel((95, 5)) == 0
+    assert dark_pixels(low) < dark_pixels(normal)
+
+
+def test_dither_produces_mixed_pixels_where_threshold_does_not() -> None:
+    grey = Image.new("L", (64, 64), 168)
+    dithered = prepare_logo(grey, width=64, mode=LogoMode.DITHER)
+    thresholded = prepare_logo(grey, width=64, mode=LogoMode.THRESHOLD)
+    assert 0 < dark_pixels(dithered) < 64 * 64
+    assert dark_pixels(thresholded) == 0
+
+
+def test_transparent_logo_background_is_white() -> None:
+    logo = Image.new("RGBA", (50, 50), (0, 0, 0, 0))
+    assert dark_pixels(prepare_logo(logo, width=50)) == 0
+
+
+@pytest.mark.parametrize("percent", [10, 60, 100])
+def test_logo_in_receipt_keeps_paper_width_and_adds_height(percent: int) -> None:
+    receipt = content(TRACK)
+    layout = ReceiptLayout(logo=make_gradient_logo(), logo_width_percent=percent)
+    image = render_receipt(receipt, layout)
+    assert image.mode == "1"
+    assert image.width == PAPER_58MM_DOTS
+    assert image.height > height(ReceiptLayout(), receipt)
+
+
+def test_larger_logo_percentage_is_taller() -> None:
+    receipt = content(TRACK)
+    logo = make_gradient_logo()
+    small = height(ReceiptLayout(logo=logo, logo_width_percent=20), receipt)
+    large = height(ReceiptLayout(logo=logo, logo_width_percent=80), receipt)
+    assert small < large
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Καλημέρα κόσμε",
+        "Привет, мир",
+        "日本語のタイトル",
+        "Emoji \U0001f600 and ​zero width",
+        "Tab\tand\x00control\x07chars",
+        "",
+    ],
+)
+def test_non_latin_and_odd_titles_do_not_crash(title: str) -> None:
+    track = ReceiptTrack(title=title, artist=title, album=title)
+    layout = ReceiptLayout(
+        fields=frozenset(TrackField),
+        header_text=title,
+        footer_text=title,
+        qr_mode=QrMode.TEMPLATE,
+        qr_url="https://x.example/?q={title}",
+    )
+    image = render_receipt(content(track, track, event=title), layout)
+    assert image.mode == "1"
+    assert image.width == PAPER_58MM_DOTS
+
+
+@pytest.mark.parametrize("text", ["Привет", "Καλημέρα"])
+def test_bundled_font_covers_greek_and_cyrillic(text: str) -> None:
+    font = load_font(28)
+    missing = bytes(font.getmask("\U0010ffff"))
+    for char in text:
+        assert bytes(font.getmask(char)) != missing
+
+
+def test_package_data_contains_both_fonts_and_license() -> None:
+    fonts = resources.files("track_id_printer.ticket") / "fonts"
+    assert (fonts / "IBMPlexSans-Regular.ttf").is_file()
+    assert (fonts / "IBMPlexSans-Bold.ttf").is_file()
+    assert (fonts / "IBM-Plex-LICENSE.txt").is_file()
+
+
+def test_example_receipt_can_be_written_and_reopened(tmp_path: Path) -> None:
+    track = replace(TRACK, album="Album", bpm=128.0, key="8A", year=2020)
+    layout = ReceiptLayout(
+        logo=make_gradient_logo(),
+        header_text="{event}\n{date}",
+        footer_text="Thank you",
+        fields=frozenset(TrackField),
+        qr_mode=QrMode.TEMPLATE,
+        qr_url="https://example.org/search?q={artist}+{title}",
+    )
+    image = render_receipt(content(track, OTHER, event="Test Night"), layout)
+    path = tmp_path / "example.png"
+    image.save(path)
+    with Image.open(path) as reopened:
+        assert reopened.size == image.size
+        assert reopened.mode == "1"
