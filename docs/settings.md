@@ -92,6 +92,29 @@ Read-only information for troubleshooting on site:
 - Printer status (connected, paper), last receipts with time.
 - Software version, uptime, network state.
 
+## Limits and storage
+
+Validation is implemented in `src/track_id_printer/settings/schema.py`.
+Limits that the tables above do not state:
+
+- Rate limit: 1–60 receipts per minute.
+- Print density: heating time 3–255 and heating dots 1–255, set together.
+- Language of fixed labels: English or German.
+- Known Wi-Fi networks: at most 16, priority 0–100 (higher wins); password
+  empty (open network) or 8–63 characters.
+- Access point name 1–32 characters; access point password 12–63 printable
+  ASCII characters; admin password 10–128 characters, stored only as a salted
+  scrypt hash.
+- Profiles: at most 20, names 1–40 characters; font sizes 6–64.
+- Wi-Fi country: two-letter ISO 3166 code.
+- Uploads: logo (PNG or JPEG) up to 1 MiB, font (TTF or OTF) up to 2 MiB, all
+  assets together up to 6 MiB.
+
+Settings are stored as JSON with a schema version (`{"schema_version": 1,
+"settings": {…}}`), file mode 0600. An export contains everything except
+passwords; on import, passwords of networks that are already known are kept,
+and nothing is written unless the whole import is valid.
+
 ## Fixed, not configurable
 
 These follow from the [invariants](architecture.md#invariants) and are

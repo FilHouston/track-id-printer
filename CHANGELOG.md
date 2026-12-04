@@ -54,5 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Wi-Fi state machine for configuration (known networks, time-limited access
   point, long press), NetworkManager adapter and firewall rules that keep Wi-Fi
   and the DJ network apart.
+- Settings storage: validated schema for all settings, atomic JSON storage with
+  schema migration, password hashing, export and import.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
