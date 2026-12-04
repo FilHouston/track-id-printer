@@ -10,7 +10,10 @@ the image: Raspberry Pi OS Bookworm, 64-bit ARM, CPython 3.11, glibc 2.36
 install it with ``--no-index --no-deps``, so nothing may be missing and nothing
 may need a compiler.
 
-Usage: check-wheelhouse.py WHEELHOUSE
+Usage: check-wheelhouse.py WHEELHOUSE [LOCK]
+
+With LOCK (``requirements/device.txt``) the dependency wheels must also be
+exactly the pinned versions: none missing, none extra.
 
 Standard library only, so it runs before the package is installed.
 """
@@ -39,6 +42,7 @@ _WHEEL: Final = re.compile(
     r"^(?P<name>[A-Za-z0-9_.]+)-(?P<version>[^-]+)(?:-(?P<build>\d[^-]*))?"
     r"-(?P<python>[^-]+)-(?P<abi>[^-]+)-(?P<platform>[^-]+)\.whl$"
 )
+_PIN: Final = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)", re.MULTILINE)
 _MANYLINUX: Final = re.compile(rf"^manylinux_2_(\d+)_{MACHINE}$")
 _LEGACY_MANYLINUX: Final = {
     f"manylinux2014_{MACHINE}": 17,
@@ -89,7 +93,40 @@ def wheel_problem(filename: str) -> str | None:
     )
 
 
-def check_wheelhouse(directory: Path) -> list[str]:
+def _normalise(name: str) -> str:
+    """Project name as it appears in a wheel file name (PEP 427, PEP 503)."""
+    return re.sub(r"[-_.]+", "_", name).lower()
+
+
+def lock_pins(text: str) -> dict[str, str]:
+    """Return ``{normalised name: version}`` of the ``name==version`` lines of a lock file."""
+    return {_normalise(name): version for name, version in _PIN.findall(text)}
+
+
+def lock_problems(wheels: list[str], pins: dict[str, str]) -> list[str]:
+    """Compare the dependency wheels with the pinned versions."""
+    found: dict[str, str] = {}
+    for filename in wheels:
+        match = _WHEEL.fullmatch(filename)
+        if match is None:
+            continue
+        name = _normalise(match.group("name"))
+        if name != APPLICATION:
+            found[name] = match.group("version")
+    problems = [
+        f"{name}=={version} is pinned but missing"
+        for name, version in sorted(pins.items())
+        if found.get(name) != version
+    ]
+    problems += [
+        f"{name}=={version} is not pinned in the lock file"
+        for name, version in sorted(found.items())
+        if pins.get(name) != version
+    ]
+    return problems
+
+
+def check_wheelhouse(directory: Path, lock: Path | None = None) -> list[str]:
     """Return the problems of the wheelhouse ``directory``; empty means it fits."""
     if not directory.is_dir():
         return [f"{directory}: not a directory"]
@@ -100,15 +137,18 @@ def check_wheelhouse(directory: Path) -> list[str]:
     applications = [name for name in wheels if name.lower().startswith(f"{APPLICATION}-")]
     if len(applications) != 1:
         problems.append(f"expected exactly one {APPLICATION} wheel, found {len(applications)}")
+    if lock is not None:
+        problems += lock_problems(wheels, lock_pins(lock.read_text(encoding="utf-8")))
     return problems
 
 
 def main(argv: list[str]) -> int:
     """Check the wheelhouse named in ``argv`` and print the result."""
-    if len(argv) != 2:
-        print(f"usage: {argv[0]} WHEELHOUSE", file=sys.stderr)
+    if len(argv) not in (2, 3):
+        print(f"usage: {argv[0]} WHEELHOUSE [LOCK]", file=sys.stderr)
         return 2
-    problems = check_wheelhouse(Path(argv[1]))
+    lock = Path(argv[2]) if len(argv) == 3 else None
+    problems = check_wheelhouse(Path(argv[1]), lock)
     for problem in problems:
         print(f"error: {problem}", file=sys.stderr)
     if problems:

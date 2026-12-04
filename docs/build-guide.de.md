@@ -379,7 +379,8 @@ jedem anderen Rechner startet es pip im öffentlichen Container-Image
 `python:3.11-slim-bookworm` für ARM (Docker mit `qemu-user-static`, siehe
 [Werkzeug](#werkzeug)). Das Ergebnis landet in `build/wheelhouse/` und wird
 automatisch geprüft: Jedes Wheel muss zum Image passen, und das Wheel der
-Anwendung muss genau einmal vorhanden sein.
+Anwendung muss genau einmal vorhanden sein. Die Abhängigkeiten sind genau die
+Versionen aus `requirements/device.txt`, geprüft gegen ihre Prüfsummen.
 
 Alternativ lädst du das Artefakt `wheelhouse-aarch64-cp311` des letzten
 erfolgreichen Laufs des

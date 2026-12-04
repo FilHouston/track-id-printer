@@ -25,6 +25,20 @@ running DJ set. Changes that weaken an invariant will not be merged.
   data — replace them with synthetic ones).
 - No secrets, no addresses from your private network, no personal data.
 
+## Runtime dependencies
+
+The device installs its dependencies from the lock file
+`requirements/device.txt` (exact versions with hashes). When you add, remove or
+change a runtime dependency in `pyproject.toml`, make the same change in
+`requirements/device.in` and regenerate the lock file with Python 3.11:
+
+```sh
+pip-compile --generate-hashes --strip-extras --allow-unsafe \
+    --output-file=requirements/device.txt requirements/device.in
+```
+
+The tests fail if the three files disagree.
+
 ## Workflow
 
 1. Open an issue first for anything larger than a small fix, so we can agree on

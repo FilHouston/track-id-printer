@@ -53,6 +53,7 @@ def test_unfitting_wheels(filename: str, reason: str) -> None:
 
 
 def _wheelhouse(tmp_path: Path, *names: str) -> Path:
+    tmp_path.mkdir(parents=True, exist_ok=True)
     for name in names:
         (tmp_path / name).write_bytes(b"")
     return tmp_path
@@ -90,3 +91,53 @@ def test_missing_directory(tmp_path: Path) -> None:
 
 def test_usage() -> None:
     assert check.main(["check-wheelhouse.py"]) == 2
+
+
+LOCK = """\
+blinker==1.9.0 \\
+    --hash=sha256:00
+flask==3.1.3 \\
+    --hash=sha256:00
+markupsafe==3.0.4 \\
+    --hash=sha256:00
+"""
+
+
+def test_lock_pins() -> None:
+    assert check.lock_pins(LOCK) == {
+        "blinker": "1.9.0",
+        "flask": "3.1.3",
+        "markupsafe": "3.0.4",
+    }
+
+
+def test_wheelhouse_matches_lock(tmp_path: Path) -> None:
+    directory = _wheelhouse(
+        tmp_path / "wheels",
+        APP,
+        "blinker-1.9.0-py3-none-any.whl",
+        "flask-3.1.3-py3-none-any.whl",
+        "MarkupSafe-3.0.4-cp311-cp311-manylinux_2_17_aarch64.whl",
+    )
+    lock = tmp_path / "device.txt"
+    lock.write_text(LOCK)
+    assert check.check_wheelhouse(directory, lock) == []
+    assert check.main(["check-wheelhouse.py", str(directory), str(lock)]) == 0
+
+
+def test_wheelhouse_differs_from_lock(tmp_path: Path) -> None:
+    directory = _wheelhouse(
+        tmp_path / "wheels",
+        APP,
+        "flask-3.1.2-py3-none-any.whl",
+        "markupsafe-3.0.4-cp311-cp311-manylinux_2_17_aarch64.whl",
+        "six-1.17.0-py2.py3-none-any.whl",
+    )
+    lock = tmp_path / "device.txt"
+    lock.write_text(LOCK)
+    assert check.check_wheelhouse(directory, lock) == [
+        "blinker==1.9.0 is pinned but missing",
+        "flask==3.1.3 is pinned but missing",
+        "flask==3.1.2 is not pinned in the lock file",
+        "six==1.17.0 is not pinned in the lock file",
+    ]

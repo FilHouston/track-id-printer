@@ -309,10 +309,20 @@ image/scripts/build-wheelhouse.sh            # result in build/wheelhouse
 On a 64-bit ARM host with Python 3.11 pip runs directly; on any other host it
 runs in the public container image `python:3.11-slim-bookworm` for
 `linux/arm64` (Docker, plus `qemu-user-static` with binfmt support on a non-ARM
-host). `gpiozero` and `lgpio` are left out because the image provides them.
-`check-wheelhouse.py` then checks every wheel against the image: CPython 3.11,
+host). The dependencies are exactly the versions pinned in
+`requirements/device.txt`, verified against their SHA-256 hashes and taken only
+as ready-built wheels, so two builds of the same commit contain the same
+dependency files; the application wheel is built from the checkout. `gpiozero`
+and `lgpio` are left out because the image provides them.
+`check-wheelhouse.py` then checks every wheel against the image (CPython 3.11,
 `aarch64`, glibc 2.36 at most, nothing that the image provides, exactly one
-application wheel. The same wheels go into an update bundle
+application wheel) and against the lock file (every pinned version present,
+nothing else).
+
+`requirements/device.in` lists the runtime dependencies of `pyproject.toml`
+(a test keeps both equal); `requirements/device.txt` is generated from it with
+pip-compile under Python 3.11, the command is in its header. Dependabot updates
+it like any pip-compile file. The same wheels go into an update bundle
 (`track-id-printer-bundle build`).
 
 The workflow `.github/workflows/wheelhouse.yml` builds the wheelhouse on a

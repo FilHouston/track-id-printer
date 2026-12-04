@@ -29,7 +29,8 @@ classifiers = [
   "Typing :: Typed",
 ]
 # Runtime dependencies are added together with the code that needs them.
-# Every addition must be listed in docs/licenses.md first.
+# Every addition must be listed in docs/licenses.md first, and the same list
+# goes into requirements/device.in (then regenerate requirements/device.txt).
 dependencies = [
   "Flask>=3.1",
   "Pillow>=11.0",

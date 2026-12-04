@@ -378,7 +378,8 @@ other computer it runs pip in the public container image
 `python:3.11-slim-bookworm` for ARM (Docker with `qemu-user-static`, see
 [tools](#tools)). The result lands in `build/wheelhouse/` and is checked
 automatically: every wheel must fit the image, and the application wheel must
-be there exactly once.
+be there exactly once. The dependencies are the exact versions of
+`requirements/device.txt`, checked against their hashes.
 
 Alternatively, download the artifact `wheelhouse-aarch64-cp311` of the latest
 successful run of the

@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Runtime dependencies of the device, the same as [project] dependencies in
+# pyproject.toml (tests/test_device_requirements.py keeps both in sync).
+# gpiozero and lgpio are not listed: the image provides them as packages.
+#
+# device.txt pins them with hashes for the wheelhouse
+# (image/scripts/build-wheelhouse.sh). Regenerate it with Python 3.11, the
+# system Python of the image:
+#
+#   pip-compile --generate-hashes --strip-extras --allow-unsafe \
+#       --output-file=requirements/device.txt requirements/device.in
+
+Flask>=3.1
+Pillow>=11.0
+pyserial>=3.5
+segno>=1.6
+waitress>=3.0
