@@ -80,7 +80,7 @@ hardware.
   generated file. `tests/test_image_firewall.py` checks that the generated files
   equal the Python output.
 - **Service.** `track-id-printer.service` runs
-  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --settings /data/settings/settings.json --assets /data/settings/assets`
+  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
   as user `tip`.
 - **Boot guard** (ADR 0015). `boot-guard.py`, standard library only, on the
   read-only root, with the units `tip-boot-guard.service` (decides before the
