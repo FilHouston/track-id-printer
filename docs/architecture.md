@@ -177,6 +177,9 @@ The LED ring breathes exactly when the selection is non-empty, so the light
 always tells the truth about what a press would do. After a print the button
 rests for 10 seconds.
 
+Optionally, a double press prints a tracklist of the last played tracks; see
+[settings.md](settings.md#tracklist-receipt).
+
 Why not simply "the master"? A track that has been mixed out often keeps
 playing until its end and keeps the tempo-master flag; it would be exactly the
 track the guest is not hearing.
