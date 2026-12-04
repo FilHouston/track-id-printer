@@ -28,6 +28,10 @@ Group=tip
 SupplementaryGroups=gpio dialout i2c
 ExecStart=/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets
 Restart=on-failure
+# The web interface's "restart" ends the process with exit code 75
+# (EXIT_RESTART in service.py). That is a failure for Restart=on-failure anyway;
+# listing it keeps the restart even if Restart= is ever changed.
+RestartForceExitStatus=75
 RestartSec=2
 TimeoutStopSec=10
 

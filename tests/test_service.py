@@ -236,7 +236,9 @@ def build_harness(
             harness_options,
             clock=clock,
             wall_clock=lambda: WALL,
-            hardware_factory=lambda _settings: Hardware(button, led, fake_rtc, closer),
+            hardware_factory=lambda _settings: Hardware(
+                button, led, fake_rtc, closer, button.fake.recogniser
+            ),
             printer=PngPrinter(png_dir, clock=lambda: datetime(2026, 1, 1, tzinfo=UTC)),
             wifi_manager=fake_wifi,
             fetcher=_fetcher(server, clock),

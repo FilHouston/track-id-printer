@@ -192,6 +192,16 @@ class WifiStateMachine:
         """When the open access point closes, or ``None`` if it is not open."""
         return self._ap_deadline if self._state is WifiState.ACCESS_POINT else None
 
+    def update_config(self, config: WifiConfig) -> None:
+        """Use a new configuration for later decisions (settings reload).
+
+        Nothing that already happened is undone: an open access point keeps its
+        name, password and deadline until it is opened again, and a connection
+        in progress continues; known networks, the window length and the
+        access point credentials apply to the next scan, connect or opening.
+        """
+        self._config = config
+
     def start(self, now: float) -> list[WifiAction]:
         """Power-up: scan for known networks, or open the access point if there are none."""
         if self._state is not WifiState.OFF:

@@ -95,6 +95,8 @@ class WifiStatus:
     """A :class:`~track_id_printer.network.wifi.WifiState` value, or ``disabled``."""
     access_point_ssid: str | None = None
     access_point_remaining_s: float | None = None
+    web_url: str | None = None
+    """Where the web interface is reachable right now, or ``None`` if it is not served."""
 
 
 @dataclass(frozen=True, slots=True)

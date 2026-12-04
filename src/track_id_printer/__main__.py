@@ -26,6 +26,7 @@ from track_id_printer.hardware.button import Gesture
 from track_id_printer.selfcheck import run_self_check
 from track_id_printer.service import (
     DEFAULT_SETTINGS_PATH,
+    EXIT_RESTART,
     DeviceService,
     PrinterKind,
     ServiceOptions,
@@ -123,9 +124,22 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--fake-hardware",
         action="store_true",
-        help="no GPIO, RTC or Wi-Fi; stdin: Enter = press, d = double press, l = long press",
+        help="no GPIO, RTC or real Wi-Fi (the web interface is served on 127.0.0.1); "
+        "stdin: Enter = press, d = double press, l = long press",
     )
     run.add_argument("--no-wifi", action="store_true", help="do not manage Wi-Fi")
+    run.add_argument(
+        "--no-web",
+        action="store_true",
+        help="do not serve the web interface (it is otherwise served on the Wi-Fi address only)",
+    )
+    run.add_argument(
+        "--web-port",
+        type=int,
+        default=None,
+        metavar="PORT",
+        help="port of the web interface (default: 80, or 8080 with --fake-hardware)",
+    )
     run.add_argument(
         "--interface",
         default=None,
@@ -223,6 +237,8 @@ def _run(args: argparse.Namespace) -> int:
         interface=args.interface,
         remount_data=args.remount_data,
         set_host_name=args.set_host_name,
+        web=not args.no_web,
+        web_port=args.web_port,
     )
     report = _noop
     if args.health_dir is not None:
@@ -239,7 +255,8 @@ def _run(args: argparse.Namespace) -> int:
     except Exception:
         logging.getLogger(__name__).exception("the service failed")
         return EXIT_FAILURE
-    return 0
+    # A requested restart (web interface) ends with a code that systemd restarts on.
+    return EXIT_RESTART if service.restart_requested else 0
 
 
 def _feed_gestures(service: DeviceService) -> None:

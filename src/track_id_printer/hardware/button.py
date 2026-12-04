@@ -70,6 +70,15 @@ class GestureRecogniser:
         self._single_due_t: float | None = None  # When a pending single becomes final.
 
     @property
+    def double_press_enabled(self) -> bool:
+        """Whether a second press is waited for; changeable while running (settings reload)."""
+        return self._double_enabled
+
+    @double_press_enabled.setter
+    def double_press_enabled(self, enabled: bool) -> None:
+        self._double_enabled = enabled
+
+    @property
     def pressed(self) -> bool:
         """Whether the button is currently held (after debouncing)."""
         return self._pressed

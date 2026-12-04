@@ -12,9 +12,10 @@ from pathlib import Path
 
 import pytest
 
+from track_id_printer import __main__ as cli
 from track_id_printer.__main__ import JournalFormatter, build_parser, main
 from track_id_printer.selfcheck import run_self_check
-from track_id_printer.service import DEFAULT_SETTINGS_PATH
+from track_id_printer.service import DEFAULT_SETTINGS_PATH, EXIT_RESTART, ServiceOptions
 
 
 def test_run_options() -> None:
@@ -58,6 +59,51 @@ def test_run_defaults() -> None:
     assert not args.no_wifi
     assert not args.remount_data
     assert not args.set_host_name
+
+
+def test_web_options() -> None:
+    args = build_parser().parse_args(["run", "--web-port", "8081"])
+    assert args.web_port == 8081
+    assert not args.no_web
+    assert build_parser().parse_args(["run", "--no-web"]).no_web
+    defaults = build_parser().parse_args(["run"])
+    assert defaults.web_port is None
+    assert not defaults.no_web
+
+
+def test_web_options_reach_the_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[ServiceOptions] = []
+
+    class Recorder:
+        restart_requested = False
+
+        def __init__(self, options: ServiceOptions, **_kwargs: object) -> None:
+            seen.append(options)
+
+        async def run(self) -> None:
+            return None
+
+    monkeypatch.setattr(cli, "DeviceService", Recorder)
+    monkeypatch.setattr(cli, "configure_logging", lambda: None)
+    assert main(["run", "--web-port", "8081"]) == 0
+    assert main(["run", "--no-web"]) == 0
+    assert (seen[0].web, seen[0].web_port_number) == (True, 8081)
+    assert seen[1].web is False
+
+
+def test_a_requested_restart_exits_with_the_restart_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Restarting:
+        restart_requested = True
+
+        def __init__(self, options: ServiceOptions, **_kwargs: object) -> None:
+            pass
+
+        async def run(self) -> None:
+            return None
+
+    monkeypatch.setattr(cli, "DeviceService", Restarting)
+    monkeypatch.setattr(cli, "configure_logging", lambda: None)
+    assert main(["run"]) == EXIT_RESTART == 75
 
 
 def test_unknown_printer_is_rejected() -> None:
