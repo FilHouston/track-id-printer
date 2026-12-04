@@ -82,6 +82,10 @@ pip install -e '.[dev]'
 pre-commit install
 ```
 
+The pre-commit hooks for Ruff and reuse use the tools installed in the
+virtual environment, so their versions always match CI. Activate the
+environment (`. .venv/bin/activate`) before committing.
+
 Checks (the same ones run in CI):
 
 ```sh
