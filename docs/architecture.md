@@ -121,7 +121,10 @@ pacer.
 | `prodj-listener` | Receive UDP on ports 50000 and 50002, parse, hand packets to the source | Send (the sockets are wrapped and have no send method) |
 | `export-pdb` | Read `export.pdb` over NFS, one medium at a time, paced; paused while a deck is loading | Run more than one read at once |
 | `printer` | Write receipts to the serial port or a PNG file, one job at a time | Decide what to print |
-| `wifi` | Run `nmcli` actions and the link check, one at a time; the results are queued as events for the loop | Change the state machine directly |
+| `wifi` | Run `nmcli` actions, the profile sync and the link check, one at a time; the results are queued as events for the loop | Change the state machine directly |
+| `system` | Apply the host name through the privileged action | Anything else |
+| `web` (waitress, with a pool of request threads) | Serve the web interface on the Wi-Fi address; its request threads call the hooks | Touch the controller, the LED or the printer directly: settings changes are queued for the loop |
+| `web-control` | Start, stop and rebind the web server when the wanted address changes | Run on the loop's behalf |
 | GPIO callbacks | Turn button edges into gesture input | Anything else |
 
 The controller is only used from the loop. It gets a printer that queues the
@@ -149,11 +152,61 @@ logged). `set_clock()` sets the system clock (needs root) and writes it to the
 RTC. All timing in the service uses the monotonic clock, so setting the clock
 cannot disturb cooldowns, staleness or history.
 
-For the web interface, the service offers `status()` (decks with the reason of
-the selection rule, mixer, media read state, printer, Wi-Fi, version, uptime),
-`test_print()`, `note_activity()` (keeps the access point open) and
-`set_clock()`; all are safe to call from another thread. Settings are read once
-at start.
+### Web interface hosting
+
+The service hosts the web interface itself (`--no-web` turns it off). A `WebHost`
+follows the Wi-Fi state: while connected to a known network the web server is
+bound to the address that network gave the Wi-Fi interface, while the access
+point is open to `10.42.0.1`, otherwise it is stopped; a changed address (a
+DHCP renewal, a new connection) rebinds it, and a failed bind is retried every
+two seconds. Port 80 on the device, 8080 with `--fake-hardware` (where the fake
+Wi-Fi manager reports `127.0.0.1`), `--web-port` overrides it. The address
+passes `check_bind_host`, which refuses wildcard and link-local addresses, so
+the web interface can never be served on Ethernet; the firewall does not open
+its port there either. The blocking work (stopping a server, binding) happens on
+the `web-control` thread, never on the loop.
+
+`DeviceHooks` (`device_hooks.py`) implements the `SetupHooks` protocol of the web
+interface on top of the service: `status()` (`status.to_dict` of the status: decks
+with the reason of the selection rule, players and mixer from their keep-alive
+packets, media read state, printer and the last ten prints, Wi-Fi and where the
+web interface is served, version, uptime), `test_print()` (a sample receipt
+with the active profile, through the print worker), `note_activity()` (keeps the
+access point open), `set_clock()`, `settings_changed()`, `restart()` and
+`factory_reset()`; all are safe to call from another thread. `restart()` ends
+the main loop a second after the call, so that the web response goes out, and
+the process exits with code 75, on which systemd restarts the service
+(`RestartForceExitStatus=75`). `factory_reset()` deletes the settings file and
+all assets inside one writable window of the data partition and then restarts;
+the service starts as new and generates the first-start values again.
+
+### Settings reload
+
+The web interface saves through the settings store and then calls
+`settings_changed()`. The new settings are queued and applied by the main loop
+at its next tick, so the parts that only the loop touches are never changed
+under its feet, and no restart is needed for any of these: the behaviour
+(cooldown, rate limit, mid-track window, maximum tracks), the receipt layout and
+event name, the tracklist (also in the gesture recogniser), the LED brightness
+and speed, the printer options (the next job uses them; one that is printing
+finishes with the old ones), the time zone, the Wi-Fi configuration (known
+networks, country, and access point name, password and window for the next time
+it opens) and the host name. An open access point and a connection in progress
+are not interrupted. An application error while applying is logged and the
+service keeps running; a restart applies the saved settings.
+
+### Writing and privileges on the device
+
+On the device the unit passes `--remount-data`: the settings store remounts
+`/data` read-write through `tip-action@data-rw.service` before it writes and
+read-only through `data-ro` afterwards (nested writers share one window). A
+software update from the web interface, the host name and the reboot after an
+update use the same mechanism of `tip-action@.service` and polkit
+(`privileged.py`; [image/README.md](../image/README.md)). At every start and when
+the known networks change, the service creates NetworkManager profiles
+`tip-wifi-<SSID>` for them (autoconnect off, Wi-Fi interface only) and deletes
+stale ones with that prefix; other profiles, in particular the Ethernet one, are
+never touched.
 
 ## Data path
 
@@ -330,8 +383,10 @@ Details: [hardware/](../hardware/).
 - **On demand:** a 5-second press of the button opens the access point at any
   time and prints network name, password and address.
 - **Web interface:** admin password required; receipt design with live
-  preview and test print, behaviour, printer, network and system settings,
-  status page. The full list is in [settings.md](settings.md).
+  preview and test print, behaviour, printer, network and system settings
+  (including software update by bundle upload), status page. It is served by
+  the service itself on the Wi-Fi address only, see "Web interface hosting". The
+  full list is in [settings.md](settings.md).
 - The LED ring blinks briefly while the access point is open.
 - The web interface is never served on Ethernet; nothing is routed or bridged
   between Wi-Fi and Ethernet.

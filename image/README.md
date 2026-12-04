@@ -92,7 +92,11 @@ hardware.
   this) and that nothing the data path needs is caught by the drops.
 - **Service.** `track-id-printer.service` runs
   `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
-  as user `tip`.
+  as user `tip`. `--remount-data`, `--set-host-name` and `--updates` switch on the
+  parts that need the privileged actions below; without them (a development
+  machine) the service never touches the system. The process exits with code 75
+  after a restart from the web interface; `Restart=on-failure` and
+  `RestartForceExitStatus=75` start it again.
 - **Python environment** (ADR 0015). The release virtual environments are created
   with `--system-site-packages` (by `update/apply.py` and by
   `add-data-partition.sh`), so `gpiozero` and `lgpio` come from the packages
@@ -187,6 +191,37 @@ runs `hostnamectl set-hostname` and restarts `avahi-daemon` so that the new
 `<name>.local` is announced. `/etc` is an overlay in RAM, so the name has to be
 applied again after every boot. The service starts this action only with
 `--set-host-name`, which the unit passes.
+
+### Web interface
+
+The service itself serves the web interface (waitress on a worker thread) on
+port 80, bound only to the address of the Wi-Fi interface: the address the known
+network gave `wlan0` while connected as a client, `10.42.0.1` while the access
+point is open, nothing otherwise. It stops and rebinds when the Wi-Fi state or
+the address changes (the address is polled every 5 s while connected) and never
+binds a wildcard or link-local address (`check_bind_host`); the firewall does not
+open the port on Ethernet either. `--web-port` changes the port (the firewall
+generator's `web_port` must match) and `--no-web` turns the interface off.
+Settings saved in it are applied to the running service without a restart; the
+list is in the architecture document.
+
+### Software update
+
+The System page accepts a `.tipbundle` (100 MiB at most) when the service runs
+with `--updates`. It is verified with the public keys in
+`/usr/local/share/track-id-printer/keys` (`--update-keys-dir`; the directory is
+on the read-only root, `image/build.sh` copies the keys from `TIP_UPDATE_KEYS`;
+no key is committed, and an image without one accepts no update), and installed
+by `update/apply.py` below `/data` (`--update-root`) with `/data` writable only
+while it runs. It is refused while any Pro DJ Link device was heard on Ethernet
+within the last 60 seconds. After success the service starts
+`tip-action@reboot.service` (`systemctl reboot`) two seconds later, and the trial
+boot of ADR 0015 follows. The target the device accepts is `cp<python>`
+(`cp311` on Bookworm), `manylinux_2_28_<machine>` and `image_api` 1
+(`update/target.py`); the release build must produce bundles for it.
+The upload is buffered twice by the web server and once more as a file in
+`/tmp`, which is RAM on this image; a typical bundle is a few MiB, but the
+largest accepted one needs several times its size in memory.
 
 ### Writing to /data
 
@@ -316,13 +351,20 @@ above; none of these behaviours has been observed.
   `AF_INET6` (the web server must bind IPv4 only).
 - Remounting `/data` read-write from the host namespace while the service runs
   with `ReadWritePaths=/data`.
+- The web interface on the device: waitress binding the client address of `wlan0`
+  and `10.42.0.1` (with `CAP_NET_BIND_SERVICE`, IPv4 only), the rebind after a DHCP
+  renewal, and reachability from a phone on both networks.
+- The privileged actions through polkit: `hostnamectl set-hostname` (and
+  `avahi-daemon` announcing the new name after the restart), `systemctl reboot`
+  from `tip-action@reboot.service`, `nmcli connection add/delete` for the
+  `tip-wifi-` profiles, and the `RestartForceExitStatus=75` restart.
+- An update from the web interface end to end: upload, verification with the real
+  key, `pip install` into a `--system-site-packages` environment on `/data`,
+  `gpiozero` and `lgpio` found from the system packages, reboot and trial boot.
 - The boot guard's timing on real boots: 120 s deadline against the real boot
   time, the reboot after a rollback, `mount` and `systemctl reboot` from the unit.
 
-## Integration points still open in the application
-
-The image provides the mechanisms; these parts are not yet used by the
-application and will be implemented in the next change:
+## Open points
 
 - **Trixie:** images based on pi-gen `master` (Trixie) are not covered; package
   names and the overlay mechanism were only checked for Bookworm.
