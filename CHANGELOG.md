@@ -44,5 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `examples/scenarios/`.
 - ESC/POS printer back end that sends the receipt image as raster bands over the
   UART, with chunked writing and optional flow control. New dependency: pyserial.
+- Button gestures (single, double, 5-second long press), LED ring patterns
+  (breathing, access-point blink, paper-out) and RTC access via `hwclock`, with
+  fake implementations; GPIO back end via gpiozero as optional extra `pi`.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

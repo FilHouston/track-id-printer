@@ -15,8 +15,10 @@ facts, nothing copied.
 
 ## Runtime dependencies
 
-Pillow, segno and pyserial are used (receipt rendering, PNG output, QR codes, printer UART) and are
-declared in `pyproject.toml`. The components below them are planned; each is
+Pillow, segno and pyserial are used (receipt rendering, PNG output, QR codes,
+printer UART) and are declared in `pyproject.toml`; gpiozero and lgpio are used
+through the optional extra `pi` (Raspberry Pi only). The components below them
+are planned; each is
 added in the milestone that needs it.
 
 | Component | Purpose | License (SPDX) | GPL-3.0-or-later | Notes |
@@ -24,6 +26,8 @@ added in the milestone that needs it.
 | [Pillow](https://github.com/python-pillow/Pillow) | Receipt rendering, PNG output, logo processing | MIT-CMU | Yes | Used. Permissive (formerly listed as HPND). |
 | [segno](https://github.com/heuer/segno) | QR code generation | BSD-3-Clause | Yes | Used. Preferred over `qrcode`: no dependencies, clean metadata. |
 | [pyserial](https://github.com/pyserial/pyserial) | UART to the printer | BSD-3-Clause | Yes | Used. |
+| [gpiozero](https://github.com/gpiozero/gpiozero) | Button input, PWM for the LED ring | BSD-3-Clause | Yes | Used (optional extra `pi`), imported lazily in `hardware/gpio.py`. |
+| [lgpio](https://github.com/joan2937/lg) | GPIO back end for gpiozero | Unlicense | Yes | Used (optional extra `pi`). Public-domain dedication. |
 
 ### Runtime dependencies (planned)
 
@@ -31,8 +35,6 @@ added in the milestone that needs it.
 | --- | --- | --- | --- | --- |
 | [qrcode](https://github.com/lincolnloop/python-qrcode) | Alternative QR code generator | BSD-3-Clause | Yes | Pulled in indirectly by python-escpos; PyPI metadata contains a stray "Proprietary" classifier, the license file is BSD-3-Clause. |
 | [python-escpos](https://github.com/python-escpos/python-escpos) | ESC/POS printer commands (optional) | MIT | Yes | Optional; the few commands needed (ADR 0012) may be implemented directly. Its own dependencies are listed below. |
-| [gpiozero](https://github.com/gpiozero/gpiozero) | Button input, PWM for the LED ring | BSD-3-Clause | Yes | |
-| [lgpio](https://github.com/joan2937/lg) | GPIO back end for gpiozero | Unlicense | Yes | Public-domain dedication. |
 | [rpi-lgpio](https://github.com/waveform80/rpi-lgpio) | GPIO compatibility shim (if needed) | MIT | Yes | License file says MIT, PyPI says BSD-3-Clause; compatible either way. |
 | [smbus2](https://github.com/kplindegaard/smbus2) | I2C access to the DS3231 (if not done by the kernel driver) | MIT | Yes | The kernel `rtc-ds3231` driver is preferred. |
 | [construct](https://github.com/construct/construct) | Declarative binary parsing (optional) | MIT | Yes | Only if it simplifies the PDB parser. |
