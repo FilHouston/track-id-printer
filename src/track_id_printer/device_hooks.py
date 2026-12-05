@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from track_id_printer import __version__
+from track_id_printer.printer.bluetooth_setup import BluetoothDevice, BluetoothSetupError
 from track_id_printer.settings import Settings
 from track_id_printer.setup_ui.hooks import HookError
 from track_id_printer.status import to_dict
@@ -68,6 +69,20 @@ class DeviceHooks:
     def settings_changed(self, settings: Settings) -> None:
         """Apply saved settings to the running service without a restart where possible."""
         self._service.settings_changed(settings)
+
+    def bluetooth_scan(self) -> tuple[BluetoothDevice, ...]:
+        """Search for Bluetooth devices nearby (blocks for the search)."""
+        try:
+            return self._service.scan_bluetooth()
+        except BluetoothSetupError as error:
+            raise HookError(str(error)) from error
+
+    def bluetooth_trust(self, address: str) -> None:
+        """Trust the Bluetooth device ``address``."""
+        try:
+            self._service.trust_bluetooth(address)
+        except BluetoothSetupError as error:
+            raise HookError(str(error)) from error
 
     def status(self) -> dict[str, object]:
         """Return the status of the device as plain data for the status page."""

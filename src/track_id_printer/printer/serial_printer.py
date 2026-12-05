@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Real printer back end: ESC/POS raster receipts over a serial UART."""
+"""Printer back end: ESC/POS raster receipts over a serial port (UART or USB serial)."""
 
 from __future__ import annotations
 
@@ -100,6 +100,19 @@ class SerialPrinter:
             rtscts=self._flow_control is FlowControl.RTS_CTS,
             xonxoff=self._flow_control is FlowControl.XON_XOFF,
         )
+
+    @property
+    def target(self) -> str:
+        """Port and speed, for the status page."""
+        return f"{self._port} at {self._baud_rate} baud"
+
+    def probe(self) -> None:
+        """Open the port and close it again; raise :class:`OSError` if it cannot be opened.
+
+        This only shows that the port exists and is accessible; a serial line
+        cannot tell whether a printer listens on the other end.
+        """
+        self._open_transport().close()
 
     def print_receipt(self, image: Image.Image) -> int:
         """Print the receipt and return the number of bytes sent."""

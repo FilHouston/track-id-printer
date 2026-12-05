@@ -142,7 +142,8 @@ def test_page_shows_the_sample_status(tmp_path: Path) -> None:
         "Example Artist Two",
         "tempo master",
         "3 h 25 min",
-        "Serial printer",
+        "Bluetooth printer: 02:00:00:00:00:01, channel 1",
+        "reachable (checked 2026-01-02 22:43:20)",
         "2026-01-02 22:41:05",
         "paper out",
         "Access point open: track-id-printer-a1b2",
@@ -250,6 +251,39 @@ def test_printer_and_wifi_texts(tmp_path: Path) -> None:
     assert "failed at 2026-05-06 07:08:09 (timeout)" in page
     assert "Wi-Fi stays off until the next power-up" in page
     assert "Player &lt;b&gt;X&lt;/b&gt;" in page
+
+
+def test_an_unreachable_printer_explains_why_a_press_prints_nothing(tmp_path: Path) -> None:
+    printer = PrinterStatus(
+        "bluetooth",
+        False,
+        None,
+        target="02:00:00:00:00:01, channel 1",
+        checked=True,
+        reachable=False,
+        reachability_at=datetime(2026, 5, 6, 7, 8, 9, tzinfo=UTC),
+        reachability_detail="TimeoutError: timed out",
+        ready=False,
+    )
+    data = status_with(deck(1, Reason.SELECTED), printer=printer)
+    page = html_of(env_with(tmp_path, data).client.get("/status"))
+    assert "A press prints nothing right now: the printer is not reachable." in page
+    assert "not reachable (checked 2026-05-06 07:08:09): TimeoutError: timed out" in page
+
+
+def test_a_printer_not_checked_yet(tmp_path: Path) -> None:
+    printer = PrinterStatus("bluetooth", False, None, checked=True, ready=False)
+    data = status_with(deck(1, Reason.SELECTED), printer=printer)
+    page = html_of(env_with(tmp_path, data).client.get("/status"))
+    assert "the printer has not been reached yet" in page
+    assert "not checked yet" in page
+
+
+def test_png_files_show_no_reachability(tmp_path: Path) -> None:
+    page = html_of(env_with(tmp_path, status_with(deck(1, Reason.SELECTED))).client.get("/status"))
+    assert "PNG files (simulation)" in page
+    assert "Reachable" not in page
+    assert "A press would print now." in page
 
 
 def test_times_are_shown_in_the_configured_time_zone(tmp_path: Path) -> None:

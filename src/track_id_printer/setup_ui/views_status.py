@@ -61,7 +61,11 @@ WIFI_TEXTS: Final = {
     "access_point": "Access point open",
     "access_point_expired": "Access point closed; Wi-Fi stays off until the next power-up",
 }
-BACKEND_TEXTS: Final = {"serial": "Serial printer", "png": "PNG files (simulation)"}
+BACKEND_TEXTS: Final = {
+    "bluetooth": "Bluetooth printer",
+    "serial": "Serial printer",
+    "png": "PNG files (simulation)",
+}
 
 
 def _mapping(value: object) -> Mapping[str, Any]:
@@ -125,7 +129,13 @@ def _print_row(raw: Mapping[str, Any], time_zone: str) -> dict[str, object]:
 def _verdict(data: Mapping[str, Any]) -> tuple[bool, str]:
     """Whether a press would print right now, and what the user should read."""
     printable = data.get("printable") is True
+    printer = _mapping(data.get("printer"))
     notes = []
+    if printer.get("ready") is False:
+        if printer.get("reachable") is False:
+            notes.append("the printer is not reachable")
+        else:
+            notes.append("the printer has not been reached yet")
     if data.get("cooldown_running") is True:
         notes.append("the cooldown after the last print is running, so presses are ignored")
     if data.get("rate_limited") is True:
@@ -135,6 +145,22 @@ def _verdict(data: Mapping[str, Any]) -> tuple[bool, str]:
     if printable:
         return True, "A press would print now."
     return False, "A press would print nothing: no deck qualifies (see the reasons below)."
+
+
+def _reachability(printer: Mapping[str, Any], time_zone: str) -> str:
+    """Describe what the last connection to the printer showed; empty if it is not checked."""
+    if printer.get("checked") is not True:
+        return ""
+    reachable = printer.get("reachable")
+    at = printer.get("reachability_at")
+    when = f" (checked {format_time(at, time_zone)})" if at else ""
+    if reachable is True:
+        return f"reachable{when}"
+    if reachable is False:
+        detail = _text(printer.get("reachability_detail"))
+        hint = "switched off, out of range, connected to another device or the address is wrong"
+        return f"not reachable{when}: {detail or hint}"
+    return "not checked yet"
 
 
 def build_view(data: Mapping[str, Any], time_zone: str) -> dict[str, object]:
@@ -197,6 +223,9 @@ def build_view(data: Mapping[str, Any], time_zone: str) -> dict[str, object]:
         "media": media,
         "printer_backend": BACKEND_TEXTS.get(_text(printer.get("backend")), "unknown"),
         "printer_busy": printer.get("busy") is True,
+        "printer_target": _text(printer.get("target")),
+        "printer_reachability": _reachability(printer, time_zone),
+        "printer_reachable": printer.get("reachable") is True,
         "last_print": _print_row(last, time_zone) if last else None,
         "recent_prints": recent,
         "wifi_text": WIFI_TEXTS.get(wifi_state, wifi_state or "unknown"),

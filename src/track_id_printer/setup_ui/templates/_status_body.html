@@ -73,7 +73,10 @@
 <section aria-labelledby="st-printer">
   <h2 id="st-printer">Printer and receipts</h2>
   <dl>
-    <dt>Printer</dt><dd>{{ view.printer_backend }}{% if view.printer_busy %}, printing now{% endif %}</dd>
+    <dt>Printer</dt><dd>{{ view.printer_backend }}{% if view.printer_target %}: {{ view.printer_target }}{% endif %}{% if view.printer_busy %}, printing now{% endif %}</dd>
+    {% if view.printer_reachability %}
+    <dt>Reachable</dt><dd{% if not view.printer_reachable %} class="error"{% endif %}>{{ view.printer_reachability }}</dd>
+    {% endif %}
     <dt>Last job</dt>
     <dd>{% if view.last_print %}{{ "succeeded" if view.last_print.ok else "failed" }} at {{ view.last_print.at }}{% if view.last_print.detail %} ({{ view.last_print.detail }}){% endif %}{% else %}no job since start{% endif %}</dd>
   </dl>

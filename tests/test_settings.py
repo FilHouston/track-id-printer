@@ -27,6 +27,7 @@ from track_id_printer.settings import (
     MigrationError,
     NetworkSettings,
     PrinterSettings,
+    PrinterTransport,
     ReceiptProfile,
     ReceiptSettings,
     Settings,
@@ -131,6 +132,8 @@ def test_defaults_match_catalogue() -> None:
     assert s.behaviour == BehaviourSettings(10, 2, 10, 90, 4, 80, s.behaviour.led_breathing)
     assert s.behaviour.led_breathing.value == "normal"
     assert s.tracklist == TracklistSettings(enabled=False, length=10)
+    assert s.printer.transport is PrinterTransport.BLUETOOTH
+    assert (s.printer.bluetooth_address, s.printer.bluetooth_channel) == ("", 1)
     assert s.printer.paper_width_mm == 58
     assert s.printer.paper_width_dots == 384
     assert (s.printer.heating_time, s.printer.heating_dots) == (None, None)
@@ -195,6 +198,20 @@ def test_provision_first_start() -> None:
         (Settings(printer=PrinterSettings(serial_speed_baud=300)), "printer.serial_speed_baud"),
         (Settings(printer=PrinterSettings(feed_lines=11)), "printer.feed_lines"),
         (Settings(printer=PrinterSettings(heating_time=50)), "printer.heating_time"),
+        (
+            Settings(printer=PrinterSettings(bluetooth_address="aa:bb:cc:dd:ee:ff")),
+            "printer.bluetooth_address",
+        ),
+        (
+            Settings(printer=PrinterSettings(bluetooth_address="AA-BB-CC-DD-EE-FF")),
+            "printer.bluetooth_address",
+        ),
+        (
+            Settings(printer=PrinterSettings(bluetooth_address="AA:BB:CC:DD:EE:FF:00")),
+            "printer.bluetooth_address",
+        ),
+        (Settings(printer=PrinterSettings(bluetooth_channel=0)), "printer.bluetooth_channel"),
+        (Settings(printer=PrinterSettings(bluetooth_channel=31)), "printer.bluetooth_channel"),
         (Settings(network=NetworkSettings(ap_window_min=4)), "network.ap_window_min"),
         (Settings(network=NetworkSettings(ap_window_min=61)), "network.ap_window_min"),
         (Settings(network=NetworkSettings(ap_password="short")), "network.ap_password"),
@@ -571,6 +588,56 @@ def test_load_migrates_v0_file_without_rewriting(tmp_path: Path) -> None:
     assert store.load().status is LoadStatus.LOADED
 
 
+def test_v0_document_keeps_the_serial_printer() -> None:
+    settings, _ = decode_settings(migrate_document(V0_DOCUMENT)["settings"])
+    assert settings.printer.transport is PrinterTransport.SERIAL
+
+
+def test_migrate_v1_document_keeps_the_serial_printer_and_everything_else() -> None:
+    v1 = {
+        "schema_version": 1,
+        "format": "track-id-printer-settings",
+        "settings": {
+            "printer": {"serial_speed_baud": 115200, "feed_lines": 2},
+            "behaviour": {"cooldown_s": 30},
+        },
+    }
+    migrated = migrate_document(v1)
+    assert migrated["schema_version"] == SCHEMA_VERSION == 2
+    assert migrated["format"] == "track-id-printer-settings"
+    settings, _ = decode_settings(migrated["settings"])
+    assert settings.printer.transport is PrinterTransport.SERIAL
+    assert (settings.printer.serial_speed_baud, settings.printer.feed_lines) == (115200, 2)
+    assert settings.behaviour.cooldown_s == 30
+    assert v1["settings"]["printer"] == {"serial_speed_baud": 115200, "feed_lines": 2}  # type: ignore[index]
+
+
+def test_migrate_v1_document_without_printer_or_settings() -> None:
+    for v1 in ({"schema_version": 1, "settings": {}}, {"schema_version": 1}):
+        settings, _ = decode_settings(migrate_document(v1)["settings"])
+        assert settings.printer.transport is PrinterTransport.SERIAL
+
+
+def test_a_new_document_defaults_to_bluetooth() -> None:
+    settings, _ = decode_settings({})
+    assert settings.printer.transport is PrinterTransport.BLUETOOTH
+
+
+def test_bluetooth_printer_round_trips_through_the_file(tmp_path: Path) -> None:
+    store = store_in(tmp_path)
+    printer = PrinterSettings(bluetooth_address="02:00:00:00:00:0A", bluetooth_channel=3)
+    store.save(Settings(printer=printer))
+    on_disk = json.loads(store.path.read_text())
+    assert on_disk["settings"]["printer"]["transport"] == "bluetooth"
+    assert on_disk["settings"]["printer"]["bluetooth_address"] == "02:00:00:00:00:0A"
+    assert store.load().settings.printer == printer
+
+
+def test_unknown_transport_is_rejected() -> None:
+    with pytest.raises(SettingsValidationError, match=r"printer\.transport"):
+        decode_settings({"printer": {"transport": "usb"}})
+
+
 def test_migration_errors() -> None:
     with pytest.raises(MigrationError):
         migrate_document({"wifi": [{"psk": "no ssid"}]})
@@ -580,6 +647,10 @@ def test_migration_errors() -> None:
         migrate_document({"schema_version": -1})
     with pytest.raises(MigrationError):
         migrate_document("text")
+    with pytest.raises(MigrationError):
+        migrate_document({"schema_version": 1, "settings": {"printer": "serial"}})
+    with pytest.raises(MigrationError):
+        migrate_document({"schema_version": 1, "settings": []})
 
 
 def test_current_version_is_returned_unchanged() -> None:

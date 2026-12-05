@@ -81,9 +81,21 @@ class PrinterStatus:
     """The printer back end."""
 
     backend: str
-    """``serial`` or ``png``."""
+    """``bluetooth``, ``serial`` or ``png``."""
     busy: bool
     last: PrintStatus | None
+    target: str = ""
+    """Address and channel, port, or empty (PNG)."""
+    checked: bool = False
+    """Whether reachability is checked at all (not for PNG files)."""
+    reachable: bool | None = None
+    """Outcome of the last connection (a probe or a print); ``None`` before the first one."""
+    reachability_at: datetime | None = None
+    """Wall-clock time of that connection."""
+    reachability_detail: str = ""
+    """Why the last connection failed; empty after a success."""
+    ready: bool = True
+    """Whether the printer side lets a press print: reachable, or not checked at all."""
 
 
 @dataclass(frozen=True, slots=True)
