@@ -10,21 +10,35 @@ import random
 
 import pytest
 
-from packet_builders import build_keep_alive, build_mixer_status, build_player_status
+from packet_builders import (
+    build_keep_alive,
+    build_mixer_status,
+    build_player_status,
+    expected_claim_stage_1,
+    expected_claim_stage_2,
+    expected_claim_stage_3,
+    expected_hello,
+    expected_own_keep_alive,
+)
 from track_id_printer.prodj.packets import (
+    ANNOUNCE_PACKET_LENGTHS,
     KEEP_ALIVE_PORT,
     STATUS_PORT,
+    VIRTUAL_DEVICE_NUMBERS,
+    AnnouncePacketType,
     KeepAlive,
     MixerStatus,
     PlayerStatus,
     PlayState,
     TrackSlot,
     TrackType,
+    build_join_sequence,
     parse_keep_alive,
     parse_mixer_status,
     parse_packet,
     parse_player_status,
 )
+from track_id_printer.prodj.packets import build_keep_alive as build_own_keep_alive
 
 # --- keep-alive ---------------------------------------------------------------
 
@@ -313,3 +327,81 @@ def test_parse_packet_never_raises_on_random_input() -> None:
         data = bytes(template[:cut])
         for port in (KEEP_ALIVE_PORT, STATUS_PORT):
             parse_packet(port, data)
+
+
+# --- packets the device sends ---------------------------------------------------------
+
+OWN_NAME = "TrackID Printer"
+OWN_MAC = "02:11:22:33:44:55"
+OWN_IP = "169.254.20.30"
+
+
+def _mac(text: str) -> bytes:
+    return bytes(int(part, 16) for part in text.split(":"))
+
+
+def test_own_keep_alive_bytes() -> None:
+    data = build_own_keep_alive(9, OWN_NAME, _mac(OWN_MAC), ipaddress.IPv4Address(OWN_IP))
+    assert data == expected_own_keep_alive(OWN_NAME, OWN_MAC, OWN_IP, 9)
+    assert len(data) == 0x36
+
+
+def test_own_keep_alive_is_understood_by_the_parser() -> None:
+    data = build_own_keep_alive(7, OWN_NAME, _mac(OWN_MAC), ipaddress.IPv4Address(OWN_IP))
+    assert parse_packet(KEEP_ALIVE_PORT, data) == KeepAlive(
+        device_number=7, name=OWN_NAME, mac=OWN_MAC, ip=ipaddress.IPv4Address(OWN_IP)
+    )
+
+
+def test_join_sequence_bytes_and_order() -> None:
+    sequence = build_join_sequence(8, OWN_NAME, _mac(OWN_MAC), ipaddress.IPv4Address(OWN_IP))
+    expected = (
+        [expected_hello(OWN_NAME)] * 3
+        + [expected_claim_stage_1(OWN_NAME, OWN_MAC, counter) for counter in (1, 2, 3)]
+        + [expected_claim_stage_2(OWN_NAME, OWN_MAC, OWN_IP, 8, counter) for counter in (1, 2, 3)]
+        + [expected_claim_stage_3(OWN_NAME, 8, counter) for counter in (1, 2, 3)]
+    )
+    assert list(sequence) == expected
+
+
+def test_join_sequence_is_not_mistaken_for_received_packets() -> None:
+    sequence = build_join_sequence(8, OWN_NAME, _mac(OWN_MAC), ipaddress.IPv4Address(OWN_IP))
+    for data in sequence:
+        assert parse_packet(KEEP_ALIVE_PORT, data) is None
+
+
+def test_sent_packets_have_the_announce_types_and_lengths() -> None:
+    ip = ipaddress.IPv4Address(OWN_IP)
+    packets = [
+        *build_join_sequence(15, OWN_NAME, _mac(OWN_MAC), ip),
+        build_own_keep_alive(15, OWN_NAME, _mac(OWN_MAC), ip),
+    ]
+    assert {data[0x0A] for data in packets} == set(AnnouncePacketType)
+    assert {len(data) for data in packets} == ANNOUNCE_PACKET_LENGTHS
+    for data in packets:
+        assert data.startswith(b"Qspt1WmJOL")
+        assert int.from_bytes(data[0x22:0x24], "big") == len(data)
+
+
+@pytest.mark.parametrize("number", [0, 1, 4, 6, 16, 17, 33, 255, -1])
+def test_builders_refuse_numbers_outside_the_virtual_range(number: int) -> None:
+    ip = ipaddress.IPv4Address(OWN_IP)
+    with pytest.raises(ValueError, match="virtual range"):
+        build_own_keep_alive(number, OWN_NAME, _mac(OWN_MAC), ip)
+    with pytest.raises(ValueError, match="virtual range"):
+        build_join_sequence(number, OWN_NAME, _mac(OWN_MAC), ip)
+
+
+def test_virtual_range_is_7_to_15() -> None:
+    assert list(VIRTUAL_DEVICE_NUMBERS) == list(range(7, 16))
+
+
+@pytest.mark.parametrize("name", ["", "x" * 21, "Grüße", "a\x00b"])
+def test_builders_refuse_bad_names(name: str) -> None:
+    with pytest.raises(ValueError):
+        build_own_keep_alive(7, name, _mac(OWN_MAC), ipaddress.IPv4Address(OWN_IP))
+
+
+def test_builders_refuse_a_bad_mac() -> None:
+    with pytest.raises(ValueError, match="MAC"):
+        build_own_keep_alive(7, OWN_NAME, b"\x02\x00", ipaddress.IPv4Address(OWN_IP))
