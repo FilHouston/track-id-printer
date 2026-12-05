@@ -127,8 +127,8 @@ The status is the dictionary returned by `SetupHooks.status()`, which is
 `reading`, `ready` or `failed`, `error`), `media_paused`, `printer` (`backend`,
 `busy`, `last`), `wifi`, `healthy_reported`, `players` (device number, model
 name, `kind`, address), `announcer` (`state`, `device_number`, `address`,
-`collisions`, last collided number, last error) and `recent_prints`. Missing keys only make the page
-show less.
+`collisions`, `last_collision_number`, `last_error`) and `recent_prints`.
+Missing keys only make the page show less.
 
 ## Limits and storage
 
