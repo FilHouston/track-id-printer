@@ -14,13 +14,16 @@ playing right now: title, artist, time, an optional logo and a QR code.
 It needs no laptop, no cloud service and no other infrastructure: one network
 cable to the DJ switch, one USB-C power supply.
 
-> **Status: early development — not yet tested on real hardware.** The
-> software is complete and runs end to end in the simulation: packet parsing,
-> metadata from `export.pdb` over NFS, track selection, receipt rendering,
-> ESC/POS printing, button and LED logic, Wi-Fi and web interface, signed
-> updates and the image configuration. Printing on a real printer and the
-> test on real players (milestones M2–M6) are still open. See the
-> [roadmap](docs/roadmap.md).
+> **Status: software complete, first device not built yet.** The software
+> runs end to end in the simulation: packet parsing, metadata from
+> `export.pdb` over NFS, track selection, receipt rendering, ESC/POS printing,
+> button and LED logic, Wi-Fi and web interface, signed updates and the image
+> configuration. The way it talks to players and printer is not new: a
+> Raspberry Pi 4 announcing itself with a virtual device number, reading
+> `export.pdb` over NFS from CDJ-900NXS players and printing raster receipts
+> over Bluetooth to the reference printer has been in live use for months.
+> Open are the image, the enclosure and the wiring of this device, and players
+> other than the CDJ-900NXS. See the [roadmap](docs/roadmap.md).
 
 <p align="center">
   <img src="docs/images/sample-receipt.png" alt="Sample receipt: logo, header, two tracks with title and artist, the tempo master marked, date and time, QR code, footer" width="288">
@@ -77,7 +80,7 @@ after power-up (or after a long button press). See
 | Setup | Status |
 | --- | --- |
 | Pioneer DJ / AlphaTheta players that support Pro DJ Link, playing tracks from a rekordbox USB/SD export | Target |
-| Development and testing hardware: CDJ-900NXS | Planned (milestone M3) |
+| CDJ-900NXS | Data path proven in live use; this device: milestone M3 |
 | CDJ-2000NXS2, CDJ-3000 | Planned (milestone M6, compatibility test) |
 | Link-capable mixer for on-air detection | Optional, improves the selection |
 | Tracks played from rekordbox on a laptop (Link Export), CDs, unanalysed files | Not supported |
@@ -89,7 +92,7 @@ Link. Brand and product names are used only to describe compatibility.
 ## Hardware overview
 
 - Raspberry Pi 4 Model B (built-in Ethernet and USB)
-- Battery-powered 58 mm receipt printer on USB (ESC/POS), e.g. Netum NT-1809DD
+- Battery-powered 58 mm receipt printer with Bluetooth (ESC/POS), e.g. Netum NT-1809DD
 - Illuminated push button with LED ring
 - DS3231 real-time clock (correct time without internet)
 - 5 V supply through a USB-C socket

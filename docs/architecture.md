@@ -94,7 +94,7 @@ The Python package `track_id_printer` is split along these responsibilities:
 | `sources` | Combine a transport (`prodj`) and a metadata lookup (`library`) into a stream of enriched deck snapshots; the seam for a second data path | `prodj`, `library` |
 | `selection` | Pure function: deck snapshots → tracks to print (or nothing) | — |
 | `ticket` | Pure function: tracks + time + settings → 1-bit raster image | — |
-| `printer` | Send the raster to the printer (ESC/POS over UART) or write it to PNG (simulation) | serial port, file system |
+| `printer` | Send the raster to the printer (ESC/POS over Bluetooth RFCOMM, or a serial port as alternative), probe its reachability, or write it to PNG (simulation) | Bluetooth socket, serial port, file system |
 | `hardware` | Button, LED ring (PWM), real-time clock; fake implementations for tests | GPIO, I2C |
 | `setup_ui` | Web interface for settings, preview, test print and status | HTTP over Wi-Fi only |
 
@@ -114,7 +114,7 @@ flowchart LR
 
 The service is a single process with one `asyncio` event loop. Parsing,
 selection and layout are pure functions without I/O, so they can be tested in
-isolation. Blocking I/O (serial port, GPIO) runs in worker threads behind small
+isolation. Blocking I/O (Bluetooth, serial port, GPIO) runs in worker threads behind small
 interfaces with fake implementations.
 
 ## Service
@@ -133,7 +133,7 @@ pacer.
 | `prodj-listener` | Receive UDP on ports 50000 and 50002, parse, hand packets to the source | Send (the sockets are wrapped and have no send method) |
 | `prodj-announcer` | Claim a virtual device number and send one keep-alive every 1.5 seconds, as broadcasts through Ethernet to port 50000 | Send anything else, or send to ports 50001 and 50002 |
 | `export-pdb` | Read `export.pdb` over NFS, one medium at a time, paced; paused while a deck is loading | Run more than one read at once |
-| `printer` | Write receipts to the serial port or a PNG file, one job at a time | Decide what to print |
+| `printer` | Send receipts over Bluetooth (or the serial port) or to a PNG file, one job at a time; probe the printer's reachability between jobs | Decide what to print |
 | `wifi` | Run `nmcli` actions, the profile sync and the link check, one at a time; the results are queued as events for the loop | Change the state machine directly |
 | `system` | Apply the host name through the privileged action | Anything else |
 | `web` (waitress, with a pool of request threads) | Serve the web interface on the Wi-Fi address; its request threads call the hooks | Touch the controller, the LED or the printer directly: settings changes are queued for the loop |
@@ -141,11 +141,12 @@ pacer.
 | GPIO callbacks | Turn button edges into gesture input | Anything else |
 
 The controller is only used from the loop. It gets a printer that queues the
-image and returns at once, so a 40 second print never delays the tick; the
+image and returns at once, so a slow print never delays the tick; the
 cooldown starts at the press, and while a receipt is still printing, further
 presses are ignored and the LED ring does not breathe. The LED follows the
-rule "breathe exactly when a press would print": a printable selection, no
-cooldown, no print running and the rate limit not reached; an open access point
+rule "breathe exactly when a press would print": a printable selection, a
+printer that answered its last reachability check, no cooldown, no print
+running and the rate limit not reached; an open access point
 shows the blink instead.
 
 Gestures: a single press prints the track receipt; a double press prints the
@@ -328,22 +329,20 @@ font covers them.
 
 Printing encodes the image as ESC/POS: initialise, optional print density
 (`ESC 7`), the image as `GS v 0` raster bands of at most 255 rows, a paper
-feed and an optional cut. The bytes are written to the UART (`/dev/serial0`,
-9600 baud by default) in small chunks, optionally with a pause between
-chunks or with RTS/CTS or XON/XOFF flow control, so cheap printers do not
-overrun. The port is opened per receipt and always closed; the encoder is
-pure and tested byte for byte, and the serial port is replaceable in tests.
+feed and an optional cut. The encoder is pure and tested byte for byte.
 
-The serial speed limits how fast receipts come out: a 384-dot row is 48 bytes,
-so 9600 baud carries only about 20 rows per second and a typical receipt of
-600–900 rows takes 30–45 seconds to transfer. Many of these printers can be
-switched to a higher baud rate (19200 to 115200); the achievable speed and the
-printer's own print speed are measured in milestone M2, and the default is
-adjusted then.
+The bytes go to the printer over Bluetooth Classic SPP
+([ADR 0019](adr/0019-print-over-bluetooth.md)): an RFCOMM socket to the
+printer's address and channel, opened fresh for every receipt and always
+closed. A failed connection is retried once after 2 seconds, then the receipt
+is dropped and the error is shown on the status page. Between receipts the
+printer thread probes reachability with a short connection every 20 seconds
+(5 seconds after a failure); the LED ring only breathes while the last check
+succeeded. Setting up a connection to the reference printer takes 0.2–0.7
+seconds. The socket is replaceable in tests.
 
-With the USB printer of [ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)
-this limit disappears. The back end above is still the serial one; the USB
-transport (`/dev/usb/lp0` or `/dev/ttyACM0`) follows in milestone M2.
+A serial port (UART) remains available as an alternative back end for
+printers without Bluetooth; the image is set up for Bluetooth.
 
 Content, top to bottom: optional logo, optional header text, one block per
 selected track (title, artist; the tempo master is marked when there are
@@ -357,8 +356,9 @@ Details: [hardware/](../hardware/).
 
 - Raspberry Pi 4 Model B with its built-in Ethernet port, Raspberry Pi OS Lite
   64-bit ([ADR 0018](adr/0018-platform-raspberry-pi-4.md)).
-- Battery-powered 58 mm receipt printer (ESC/POS) on a USB port of the Pi,
-  which also charges it ([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
+- Battery-powered 58 mm receipt printer (ESC/POS), connected over Bluetooth
+  ([ADR 0019](adr/0019-print-over-bluetooth.md)); a USB port of the Pi only
+  charges it ([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
 - Push button on a GPIO input; its LED ring is driven from the 5 V rail through
   a transistor and dimmed with PWM ("breathing").
 - DS3231 real-time clock on I2C.

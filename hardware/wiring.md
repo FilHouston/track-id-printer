@@ -9,11 +9,14 @@ flowchart LR
     PSU[USB-C power supply<br/>5 V ≥ 3 A] -->|USB-C| SOCK[USB-C panel socket<br/>with CC resistors]
     SOCK -->|5 V| PI[Raspberry Pi<br/>pin 2 5 V, pin 6 GND]
     SOCK -->|5 V| LEDP[LED ring +]
-    PI -->|USB-A: data + charging| PRN[Battery receipt printer]
+    PI -->|USB-A: charging only| PRN[Battery receipt printer]
+    PI -.->|Bluetooth: receipts| PRN
 ```
 
 All grounds (USB-C socket, Pi, MOSFET source) are connected to one common
-ground. The printer is connected only through its USB cable.
+ground. The printer is connected only through its USB cable, which charges
+its battery; the receipts go over Bluetooth
+([ADR 0019](../docs/adr/0019-print-over-bluetooth.md)).
 
 Feeding 5 V into header pin 2 bypasses the Pi's input protection. Never
 connect the Pi's own USB-C power port at the same time.
@@ -53,16 +56,15 @@ flowchart LR
 
 | Connection | From | To |
 | --- | --- | --- |
-| Printer | Printer USB port | USB-A port of the Pi (data and charging) |
+| Printer | Printer USB port | USB-A port of the Pi (charging only; data over Bluetooth) |
 | Network | Pi RJ45 socket | RJ45 panel feed-through |
 
-## Raspberry Pi configuration (planned for the image, M5)
+## Raspberry Pi configuration (set by the image)
 
-- The printer is a USB device (ADR 0017); the UART on GPIO14/15 is no longer
-  needed for it. Whether it appears as `/dev/usb/lp0` or `/dev/ttyACM0` is
-  determined in milestone M2.
+- Bluetooth on for the printer (ADR 0019); the UART on GPIO14/15 belongs to
+  the Bluetooth controller and is not used otherwise.
 - I2C enabled, DS3231 kernel overlay for the RTC.
 - Wi-Fi only for configuration: client for known networks, or a
   time-limited access point (ADR 0014); never bridged to Ethernet.
 
-The exact settings are part of the image build in milestone M5.
+The exact settings are in [image/](../image/README.md).

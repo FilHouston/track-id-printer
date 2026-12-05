@@ -142,10 +142,12 @@ im DJ-Netzwerk kein Internet.
    abschaltet, während er an USB-Strom hängt. Hat dein Modell eine
    Auto-Aus-Einstellung, schalte sie aus oder wähle die längste Zeit.
 
-**UNGETESTET:** Wie der Drucker am Pi erscheint (`/dev/usb/lp0` oder
-`/dev/ttyACM0`) und ob sein Ladestrom für die USB-Anschlüsse des Pi in Ordnung ist,
-wird im Meilenstein M2 geklärt
-([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
+4. Notiere die **Bluetooth-Adresse** des Druckers (sechs Zeichenpaare wie
+   `AA:BB:CC:DD:EE:FF`). Die meisten Modelle drucken sie auf die
+   Selbsttestseite; sonst zeigt sie jedes Handy bei der Suche nach
+   Bluetooth-Geräten. Das Gerät schickt die Bons per Bluetooth
+   ([ADR 0019](adr/0019-print-over-bluetooth.md)); der Referenzdrucker braucht
+   keinen PIN.
 
 ### 3.4 Taster und LED-Ring
 
@@ -205,8 +207,8 @@ Referenz: [hardware/wiring.md](../hardware/wiring.md).
 
 ### 5.2 Drucker
 
-Stecke das USB-Kabel des Druckers in einen der USB-A-Anschlüsse des Pi. Mehr ist
-nicht nötig: Daten und Laden laufen über dieses Kabel.
+Stecke das USB-Kabel des Druckers in einen der USB-A-Anschlüsse des Pi. Es lädt
+nur den Akku des Druckers; die Bons laufen über Bluetooth.
 
 ### 5.3 Taster
 
@@ -490,7 +492,8 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
 | --- | --- |
 | Pi startet nicht, grüne LED bleibt aus | Keine 5 V an Pin 2: CC-Widerstände in der USB-C-Buchse fehlen, Leitungen vertauscht oder Netzteil aus. |
 | Pi startet beim Drucken oder Laden neu | Spannungseinbruch: Leitungen zu dünn, Netzteil unter 3 A. |
-| Langer Druck druckt nichts | Drucker ausgeschaltet oder Akku leer, USB-Kabel nicht im Pi, kein Papier. |
+| Langer Druck druckt nichts | Drucker ausgeschaltet oder Akku leer, falsche Bluetooth-Adresse, kein Papier. Die Statusseite zeigt, ob der Drucker bei der letzten Prüfung erreichbar war. |
+| LED atmet nie, Statusseite meldet „printer not reachable“ | Drucker ausgeschaltet, Akku leer oder falsche Bluetooth-Adresse auf der Seite Printer. |
 | Druck zu blass | Erhöhe auf der Seite Printer die Heizzeit; lade den Drucker. |
 | LED-Ring leuchtet nie | MOSFET-Pins vertauscht, Gate-Widerstand fehlt, Ring-Plus nicht an 5 V, 12-V-Ring an 5 V. |
 | LED-Ring immer an | MOSFET-Drain und -Source vertauscht, oder der MOSFET ist defekt. |

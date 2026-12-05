@@ -140,10 +140,12 @@ internet on the DJ network.
    while it is connected to USB power. If your model has an auto-off setting,
    switch it off or set the longest time.
 
-**UNTESTED:** how the printer appears on the Pi (`/dev/usb/lp0` or
-`/dev/ttyACM0`) and whether its charging current is fine for the Pi's USB
-ports is determined in milestone M2
-([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
+4. Note the printer's **Bluetooth address** (six pairs of characters such as
+   `AA:BB:CC:DD:EE:FF`). Most models print it on the self-test page;
+   otherwise any phone shows it when it searches for Bluetooth devices. The
+   device sends the receipts over Bluetooth
+   ([ADR 0019](adr/0019-print-over-bluetooth.md)); the reference printer needs
+   no PIN.
 
 ### 3.4 Button and LED ring
 
@@ -204,8 +206,8 @@ reference: [hardware/wiring.md](../hardware/wiring.md).
 
 ### 5.2 Printer
 
-Connect the printer's USB cable to one of the Pi's USB-A ports. That is all:
-data and charging run over this cable.
+Connect the printer's USB cable to one of the Pi's USB-A ports. It only
+charges the printer's battery; the receipts go over Bluetooth.
 
 ### 5.3 Button
 
@@ -489,7 +491,8 @@ Details: [README – Safety promise](../README.md#safety-promise).
 | --- | --- |
 | Pi does not start, green LED stays off | No 5 V at pin 2: CC resistors missing in the USB-C socket, leads swapped, or power supply off. |
 | Pi restarts while printing or charging | Voltage drop: wires too thin, power supply below 3 A. |
-| Long press prints nothing | Printer switched off or battery empty, USB cable not in the Pi, no paper. |
+| Long press prints nothing | Printer switched off or battery empty, wrong Bluetooth address, no paper. The status page shows whether the printer was reachable at the last check. |
+| LED never breathes, status page says "printer not reachable" | Printer switched off, battery empty or wrong Bluetooth address on the Printer page. |
 | Print too faint | Increase heating time on the Printer page; charge the printer. |
 | LED ring never lights | MOSFET pins swapped, gate resistor missing, ring plus not on 5 V, 12 V ring at 5 V. |
 | LED ring always on | MOSFET drain and source swapped, or the MOSFET is defective. |
