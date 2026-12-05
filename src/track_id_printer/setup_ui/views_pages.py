@@ -28,7 +28,10 @@ from flask import (
 )
 from flask.typing import ResponseReturnValue
 
+from track_id_printer.printer.bluetooth_printer import is_bluetooth_address
+from track_id_printer.printer.bluetooth_setup import BluetoothDevice
 from track_id_printer.settings import (
+    PrinterTransport,
     Settings,
     SettingsValidationError,
     TransferError,
@@ -170,9 +173,20 @@ def behaviour_submit() -> ResponseReturnValue:
 # ---------------------------------------------------------------------------
 
 
-def _render_printer(settings: Settings, result: FormResult | None) -> Response:
+def _render_printer(
+    settings: Settings,
+    result: FormResult | None,
+    devices: tuple[BluetoothDevice, ...] | None = None,
+) -> Response:
+    """Render the printer page; ``devices`` is the result of a Bluetooth search, if any."""
     context = _form_context(settings, result, printer_values, "printer")
-    return _page("printer.html", 422 if result else 200, **context)
+    return _page(
+        "printer.html",
+        422 if result else 200,
+        devices=devices,
+        current_address=settings.printer.bluetooth_address,
+        **context,
+    )
 
 
 @pages.get("/printer")
@@ -185,6 +199,55 @@ def printer() -> ResponseReturnValue:
 def printer_submit() -> ResponseReturnValue:
     """Save the printer settings."""
     return _submit(apply_printer, _render_printer, "Printer settings saved.", "pages.printer")
+
+
+@pages.post("/printer/bluetooth/search")
+def bluetooth_search() -> ResponseReturnValue:
+    """Search for Bluetooth devices nearby and list them on the printer page."""
+    shared = services()
+    try:
+        devices = shared.hooks.bluetooth_scan()
+    except HookError as error:
+        flash(f"The Bluetooth search failed: {error}", "error")
+        return redirect(url_for("pages.printer"))
+    return _render_printer(shared.load(), None, devices)
+
+
+@pages.post("/printer/bluetooth/use")
+def bluetooth_use() -> ResponseReturnValue:
+    """Trust the chosen device and save it as the Bluetooth printer."""
+    address = request.form.get("address", "").strip().upper()
+    if not is_bluetooth_address(address):
+        flash("Choose a device from the search results.", "error")
+        return redirect(url_for("pages.printer"))
+    shared = services()
+    trust_problem = ""
+    try:
+        shared.hooks.bluetooth_trust(address)
+    except HookError as error:
+        trust_problem = str(error)
+
+    def change(current: Settings) -> Settings:
+        printer = replace(
+            current.printer, transport=PrinterTransport.BLUETOOTH, bluetooth_address=address
+        )
+        return replace(current, printer=printer)
+
+    try:
+        shared.update(change)
+    except (SettingsValidationError, OSError) as error:
+        flash(f"The printer could not be saved: {error}", "error")
+        return redirect(url_for("pages.printer"))
+    if trust_problem:
+        flash(
+            f"Printer {address} saved, but trusting it failed ({trust_problem}). "
+            "Printing connects by address and does not need it for most printers; "
+            "check the reachability on the status page.",
+            "info",
+        )
+    else:
+        flash(f"Printer {address} saved and trusted.", "success")
+    return redirect(url_for("pages.printer"))
 
 
 @pages.post("/printer/test-print")

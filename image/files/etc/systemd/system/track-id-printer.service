@@ -10,11 +10,12 @@ Documentation=https://github.com/FilHouston/track-id-printer
 RequiresMountsFor=/data
 ConditionPathExists=/data/current/venv/bin/python
 # The firewall is what keeps Wi-Fi and Ethernet apart (invariant 6): without
-# it nothing starts. The guard decides before the start, the clock and the
-# Wi-Fi switch are best effort.
+# it nothing starts. The guard decides before the start; the clock, the Wi-Fi
+# switch and Bluetooth (the printer) are best effort: without them the service
+# runs and the status page shows the printer as not reachable.
 Requires=nftables.service
-Wants=tip-boot-guard.service tip-rtc-load.service tip-wifi-off.service NetworkManager.service
-After=nftables.service tip-boot-guard.service tip-rtc-load.service tip-wifi-off.service NetworkManager.service
+Wants=tip-boot-guard.service tip-rtc-load.service tip-wifi-off.service NetworkManager.service bluetooth.service tip-bluetooth-on.service
+After=nftables.service tip-boot-guard.service tip-rtc-load.service tip-wifi-off.service NetworkManager.service bluetooth.service tip-bluetooth-on.service
 # Keep restarting; a version that never works is rolled back by the boot guard.
 StartLimitIntervalSec=0
 
@@ -25,7 +26,10 @@ StartLimitIntervalSec=0
 Type=simple
 User=tip
 Group=tip
-SupplementaryGroups=gpio dialout i2c
+# bluetooth: bluetoothd's D-Bus policy admits this group (search and trust
+# the printer from the web interface). Printing itself is a plain RFCOMM
+# socket and needs neither the group nor bluetoothd.
+SupplementaryGroups=gpio i2c bluetooth
 ExecStart=/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets
 Restart=on-failure
 # The web interface's "restart" ends the process with exit code 75
@@ -78,14 +82,14 @@ LockPersonality=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged
-# IPv6 is not used; AF_NETLINK is for interface information and nmcli.
-RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+# IPv6 is not used; AF_NETLINK is for interface information and nmcli;
+# AF_BLUETOOTH is the RFCOMM socket to the receipt printer.
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK AF_BLUETOOTH
 
-# Devices: only the GPIO controller and the printer UART (/dev/serial0 is a
-# link to ttyAMA0 once Bluetooth is disabled).
+# Devices: only the GPIO controller. The printer is a socket, not a device
+# node; ttyAMA0 belongs to the Bluetooth controller and stays closed.
 DevicePolicy=closed
 DeviceAllow=/dev/gpiochip0 rw
-DeviceAllow=/dev/ttyAMA0 rw
 
 [Install]
 WantedBy=multi-user.target

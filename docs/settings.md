@@ -61,12 +61,26 @@ active profile cannot be deleted.
 
 | Setting | Values | Default |
 | --- | --- | --- |
+| Connection | Bluetooth (RFCOMM) or serial port | Bluetooth |
+| Bluetooth address | `AA:BB:CC:DD:EE:FF`; found with the search on the printer page | not set |
+| RFCOMM channel | 1–30 | 1 |
 | Paper width | 58 mm (384 dots), 80 mm (576 dots) | 58 mm |
 | Print density | Heating time and heating dots, with test pattern | printer default |
-| Serial speed | 9600, 19200, 38400, 115200 baud | 9600 |
+| Serial speed | 9600, 19200, 38400, 115200 baud (serial port only) | 9600 |
 | Paper feed at end | 0–10 lines | 4 |
 | Cutter | Present or not | not present |
 | Paper-out indication | On the LED ring, if the printer reports it | on |
+
+The printer page can search for Bluetooth devices nearby (about ten seconds)
+and use one of them: that saves its address, selects Bluetooth and trusts the
+device in `bluetoothd`. Every receipt opens a fresh connection to the address
+and channel; a failed attempt is retried once after two seconds. While the
+device is idle it checks every 20 seconds whether the printer accepts a
+connection (5 seconds after a printer that was reachable fails), and every print
+counts as such a check. The LED ring breathes and a press prints only while the
+last check succeeded; the test print in the web interface always tries. The
+serial port is `/dev/serial0` unless `--serial-port` names another one; the
+image is set up for Bluetooth only.
 
 ## Network
 
@@ -108,7 +122,8 @@ Read-only information for troubleshooting on site:
   collisions ([ADR 0020](adr/0020-announce-with-a-virtual-device-number.md)).
 - Per medium: whether `export.pdb` was found and how much of it has been read.
 - What a button press would print right now, and why (selection result).
-- Printer status (connected, paper), last receipts with time.
+- Printer: connection (address and channel, or port), whether the printer was
+  reachable at the last check and when, last receipts with time.
 - Software version, uptime, network state, whether the service reports itself
   healthy.
 
@@ -124,11 +139,13 @@ The status is the dictionary returned by `SetupHooks.status()`, which is
 `decks` (device number, selection `reason`, `selected`, `playing`, `on_air`,
 `tempo_master`, `title`, `artist`), `mixer_present`, `printable`,
 `cooldown_running`, `rate_limited`, `media` (source player, slot, `state`
-`reading`, `ready` or `failed`, `error`), `media_paused`, `printer` (`backend`,
-`busy`, `last`), `wifi`, `healthy_reported`, `players` (device number, model
-name, `kind`, address), `announcer` (`state`, `device_number`, `address`,
-`collisions`, `last_collision_number`, `last_error`) and `recent_prints`.
-Missing keys only make the page show less.
+`reading`, `ready` or `failed`, `error`), `media_paused`, `printer` (`backend`
+`bluetooth`, `serial` or `png`, `busy`, `last`, `target`, `checked`,
+`reachable`, `reachability_at`, `reachability_detail`, `ready`), `wifi`,
+`healthy_reported`, `players` (device number, model name, `kind`, address),
+`announcer` (`state`, `device_number`, `address`, `collisions`,
+`last_collision_number`, `last_error`) and `recent_prints`. Missing keys only
+make the page show less.
 
 ## Limits and storage
 
@@ -137,6 +154,8 @@ Limits that the tables above do not state:
 
 - Rate limit: 1–60 receipts per minute.
 - Print density: heating time 3–255 and heating dots 1–255, set together.
+- Bluetooth address: empty or six upper-case hex pairs separated by colons (the
+  form also accepts lower case and `-`).
 - Language of fixed labels: English or German.
 - Known Wi-Fi networks: at most 16, priority 0–100 (higher wins); password
   empty (open network) or 8–63 characters.
@@ -151,8 +170,9 @@ Limits that the tables above do not state:
   stored name is generated from the content type and never taken from the
   upload, and files that no profile refers to any more are deleted.
 
-Settings are stored as JSON with a schema version (`{"schema_version": 1,
-"settings": {…}}`), file mode 0600. An export contains everything except
+Settings are stored as JSON with a schema version (`{"schema_version": 2,
+"settings": {…}}`), file mode 0600. Older files are migrated when they are
+read; a file of schema version 1 keeps the serial printer it was written for. An export contains everything except
 passwords; on import, passwords of networks that are already known are kept,
 and nothing is written unless the whole import is valid.
 

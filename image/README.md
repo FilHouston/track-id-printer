@@ -22,7 +22,7 @@ hardware.
 
 | Path | Content |
 | --- | --- |
-| `config/config.txt` | Appended to `/boot/firmware/config.txt`: UART, Bluetooth off, I2C, DS3231 |
+| `config/config.txt` | Appended to `/boot/firmware/config.txt`: Bluetooth stays on, I2C, DS3231 |
 | `config/cmdline.txt` | Replaces `cmdline.txt`: no serial console, overlay root, `eth0`/`wlan0` names |
 | `config/fstab` | Appended to `/etc/fstab`: the data partition |
 | `files/` | Copied to `/` in the image (units, NetworkManager, polkit, nftables, guard, wrappers) |
@@ -35,15 +35,30 @@ hardware.
 
 ## What the image contains
 
-- **Boot** (`config/config.txt`, `config/cmdline.txt`): `enable_uart=1` and
-  `dtoverlay=disable-bt` give the printer the PL011 UART on GPIO14/15
-  (`/dev/serial0` is `ttyAMA0`); the serial console is removed from the kernel
-  command line and the getty units for `ttyAMA0` and `ttyS0` are masked.
+- **Boot** (`config/config.txt`, `config/cmdline.txt`): no `enable_uart` and
+  no `disable-bt` overlay, so the on-board Bluetooth controller keeps the PL011
+  UART (`ttyAMA0`) and the GPIO14/15 UART stays unused; the serial console is
+  removed from the kernel command line and the getty units for `ttyAMA0` and
+  `ttyS0` are masked.
   `dtparam=i2c_arm=on` and `dtoverlay=i2c-rtc,ds3231` bring up the RTC with
   the kernel driver (`/dev/rtc0`). No PWM overlay: the LED ring on GPIO18 is
   driven by gpiozero with lgpio; `dtparam=audio=off` keeps the on-board PWM
   audio away from that pin. `net.ifnames=0` keeps the names `eth0` and `wlan0`
   that the firewall and `network/manager.py` assume.
+- **Bluetooth** (the receipt printer). `bluez` and `pi-bluetooth` (which brings
+  up the on-board controller and depends on its firmware) are installed and
+  `bluetooth.service` is enabled; `bluetoothd` powers the controller itself
+  (`AutoEnable=true` in Bookworm). `tip-bluetooth-on.service` runs
+  `privileged-action bluetooth-on` at every boot before the application: it
+  waits up to 10 s for the controller, runs `rfkill unblock bluetooth` (the
+  rfkill state lives in RAM on this image) and `bluetoothctl power on`. The
+  application prints over a plain RFCOMM socket to the printer's address
+  (`AF_BLUETOOTH` in the unit's `RestrictAddressFamilies`), without `rfcomm
+  bind`, a device node or `bluetoothd`. The web interface's printer search and
+  trust step run `bluetoothctl` as `tip`, which `bluetoothd`'s D-Bus policy
+  admits through the group `bluetooth`. `bluetoothd` keeps its device list,
+  and with it a trust, in `/var/lib/bluetooth` in the RAM overlay: it is gone
+  after a reboot. Printing does not depend on it.
 - **Read-only root.** The stock Raspberry Pi OS mechanism is the `overlayroot`
   package plus `overlayroot=tmpfs` on the command line (this is what
   `raspi-config nonint enable_overlayfs` does in Bookworm; the interactive
@@ -117,7 +132,7 @@ hardware.
   application starts) and `tip-boot-guard-watch.service` (waits for
   `/run/track-id-printer/healthy`). Tests: `tests/test_image_boot_guard.py`.
 - **Removed or off:** SSH, first-boot root resize, swap, `nfs-common`,
-  `pi-bluetooth`, `triggerhappy`, apt and fstrim timers. The build user is
+  `triggerhappy`, apt and fstrim timers. The build user is
   locked; there is no login at all.
 
 ### Ethernet and link-local
@@ -139,7 +154,7 @@ lease; that is not part of this image.
 
 ### Privileges
 
-The service runs as `tip` (groups `gpio`, `dialout`, `i2c`), not as root, with
+The service runs as `tip` (groups `gpio`, `i2c`, `bluetooth`), not as root, with
 `NoNewPrivileges=yes` and these capabilities only:
 
 - `CAP_NET_RAW`: `SO_BINDTODEVICE` to bind the receive-only UDP sockets and
@@ -150,7 +165,10 @@ The service runs as `tip` (groups `gpio`, `dialout`, `i2c`), not as root, with
   (`ACCESS_POINT_ADDRESS` is printed without a port). Remove it and change
   `web_port` in `network/firewall.py` if the port ever moves above 1023.
 
-Binding UDP ports 50000 and above needs nothing.
+Binding UDP ports 50000 and above needs nothing, and neither does an RFCOMM
+connection to the printer. The group `bluetooth` lets `tip` talk to
+`bluetoothd` over D-Bus (search for devices, trust one); it grants no
+capability and no device node.
 
 Three things need more than that, and all three go through **polkit**, not
 sudo:
@@ -168,7 +186,9 @@ names and two with one argument (checked by polkit by regular expression and
 again by the script), has a capability bound of `CAP_SYS_ADMIN`, `CAP_SYS_TIME`
 and `CAP_NET_ADMIN`, and takes no arguments except the two-letter country and a
 host name label (lower case, 1 to 63 characters of `a-z`, `0-9` and `-`, not
-starting or ending with `-`; RFC 1123). The service finds
+starting or ending with `-`; RFC 1123). The script also knows `bluetooth-on`,
+which only `tip-bluetooth-on.service` runs at boot; polkit does not let `tip`
+start it. The service finds
 `hwclock` and `iw` through wrappers first on its `PATH`
 (`files/usr/local/lib/track-id-printer/bin`), so `rtc.py` and `manager.py` need
 no change: the wrappers accept exactly the calls those modules make and pass
@@ -364,8 +384,16 @@ above; none of these behaviours has been observed.
 - That the Raspberry Pi kernel and initramfs honour `overlayroot=tmpfs:recurse=0`
   with `auto_initramfs=1`, that the initramfs gets the overlayroot hooks during
   the build, and that `/data` is mounted normally (not as overlay) afterwards.
-- UART: `/dev/serial0` is `ttyAMA0` at 9600 baud with Bluetooth disabled; no
-  serial console is started.
+- Bluetooth: the controller comes up on `ttyAMA0` (through `pi-bluetooth` or the
+  kernel), `tip-bluetooth-on.service` finds it within 10 s and it is powered and
+  unblocked before the application starts; no serial console is started on
+  `ttyAMA0`. The RFCOMM socket works from inside the unit's sandbox
+  (`AF_BLUETOOTH`, `ProtectKernelModules`: the kernel loads `rfcomm` on the
+  first socket); `bluetoothctl --timeout 8 scan on`, `devices` and `trust`
+  work as `tip` through the group `bluetooth` and print the lines the parser
+  in `printer/bluetooth_setup.py` expects. Whether the reference printer needs
+  the trust at all, and how a search affects a print or a probe running at the
+  same time, is checked in M2.
 - RTC: the DS3231 appears as `/dev/rtc0` (I2C address 0x68); `tip-rtc-load.service`
   sets the clock; `hwclock --systohc` works through the polkit path.
 - Ethernet profile: link-local with and without DHCP (see above); interface name
@@ -381,8 +409,8 @@ above; none of these behaviours has been observed.
 - polkit rules: the five NetworkManager actions are sufficient for every `nmcli`
   call in `manager.py` (in particular activating the shared access point), and
   the rule file is loaded for a process outside a login session.
-- The unit's sandbox with GPIO and serial access: `DeviceAllow` nodes
-  (`/dev/gpiochip0`, `/dev/ttyAMA0`), `SystemCallFilter=~@privileged`,
+- The unit's sandbox with GPIO access: `DeviceAllow` node
+  (`/dev/gpiochip0`), `SystemCallFilter=~@privileged`,
   `lgpio` working directory, `ProtectClock`; `RestrictAddressFamilies` without
   `AF_INET6` (the web server must bind IPv4 only).
 - Remounting `/data` read-write from the host namespace while the service runs

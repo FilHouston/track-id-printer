@@ -123,6 +123,15 @@ def test_a_requested_restart_exits_with_the_restart_code(monkeypatch: pytest.Mon
     assert main(["run"]) == EXIT_RESTART == 75
 
 
+def test_printer_choice_and_serial_port() -> None:
+    args = build_parser().parse_args(
+        ["run", "--printer", "settings", "--serial-port", "/dev/ttyUSB0"]
+    )
+    assert args.printer == "settings"
+    assert args.serial_port == "/dev/ttyUSB0"
+    assert build_parser().parse_args(["run"]).serial_port == "/dev/serial0"
+
+
 def test_unknown_printer_is_rejected() -> None:
     with pytest.raises(SystemExit):
         build_parser().parse_args(["run", "--printer", "laser"])

@@ -23,6 +23,7 @@ from pathlib import Path
 
 from track_id_printer import __version__
 from track_id_printer.hardware.button import Gesture
+from track_id_printer.printer.serial_printer import DEFAULT_PORT as DEFAULT_SERIAL_PORT
 from track_id_printer.selfcheck import run_self_check
 from track_id_printer.service import (
     DEFAULT_SETTINGS_PATH,
@@ -114,7 +115,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--printer",
         choices=[kind.value for kind in PrinterKind],
         default=None,
-        help="printer back end (default: png with --fake-hardware, serial otherwise)",
+        help="printer back end: the printer of the settings (Bluetooth or serial) or PNG files "
+        "(default: png with --fake-hardware, settings otherwise)",
+    )
+    run.add_argument(
+        "--serial-port",
+        default=DEFAULT_SERIAL_PORT,
+        help=f"port of the serial transport (default: {DEFAULT_SERIAL_PORT})",
     )
     run.add_argument(
         "--png-dir",
@@ -252,6 +259,7 @@ def _run(args: argparse.Namespace) -> int:
         assets_dir=args.assets,
         printer=PrinterKind(args.printer) if args.printer else None,
         png_dir=args.png_dir,
+        serial_port=args.serial_port,
         fake_hardware=args.fake_hardware,
         wifi=not args.no_wifi,
         interface=args.interface,
