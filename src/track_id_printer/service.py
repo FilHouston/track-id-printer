@@ -16,9 +16,12 @@ seconds (ADR 0015: 30 s) without an unhandled error, the service calls
 ``report_healthy()`` exactly once. The default does nothing; on the device the
 CLI passes the boot guard's signal (``--health-dir``).
 
-The service never sends anything on the Pro DJ Link ports: the only sockets it
-opens for them belong to :class:`~track_id_printer.prodj.listener.ProDjListener`,
-which cannot send; the NFS client talks to the players' own NFS ports.
+On the Pro DJ Link ports the service receives through
+:class:`~track_id_printer.prodj.listener.ProDjListener`, which cannot send, and
+sends only through :class:`~track_id_printer.prodj.announcer.Announcer`: the
+join sequence and keep-alives of a virtual device number, as broadcasts to port
+50000, and only when an Ethernet interface is given. The NFS client talks to
+the players' own NFS ports.
 """
 
 from __future__ import annotations
@@ -79,6 +82,7 @@ from track_id_printer.printer import PngPrinter, ReceiptPrinter, SerialPrinter
 from track_id_printer.printer.escpos import PrintDensity
 from track_id_printer.printer.serial_printer import DEFAULT_PORT, FlowControl
 from track_id_printer.privileged import DataPartition, PrivilegedActions
+from track_id_printer.prodj.announcer import Announcer
 from track_id_printer.prodj.listener import ListenerPorts, ProDjListener
 from track_id_printer.prodj.packets import KeepAlive, Packet
 from track_id_printer.selection import select_tracks
@@ -101,6 +105,7 @@ from track_id_printer.sources import (
 )
 from track_id_printer.sources.prodj_pdb import DeliverFunction, FetchResult, MediumKey
 from track_id_printer.status import (
+    AnnouncerStatus,
     DeckStatus,
     MediaReadState,
     MediaStatus,
@@ -191,7 +196,10 @@ class ServiceOptions:
     fake_hardware: bool = False
     wifi: bool = True
     interface: str | None = None
-    """Network interface of the DJ network; the listener binds to it when running as root."""
+    """Network interface of the DJ network; the listener binds to it when running as root.
+
+    Only with an interface does the device announce itself there (see ``prodj/announcer.py``).
+    """
     remount_data: bool = False
     """Remount ``/data`` read-write around every write (the device; see ``privileged.py``)."""
     set_host_name: bool = False
@@ -430,6 +438,14 @@ def _noop() -> None:
     return None
 
 
+AnnouncerFactory = Callable[[str, Callable[[], float]], Announcer]
+"""Builds the announcer for an interface name and the service clock."""
+
+
+def _create_announcer(interface: str, clock: Callable[[], float]) -> Announcer:
+    return Announcer(interface, clock=clock)
+
+
 def _set_realtime_clock(moment: datetime) -> None:
     time.clock_settime(time.CLOCK_REALTIME, moment.timestamp())
 
@@ -471,6 +487,7 @@ class DeviceService:
         healthy_after_s: float = HEALTHY_RUN_S,
         set_system_clock: Callable[[datetime], None] = _set_realtime_clock,
         privileged: PrivilegedActions | None = None,
+        announcer_factory: AnnouncerFactory = _create_announcer,
     ) -> None:
         """Create the service; nothing is opened until :meth:`start` (or :meth:`run`)."""
         self._options = options
@@ -487,6 +504,7 @@ class DeviceService:
         self._healthy_after_s = healthy_after_s
         self._healthy_due: float | None = None
         self._set_system_clock = set_system_clock
+        self._announcer_factory = announcer_factory
 
         self._started = False
         self._shut_down = False
@@ -517,6 +535,7 @@ class DeviceService:
         self._print_worker: PrintWorker | None = None
         self._limiter: RateLimiter | None = None
         self._listener: ProDjListener | None = None
+        self._announcer: Announcer | None = None
         self._wifi_manager: WifiManager | None = None
         self._wifi: WifiStateMachine | None = None
         self._wifi_config: WifiConfig | None = None
@@ -607,14 +626,23 @@ class DeviceService:
             tracklist_length=settings.tracklist.length,
         )
 
+        interface = self._options.interface
+        if interface is not None:
+            # Created before the listener, which hands it every packet.
+            self._announcer = self._announcer_factory(interface, self._clock)
         self._listener = ProDjListener(
             self._on_packet,
             ports=self._listener_ports,
-            interface=self._options.interface,
+            interface=interface,
             clock=self._clock,
         )
         self._listener.start()
         _LOGGER.info("listening on UDP ports %s", self._listener.bound_ports)
+        if self._announcer is not None:
+            self._announcer.start()
+            _LOGGER.info("taking part in the DJ network on %s", interface)
+        else:
+            _LOGGER.info("no DJ network interface given; not taking part (players may stay silent)")
 
         self._healthy_due = now + self._healthy_after_s
 
@@ -766,6 +794,8 @@ class DeviceService:
         self._shut_down = True
         if self._web is not None:
             self._web.close()
+        if self._announcer is not None:
+            self._announcer.stop()
         if self._listener is not None:
             self._listener.stop()
         if self._fetch is not None:
@@ -1236,6 +1266,20 @@ class DeviceService:
             healthy_reported=self._healthy_reported,
             players=self._players(now),
             recent_prints=self._print_worker.recent,
+            announcer=self._announcer_status(),
+        )
+
+    def _announcer_status(self) -> AnnouncerStatus | None:
+        if self._announcer is None:
+            return None
+        snapshot = self._announcer.snapshot()
+        return AnnouncerStatus(
+            state=snapshot.state.value,
+            device_number=snapshot.device_number,
+            address=str(snapshot.address) if snapshot.address is not None else None,
+            collisions=snapshot.collisions,
+            last_collision_number=snapshot.last_collision_number,
+            last_error=snapshot.last_error,
         )
 
     def _wifi_status(self, now: float) -> WifiStatus:
@@ -1291,6 +1335,9 @@ class DeviceService:
 
     def _on_packet(self, packet: Packet, now: float) -> None:
         assert self._source  # noqa: S101
+        announcer = self._announcer
+        if announcer is not None and announcer.observe(packet, now):
+            return  # The device's own keep-alive, looped back: not a device on the network.
         self._last_dj_packet = now
         if isinstance(packet, KeepAlive):
             device = PlayerStatus(

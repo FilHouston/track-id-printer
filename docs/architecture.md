@@ -18,12 +18,17 @@ them is a bug, regardless of what it enables.
 
 1. **Never disturb a running DJ set.** Every other invariant follows from this.
 2. **No player number.** The device never uses a device number from the player
-   range and never performs the device-number claim procedure for a player
-   slot. If it announces itself at all, it uses a fixed number above every
-   possible player number ([ADR 0005](adr/0005-passive-network-participation.md)).
+   range and never claims a player slot. It takes part in the network only with
+   a virtual device number from 7 to 15, above every player number and below
+   the numbers of rekordbox computers and mixers: it watches the network first,
+   takes a free number, and goes silent at once if another device uses the
+   same number.
 3. **No beats, no tempo master, no sync.** The device never sends beat packets,
    never sends player or mixer status packets, never requests or accepts the
-   tempo master role and never sends sync or fader-start commands.
+   tempo master role and never sends sync or fader-start commands. On the Pro
+   DJ Link ports it sends nothing but the claim of its device number and its
+   keep-alive (one every 1.5 seconds), as broadcasts to UDP port 50000, and
+   nothing at all to ports 50001 and 50002.
 4. **Never write to players or media.** Media are accessed read-only over NFS
    (`MNT`, `LOOKUP`, `GETATTR`, `READ`, `UMNT` only). The device never mounts
    media through the kernel.
@@ -38,23 +43,29 @@ them is a bug, regardless of what it enables.
    with certainty what is playing, it prints nothing and the LED ring does not
    breathe.
 
-Invariants 2–6 are enforced in code: the only sockets on the Pro DJ Link ports
-belong to a receive-only listener that exposes no way to send, the NFS client
-implements only read procedures, and a test runs the whole service and asserts
-that no datagram is ever sent to UDP ports 50000–50002. Should announcing ever
-become necessary (ADR 0005), it will live in one small module with tests that
-enumerate every packet it can emit.
+Invariants 2–6 are enforced in code: the sockets that receive on the Pro DJ
+Link ports belong to a receive-only listener that exposes no way to send. The
+only code that sends there is the announcer (`prodj/announcer.py`): its packet
+builders refuse every number outside 7–15, it sends only to the broadcast
+address on port 50000, and never two datagrams within 250 milliseconds. The NFS
+client implements only read procedures. Tests enumerate every packet the
+announcer can emit, and a test runs the whole service and asserts that nothing
+is sent to UDP ports 50001 and 50002 and that everything sent to port 50000 is a
+claim or keep-alive broadcast for a number from 7 to 15.
 
 On the device a second, independent layer sits in the kernel: the nftables
-`output` chain generated from `network/firewall.py` drops every packet that
-leaves the Ethernet interface to UDP destination ports 50000–50002 (Pro DJ
+`output` chain generated from `network/firewall.py` lets through on the Ethernet
+interface only broadcasts to 255.255.255.255, UDP port 50000, with exactly the
+lengths of the claim and keep-alive packets. It then drops every other packet
+that leaves the Ethernet interface to UDP destination ports 50000–50002 (Pro DJ
 Link, invariants 2 and 3), 123 (NTP: the time comes from the RTC or from a known
 Wi-Fi network, so `systemd-timesyncd` cannot use Ethernet) and 5353 (mDNS,
 which Avahi is restricted from anyway), and every packet with UDP source port 67
 (a DHCP server, invariant 6). The DHCP client, NFS and the portmapper are not
 affected, and neither is the DHCP server of the access point, which sits on
 Wi-Fi. A bug in the application, a library or a system service therefore cannot
-break these rules on the wire, even though the code never tries.
+send beats, status or anything unicast to the Pro DJ Link ports, or break the
+other rules on the wire, even though the code never tries.
 
 ## Context
 
@@ -233,9 +244,14 @@ meaningful.
 status packet arrived for 2 seconds. A mixer counts as present while its
 packets arrive (10-second timeout).
 
-Whether a purely listening device receives status packets from all player
-generations, or must announce itself first, is verified in milestones M3 and
-M6. If announcing is needed, it is done under invariant 2.
+Players (at least the CDJ-900NXS) send status packets only to devices that
+have announced themselves; a device that only listens sees their keep-alives
+but no deck state. The device therefore takes part with a virtual device number
+under invariant 2 (`prodj/announcer.py`): once its Ethernet address is in the
+network of the devices it hears, it watches for 5 seconds, sends the claim for
+a free number from 7 to 15 (twelve packets, 300 milliseconds apart) and then
+one keep-alive every 1.5 seconds. Its own keep-alives, which come back to the
+listener, are recognised by the MAC address and ignored.
 
 ### 2. Metadata from export.pdb
 
