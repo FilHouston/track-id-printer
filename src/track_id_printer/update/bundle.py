@@ -48,9 +48,9 @@ BUNDLE_SUFFIX: Final = ".tipbundle"
 MAX_BUNDLE_BYTES: Final = 32 * 1024 * 1024
 """Upper size limit of a bundle.
 
-The web server buffers an upload before the application sees it, on a device
-with 512 MB RAM; a complete bundle (application and dependency wheels) is
-about 7 MB.
+The web server buffers an upload before the application sees it, with ``/tmp``
+in RAM; a complete bundle (application and dependency wheels) is about 7 MB.
+The limit was set for 512 MB RAM and is kept for the Raspberry Pi 4 (ADR 0018).
 """
 SIGNATURE_BYTES: Final = 64
 MAX_PUBLIC_KEYS: Final = 8

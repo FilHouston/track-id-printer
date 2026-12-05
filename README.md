@@ -87,14 +87,14 @@ Link. Brand and product names are used only to describe compatibility.
 
 ## Hardware overview
 
-- Raspberry Pi Zero 2 W with an Ethernet/USB hub HAT
+- Raspberry Pi 4 Model B (built-in Ethernet and USB)
 - Battery-powered 58 mm receipt printer on USB (ESC/POS), e.g. Netum NT-1809DD
 - Illuminated push button with LED ring
 - DS3231 real-time clock (correct time without internet)
 - 5 V supply through a USB-C socket
 - 3D-printed enclosure with a magnetic lid
 
-Bill of materials (about 139 EUR), wiring and enclosure: [hardware/](hardware/).
+Bill of materials (about 160 EUR), wiring and enclosure: [hardware/](hardware/).
 Step by step from the parts to the first receipt: [build guide](docs/build-guide.md).
 
 ## Development

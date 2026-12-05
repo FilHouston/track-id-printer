@@ -93,5 +93,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   5 V from a USB-C socket, without PD trigger, step-down converter, level
   divider and buffer capacitor (ADR 0017). Bill of materials, wiring and build
   guide updated; the software's USB transport follows in milestone M2.
+- Platform: a Raspberry Pi 4 Model B with its built-in Ethernet and USB ports
+  replaces the Raspberry Pi Zero 2 W with the Ethernet/USB hub HAT, so that
+  the reference build can be tested on available hardware (ADR 0018,
+  supersedes ADR 0004). Bill of materials, wiring, build guide and the
+  enclosure's electronics compartment updated.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

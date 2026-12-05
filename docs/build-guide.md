@@ -47,7 +47,7 @@ on the back. Inside:
 ```mermaid
 flowchart LR
     PSU[USB-C power supply 5 V] --> SOCK[USB-C panel socket]
-    SOCK --> PI[Raspberry Pi Zero 2 W<br/>+ Ethernet/USB HAT]
+    SOCK --> PI[Raspberry Pi 4 Model B]
     SOCK --> LED[LED ring of the button]
     PI -->|USB: data + charging| PRN[Battery receipt printer]
     PI -->|GPIO| BTN[Button + LED ring]
@@ -67,13 +67,13 @@ flowchart LR
 
 ### Parts
 
-The full list with specifications and example prices (about 139 EUR) is in
+The full list with specifications and example prices (about 160 EUR) is in
 [hardware/bom.md](../hardware/bom.md). In short:
 
 | # | Part | Note |
 | ---: | --- | --- |
-| 1 | Raspberry Pi Zero 2 WH | "H" = GPIO header already soldered |
-| 2 | Waveshare ETH/USB HUB HAT (B) | Ethernet port for the DJ network, USB port for the printer |
+| 1 | Raspberry Pi 4 Model B | Any memory size; Ethernet for the DJ network, USB for the printer |
+| 2 | Small passive heat sink for the Pi 4 | At most 6 mm high |
 | 3 | microSD card 16–32 GB | High-endurance type preferred |
 | 4 | Battery-powered 58 mm receipt printer with USB, ESC/POS | Reference model Netum NT-1809DD |
 | 5 | 57 mm thermal paper rolls | At most 40 mm diameter |
@@ -81,11 +81,11 @@ The full list with specifications and example prices (about 139 EUR) is in
 | 7–8 | DS3231 RTC module + CR2032 cell | Non-charging variant, see [3.2](#32-real-time-clock) |
 | 9 | USB-C panel socket with CC resistors | See [3.1](#31-usb-c-panel-socket) |
 | 10 | Logic-level N-channel MOSFET, 100 Ω and 100 kΩ resistors | Switches the LED ring |
-| 11 | USB-C power supply, 5 V ≥ 3 A | |
+| 11 | USB-C power supply, 5 V ≥ 3 A | Ideally 5.1 V |
 | 12 | USB cable from USB-A to the printer | Short; often supplied with the printer |
 | 13 | RJ45 panel feed-through | |
 | 14 | Enclosure | 3D printed, see [7](#7-enclosure) |
-| 15 | Wire, connectors, M2.5 standoffs and screws, heat-set inserts, magnets | |
+| 15 | Wire, connectors, M2.5 screws, heat-set inserts, magnets | |
 
 You also need a network cable to the DJ switch.
 
@@ -140,8 +140,8 @@ internet on the DJ network.
    switch it off or set the longest time.
 
 **UNTESTED:** how the printer appears on the Pi (`/dev/usb/lp0` or
-`/dev/ttyACM0`) and whether its charging current is fine for the HAT's USB
-port is determined in milestone M2
+`/dev/ttyACM0`) and whether its charging current is fine for the Pi's USB
+ports is determined in milestone M2
 ([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
 
 ### 3.4 Button and LED ring
@@ -175,8 +175,8 @@ flowchart LR
    last, after the check in section 6. Use wires of at least 0.5 mm²
    (AWG 20); the printer's charging current flows through them as well.
 
-Never power the Pi through its own micro-USB port while it is wired to the
-USB-C socket.
+Never power the Pi through its own USB-C port while it is wired to the
+USB-C panel socket.
 
 ## 5. Wire the signals
 
@@ -195,18 +195,15 @@ reference: [hardware/wiring.md](../hardware/wiring.md).
 | Ground | 6, 9, 14 | GND | Common ground |
 | Pi supply | 2 | 5 V | USB-C socket VBUS |
 
-### 5.1 Ethernet/USB HAT
+### 5.1 Network and heat sink
 
-The Waveshare HAT (B) sits **under** the Pi Zero and contacts its USB test
-pads with spring (pogo) pins; it does not use the GPIO header.
-
-1. Screw the Pi and the HAT together with the M2.5 standoffs supplied with the
-   HAT, so that the pogo pins press evenly on the pads.
-2. Connect the RJ45 panel feed-through to the HAT's network socket.
+1. Stick the heat sink onto the Pi's processor (the large metal-covered chip
+   in the middle of the board).
+2. Connect the RJ45 panel feed-through to the Pi's network socket.
 
 ### 5.2 Printer
 
-Connect the printer's USB cable to one of the HAT's USB-A ports. That is all:
+Connect the printer's USB cable to one of the Pi's USB-A ports. That is all:
 data and charging run over this cable.
 
 ### 5.3 Button
@@ -253,7 +250,7 @@ Unplug the power supply and go through this list with the multimeter:
 - [ ] No continuity between 5 V (pin 2) and GND.
 - [ ] 5 V from the socket on pin 2, GND on pin 6 – not swapped.
 - [ ] RTC on 3.3 V (pin 1), not on 5 V.
-- [ ] The micro-USB power port of the Pi is free.
+- [ ] The USB-C power port of the Pi is free.
 
 Then plug in the power supply **without** the microSD card and measure about
 5 V between pin 2 and pin 6. Without a card the Pi does not boot; this step
@@ -266,18 +263,23 @@ an optional clamp bracket for a DJ booth wall. STL and STEP files, print
 settings, the screws, inserts and magnets you need, and the dimensions that are
 still estimates are in [hardware/enclosure/](../hardware/enclosure/README.md).
 
-**UNTESTED:** the electronics compartment is designed around estimated
-dimensions of the Ethernet/USB HAT. Hold your HAT against the STEP model or a
-test print before printing the whole base.
+**UNTESTED:** the electronics compartment is designed around the official
+drawing of the Raspberry Pi 4, but has not been printed yet. Check the
+positions of the Pi's sockets against the STEP model before printing the whole
+base.
 
 1. Print base and lid (and the bracket if you need it).
 2. Press the heat-set inserts in with the soldering iron: four M2.5 in the
    columns of the electronics compartment, four M3 in the floor.
 3. Glue the magnets into base and lid. Mark the polarity pairwise first, so
    that each pair attracts.
-4. Mount button, USB-C socket and RJ45 feed-through, then HAT and Pi on the
-   columns, RTC and MOSFET breakout with double-sided tape in their frames.
-5. Lay the printer into its compartment, plug in its USB cable and fix the
+4. Mount button, USB-C socket and RJ45 feed-through, then the Pi on the
+   columns (USB and Ethernet ports to the right), RTC and MOSFET breakout with
+   double-sided tape in their frames.
+5. Plug the printer's USB cable into the lower port of the Pi's front USB
+   socket and lead it forward through the channel on the right of the
+   printer.
+6. Lay the printer into its compartment, plug in its USB cable and fix the
    spare cable length with cable ties.
 
 ## 8. Build the image
@@ -486,7 +488,7 @@ Details: [README – Safety promise](../README.md#safety-promise).
 | --- | --- |
 | Pi does not start, green LED stays off | No 5 V at pin 2: CC resistors missing in the USB-C socket, leads swapped, or power supply off. |
 | Pi restarts while printing or charging | Voltage drop: wires too thin, power supply below 3 A. |
-| Long press prints nothing | Printer switched off or battery empty, USB cable not in the HAT, no paper. |
+| Long press prints nothing | Printer switched off or battery empty, USB cable not in the Pi, no paper. |
 | Print too faint | Increase heating time on the Printer page; charge the printer. |
 | LED ring never lights | MOSFET pins swapped, gate resistor missing, ring plus not on 5 V, 12 V ring at 5 V. |
 | LED ring always on | MOSFET drain and source swapped, or the MOSFET is defective. |

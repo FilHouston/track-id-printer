@@ -89,14 +89,14 @@ Kompatibilität.
 
 ## Hardware-Überblick
 
-- Raspberry Pi Zero 2 W mit Ethernet-/USB-Hub-HAT
+- Raspberry Pi 4 Model B (Ethernet und USB eingebaut)
 - Akkubetriebener 58-mm-Bondrucker mit USB (ESC/POS), z. B. Netum NT-1809DD
 - Beleuchteter Taster mit LED-Ring
 - DS3231-Echtzeituhr (korrekte Uhrzeit ohne Internet)
 - 5-V-Versorgung über eine USB-C-Buchse
 - 3D-gedrucktes Gehäuse mit magnetischem Deckel
 
-Stückliste (etwa 139 EUR), Verdrahtung und Gehäuse: [hardware/](hardware/).
+Stückliste (etwa 160 EUR), Verdrahtung und Gehäuse: [hardware/](hardware/).
 Schritt für Schritt von den Teilen bis zum ersten Bon: [Bauanleitung](docs/build-guide.de.md).
 
 ## Entwicklung

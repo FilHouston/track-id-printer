@@ -337,9 +337,9 @@ footer text. All of this is configured in the web interface; see
 
 Details: [hardware/](../hardware/).
 
-- Raspberry Pi Zero 2 W with an Ethernet/USB hub HAT, Raspberry Pi OS Lite
-  64-bit ([ADR 0004](adr/0004-platform-raspberry-pi-zero-2-w.md)).
-- Battery-powered 58 mm receipt printer (ESC/POS) on a USB port of the HAT,
+- Raspberry Pi 4 Model B with its built-in Ethernet port, Raspberry Pi OS Lite
+  64-bit ([ADR 0018](adr/0018-platform-raspberry-pi-4.md)).
+- Battery-powered 58 mm receipt printer (ESC/POS) on a USB port of the Pi,
   which also charges it ([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
 - Push button on a GPIO input; its LED ring is driven from the 5 V rail through
   a transistor and dimmed with PWM ("breathing").
