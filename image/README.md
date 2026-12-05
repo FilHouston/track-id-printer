@@ -81,9 +81,11 @@ hardware.
   only declares and deletes the table (so a reload replaces it) and includes the
   generated file. `tests/test_image_firewall.py` checks that the generated files
   equal the Python output.
-  An `output` chain (policy accept) drops, on `eth0` only, every packet to UDP
-  destination ports 50000-50002, 123 and 5353 and every packet from UDP source
-  port 67, as a second line of defence for the invariants (architecture,
+  An `output` chain (policy accept) accepts, on `eth0`, only the announcer's
+  broadcasts to 255.255.255.255, UDP port 50000, with the exact lengths of the
+  claim and keep-alive packets, and then drops, on `eth0` only, every packet to
+  UDP destination ports 50000-50002, 123 and 5353 and every packet from UDP
+  source port 67, as a second line of defence for the invariants (architecture,
   "Invariants"). This is also what keeps `systemd-timesyncd` (part of the image,
   needed for NTP on a known Wi-Fi network) off the DJ network: its NTP requests
   on Ethernet are dropped. A DNS lookup of the time server's name could still
@@ -140,9 +142,10 @@ lease; that is not part of this image.
 The service runs as `tip` (groups `gpio`, `dialout`, `i2c`), not as root, with
 `NoNewPrivileges=yes` and these capabilities only:
 
-- `CAP_NET_RAW`: `SO_BINDTODEVICE` to bind the receive-only UDP sockets to
-  `eth0`. Without it the service falls back to an unbound socket and logs a
-  warning.
+- `CAP_NET_RAW`: `SO_BINDTODEVICE` to bind the receive-only UDP sockets and
+  the announcer's broadcast socket to `eth0`. Without it the listener falls
+  back to an unbound socket and logs a warning; the announcer still binds to
+  the address of `eth0`, so its broadcasts leave there.
 - `CAP_NET_BIND_SERVICE`: the web interface listens on port 80 on Wi-Fi
   (`ACCESS_POINT_ADDRESS` is printed without a port). Remove it and change
   `web_port` in `network/firewall.py` if the port ever moves above 1023.

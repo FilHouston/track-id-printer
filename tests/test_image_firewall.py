@@ -56,6 +56,10 @@ def test_generated_ruleset_carries_the_ethernet_output_guard(tmp_path: Path) -> 
     nft_path, _ = generator.generate(tmp_path)
     text = nft_path.read_text(encoding="utf-8")
     assert "chain output {" in text
+    assert (
+        'oifname "eth0" ip daddr 255.255.255.255 udp dport 50000 udp length { 46, 52, 58, 62 } '
+        "accept" in text
+    )
     assert 'oifname "eth0" udp dport { 50000, 50001, 50002, 123, 5353 } drop' in text
     assert 'oifname "eth0" udp sport 67 drop' in text
 

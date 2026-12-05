@@ -16,7 +16,9 @@ that NetworkManager adds cannot re-enable forwarding.
 
 Defence in depth for the invariants: the ``output`` chain drops what must never
 leave the Ethernet interface, whatever a bug or a misconfigured service tries
-(see :func:`nftables_ruleset`).
+(see :func:`nftables_ruleset`). Its only exception is what the announcer sends
+(``prodj/announcer.py``): broadcasts to UDP port 50000 with exactly the lengths
+of the join sequence and the keep-alive.
 """
 
 from __future__ import annotations
@@ -33,7 +35,18 @@ DHCP_SERVER_PORT: Final = 67
 
 ETHERNET_BLOCKED_UDP_DESTINATIONS: Final = (*PRO_DJ_LINK_PORTS, NTP_PORT, MDNS_PORT)
 """UDP destination ports nothing may send to on Ethernet: Pro DJ Link (invariants 2 and 3),
-NTP (time comes from the RTC or a known Wi-Fi network) and mDNS (announced on Wi-Fi only)."""
+NTP (time comes from the RTC or a known Wi-Fi network) and mDNS (announced on Wi-Fi only).
+The announcer's broadcasts to port 50000 are the one exception (see below)."""
+
+ANNOUNCE_PORT: Final = 50000
+LIMITED_BROADCAST: Final = "255.255.255.255"
+ANNOUNCE_UDP_LENGTHS: Final = (46, 52, 58, 62)
+"""UDP lengths (8-byte header included) of the hello, claim and keep-alive packets.
+
+Kept as literals so that a change to ``prodj/packets.py`` that alters them fails
+a test (``tests/test_firewall_output.py``) instead of silently changing the
+firewall.
+"""
 
 _INTERFACE_NAME: Final = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,14}$")
 
@@ -67,12 +80,15 @@ def nftables_ruleset(
       the device's own requests (NFS, portmapper) via connection tracking; the
       web interface port is not open there.
     - ``input`` on Wi-Fi: the web interface, DHCP and DNS for the access point.
-    - ``output`` on Ethernet: every packet to UDP destination ports 50000-50002
-      (Pro DJ Link), 123 (NTP) or 5353 (mDNS) and every packet from UDP source
-      port 67 (a DHCP server) is dropped, so that even a bug cannot announce on
-      the DJ network, serve addresses there (invariant 6) or ask a time server.
-      The DHCP client (68 to 67), NFS and the portmapper stay allowed, and so
-      does the DHCP server of the access point, which sits on Wi-Fi.
+    - ``output`` on Ethernet: a broadcast to 255.255.255.255, UDP port 50000,
+      with the length of one of the announcer's packets is accepted. Then every
+      packet to UDP destination ports 50000-50002 (Pro DJ Link), 123 (NTP) or
+      5353 (mDNS) and every packet from UDP source port 67 (a DHCP server) is
+      dropped, so that even a bug cannot send beats, status or anything
+      unicast on the DJ network, serve addresses there (invariant 6) or ask a
+      time server. The DHCP client (68 to 67), NFS and the portmapper stay
+      allowed, and so does the DHCP server of the access point, which sits on
+      Wi-Fi.
     - Output on Wi-Fi is not restricted.
     """
     wifi = _check_interface(wifi_interface)
@@ -83,6 +99,11 @@ def nftables_ruleset(
         raise ValueError(f"invalid port: {web_port}")
     pdl = ", ".join(str(port) for port in PRO_DJ_LINK_PORTS)
     blocked = ", ".join(str(port) for port in ETHERNET_BLOCKED_UDP_DESTINATIONS)
+    announce_lengths = ", ".join(str(length) for length in ANNOUNCE_UDP_LENGTHS)
+    announce = (
+        f'oifname "{eth}" ip daddr {LIMITED_BROADCAST} udp dport {ANNOUNCE_PORT} '
+        f"udp length {{ {announce_lengths} }} accept"
+    )
     return f"""\
 table inet track_id_printer {{
     chain forward {{
@@ -103,6 +124,7 @@ table inet track_id_printer {{
 
     chain output {{
         type filter hook output priority -10; policy accept;
+        {announce}
         oifname "{eth}" udp dport {{ {blocked} }} drop
         oifname "{eth}" udp sport {DHCP_SERVER_PORT} drop
     }}
