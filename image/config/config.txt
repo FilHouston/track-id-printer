@@ -5,10 +5,9 @@
 # so these override the defaults above them. Pins: hardware/wiring.md.
 
 [all]
-# Printer UART on GPIO14/15. Moving Bluetooth away from the PL011 UART makes it
-# the primary UART (/dev/serial0 -> ttyAMA0) with a stable clock.
-enable_uart=1
-dtoverlay=disable-bt
+# Bluetooth stays on: the receipt printer is reached over Bluetooth (RFCOMM).
+# The on-board controller uses the PL011 UART (ttyAMA0), so there is no
+# enable_uart and no disable-bt overlay; nothing else uses GPIO14/15.
 
 # I2C on GPIO2/3 and the DS3231 real-time clock (kernel driver rtc-ds1307,
 # device /dev/rtc0, I2C address 0x68).

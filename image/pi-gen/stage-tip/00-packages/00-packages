@@ -21,6 +21,11 @@ nftables
 # iw sets the regulatory domain
 iw
 rfkill
+# Bluetooth for the receipt printer: bluetoothd and bluetoothctl (search and
+# trust from the web interface), and the Raspberry Pi package that brings up
+# the on-board controller (it depends on the controller's firmware).
+bluez
+pi-bluetooth
 # verifies update bundle signatures (ADR 0015)
 openssl
 polkitd

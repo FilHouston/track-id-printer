@@ -27,7 +27,7 @@ chmod 755 "${ROOTFS_DIR}/usr/local/lib/track-id-printer/privileged-action" \
 
 # Boot configuration: append once.
 config_txt="${ROOTFS_DIR}/boot/firmware/config.txt"
-if ! grep -q '^dtoverlay=disable-bt$' "${config_txt}"; then
+if ! grep -q '^dtoverlay=i2c-rtc,ds3231$' "${config_txt}"; then
 	printf '\n' >> "${config_txt}"
 	cat config/config.txt >> "${config_txt}"
 fi
