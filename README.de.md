@@ -48,8 +48,9 @@ Details: [docs/architecture.md](docs/architecture.md) und die
 Das Gerät darf ein laufendes DJ-Set nie stören. Das ist eine harte Invariante,
 kein Ziel:
 
-- Es belegt nie eine Player-Nummer. Es verwendet ausschließlich eine
-  Gerätenummer oberhalb jeder möglichen Player-Nummer.
+- Es belegt nie einen Player-Platz. Es meldet sich mit einer virtuellen
+  Gerätenummer von 7 bis 15 an, oberhalb jeder Player-Nummer, und verstummt
+  sofort, wenn ein anderes Gerät dieselbe Nummer benutzt.
 - Es sendet nie Beat-Pakete, beansprucht nie die Rolle des Tempo-Masters und
   nimmt nie am Sync teil.
 - Es schreibt nie auf Player oder Medien. Der Medienzugriff ist schreibgeschützt,

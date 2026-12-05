@@ -7,8 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 Configuration of the Raspberry Pi OS Lite image (64-bit, Bookworm) as
 reviewable files, plus a [pi-gen](https://github.com/RPi-Distro/pi-gen) recipe
-that applies it. Decisions: [ADR 0004](../docs/adr/0004-platform-raspberry-pi-zero-2-w.md),
-[0005](../docs/adr/0005-passive-network-participation.md),
+that applies it. Decisions: [ADR 0018](../docs/adr/0018-platform-raspberry-pi-4.md),
+[0020](../docs/adr/0020-announce-with-a-virtual-device-number.md),
 [0008](../docs/adr/0008-read-only-root-and-rtc.md),
 [0014](../docs/adr/0014-wifi-client-and-timed-access-point.md),
 [0015](../docs/adr/0015-update-bundles.md). Pins: [hardware/wiring.md](../hardware/wiring.md).

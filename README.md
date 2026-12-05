@@ -48,8 +48,9 @@ Details: [docs/architecture.md](docs/architecture.md) and the
 The device must never disturb a running DJ set. This is a hard invariant, not
 a goal:
 
-- It never takes a player number. It only uses a device number above every
-  possible player number.
+- It never takes a player slot. It announces itself with a virtual device
+  number from 7 to 15, above every player number, and goes silent at once if
+  another device uses the same number.
 - It never sends beat packets, never claims tempo master and never takes part
   in sync.
 - It never writes to players or media. Media access is read-only, rate limited

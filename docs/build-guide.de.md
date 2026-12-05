@@ -57,7 +57,8 @@ flowchart LR
     PI -->|Ethernet| SW[Switch im DJ-Netzwerk]
 ```
 
-- Der Pi hört passiv im Pro-DJ-Link-Netzwerk mit und liest Tracktitel
+- Der Pi meldet sich im Pro-DJ-Link-Netzwerk als zusätzliches Gerät an (nie als
+  Player) und liest Tracktitel
   von den USB-Sticks oder SD-Karten der Player, strikt schreibgeschützt
   ([Architektur](architecture.md)).
 - Ein Druck auf den Taster druckt den laufenden Track. Der LED-Ring
@@ -466,7 +467,7 @@ Weboberfläche zeigt vor Ort, was ein Druck drucken würde und warum.
 
 ### Was das Gerät nie tut
 
-Es belegt nie eine Player-Nummer, sendet nie Beats, wird nie Tempo-Master,
+Es belegt nie einen Player-Platz, sendet nie Beats, wird nie Tempo-Master,
 schreibt nie auf Player oder Medien und stellt im DJ-Netzwerk nie etwas bereit.
 Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprechen).
 

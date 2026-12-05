@@ -104,6 +104,8 @@ Tools:
 Read-only information for troubleshooting on site:
 
 - Detected players and mixer, with model and device number.
+- The device's own announcement: state, virtual device number, address and
+  collisions ([ADR 0020](adr/0020-announce-with-a-virtual-device-number.md)).
 - Per medium: whether `export.pdb` was found and how much of it has been read.
 - What a button press would print right now, and why (selection result).
 - Printer status (connected, paper), last receipts with time.
@@ -124,7 +126,8 @@ The status is the dictionary returned by `SetupHooks.status()`, which is
 `cooldown_running`, `rate_limited`, `media` (source player, slot, `state`
 `reading`, `ready` or `failed`, `error`), `media_paused`, `printer` (`backend`,
 `busy`, `last`), `wifi`, `healthy_reported`, `players` (device number, model
-name, `kind`, address) and `recent_prints`. Missing keys only make the page
+name, `kind`, address), `announcer` (`state`, `device_number`, `address`,
+`collisions`, last collided number, last error) and `recent_prints`. Missing keys only make the page
 show less.
 
 ## Limits and storage

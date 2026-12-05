@@ -17,8 +17,9 @@ These rules have priority over every feature. A change that weakens one of
 them is a bug, regardless of what it enables.
 
 1. **Never disturb a running DJ set.** Every other invariant follows from this.
-2. **No player number.** The device never uses a device number from the player
-   range and never claims a player slot. It takes part in the network only with
+2. **No player slot.** The device never uses a device number from the player
+   range and never claims a player slot
+   ([ADR 0020](adr/0020-announce-with-a-virtual-device-number.md)). It takes part in the network only with
    a virtual device number from 7 to 15, above every player number and below
    the numbers of rekordbox computers and mixers: it watches the network first,
    takes a free number, and goes silent at once if another device uses the
@@ -130,6 +131,7 @@ pacer.
 | --- | --- | --- |
 | asyncio loop (main) | Tick: button gestures, `controller.observe`, track selection, LED pattern, Wi-Fi state machine, rate limit; rendering of receipts | Block on the network, the serial port or `nmcli` |
 | `prodj-listener` | Receive UDP on ports 50000 and 50002, parse, hand packets to the source | Send (the sockets are wrapped and have no send method) |
+| `prodj-announcer` | Claim a virtual device number and send one keep-alive every 1.5 seconds, as broadcasts through Ethernet to port 50000 | Send anything else, or send to ports 50001 and 50002 |
 | `export-pdb` | Read `export.pdb` over NFS, one medium at a time, paced; paused while a deck is loading | Run more than one read at once |
 | `printer` | Write receipts to the serial port or a PNG file, one job at a time | Decide what to print |
 | `wifi` | Run `nmcli` actions, the profile sync and the link check, one at a time; the results are queued as events for the loop | Change the state machine directly |
@@ -442,8 +444,8 @@ Pi ([ADR 0010](adr/0010-hardware-free-testability.md)).
 
 Tracked as issues on the corresponding milestones ([roadmap](roadmap.md)):
 
-- Do all player generations send status packets to a device that does not
-  announce itself? (M3, M6)
+- Do CDJ-2000NXS2 and CDJ-3000 send status packets to an announced device
+  with a virtual device number, like the CDJ-900NXS? (M6)
 - Which mixers provide usable on-air information? (M3, M6)
 - Behaviour with several media containing the same rekordbox IDs, and with
   link loads between players. (M3)
