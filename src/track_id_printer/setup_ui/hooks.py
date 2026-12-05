@@ -18,6 +18,7 @@ from track_id_printer import __version__
 from track_id_printer.selection import Reason
 from track_id_printer.settings import Settings
 from track_id_printer.status import (
+    AnnouncerStatus,
     DeckStatus,
     MediaReadState,
     MediaStatus,
@@ -145,6 +146,9 @@ def sample_status() -> dict[str, object]:
             PrintStatus(
                 ok=False, at=datetime(2026, 1, 2, 22, 12, 40, tzinfo=UTC), detail="paper out"
             ),
+        ),
+        announcer=AnnouncerStatus(
+            state="announcing", device_number=7, address="169.254.8.30", collisions=0
         ),
     )
     result: dict[str, object] = to_dict(data)

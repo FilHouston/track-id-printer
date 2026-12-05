@@ -62,6 +62,19 @@ WIFI_TEXTS: Final = {
     "access_point_expired": "Access point closed; Wi-Fi stays off until the next power-up",
 }
 BACKEND_TEXTS: Final = {"serial": "Serial printer", "png": "PNG files (simulation)"}
+NOT_TAKING_PART_TEXT: Final = (
+    "This device does not take part in the DJ network (no Ethernet interface is configured)."
+)
+PRESENCE_TEXTS: Final = {
+    "waiting": "This device is waiting for players: none heard yet, or it has no address "
+    "in their network.",
+    "observing": "This device is watching which numbers are in use before it takes one.",
+    "claiming": "This device is taking number {number} on the DJ network.",
+    "announcing": "This device takes part in the DJ network as number {number}.",
+    "silent": "This device is silent: every number from 7 to 15 is in use by other devices, "
+    "so the players may not send it their status.",
+    "error": "This device could not send on the DJ network and tries again shortly.",
+}
 
 
 def _mapping(value: object) -> Mapping[str, Any]:
@@ -119,6 +132,34 @@ def _print_row(raw: Mapping[str, Any], time_zone: str) -> dict[str, object]:
         "ok": raw.get("ok") is True,
         "at": format_time(raw.get("at"), time_zone),
         "detail": _text(raw.get("detail")),
+    }
+
+
+def _presence(data: Mapping[str, Any]) -> dict[str, str] | None:
+    """How the device itself takes part in the DJ network; ``None`` if not reported."""
+    if "announcer" not in data:
+        return None
+    raw = data.get("announcer")
+    if not isinstance(raw, Mapping):
+        return {"text": NOT_TAKING_PART_TEXT, "address": "", "error": "", "collisions": ""}
+    state = _text(raw.get("state"))
+    number = raw.get("device_number")
+    template = PRESENCE_TEXTS.get(state, state or "unknown")
+    text = template.format(number=number if isinstance(number, int) else "?")
+    collisions = raw.get("collisions")
+    last = raw.get("last_collision_number")
+    conflict = ""
+    if isinstance(collisions, int) and not isinstance(collisions, bool) and collisions > 0:
+        conflict = (
+            f"Another device used this device's number {collisions} time(s) since the start"
+            + (f", last number {last}" if isinstance(last, int) else "")
+            + "; each time this device went silent and chose again."
+        )
+    return {
+        "text": text,
+        "address": _text(raw.get("address")),
+        "error": _text(raw.get("last_error")),
+        "collisions": conflict,
     }
 
 
@@ -194,6 +235,7 @@ def build_view(data: Mapping[str, Any], time_zone: str) -> dict[str, object]:
         "media_paused": data.get("media_paused") is True,
         "decks": decks,
         "players": players,
+        "presence": _presence(data),
         "media": media,
         "printer_backend": BACKEND_TEXTS.get(_text(printer.get("backend")), "unknown"),
         "printer_busy": printer.get("busy") is True,

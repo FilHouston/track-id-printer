@@ -48,6 +48,11 @@
   {% else %}
   <p class="muted">No players or mixers detected.</p>
   {% endif %}
+  {% if view.presence %}
+  <p>{{ view.presence.text }}{% if view.presence.address %} <span class="muted">Address: {{ view.presence.address }}.</span>{% endif %}</p>
+  {% if view.presence.error %}<p class="muted">{{ view.presence.error }}</p>{% endif %}
+  {% if view.presence.collisions %}<p class="muted">{{ view.presence.collisions }}</p>{% endif %}
+  {% endif %}
 </section>
 
 <section aria-labelledby="st-media">

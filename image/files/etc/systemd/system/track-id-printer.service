@@ -47,9 +47,10 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
 
 # No other capabilities. CAP_NET_RAW: SO_BINDTODEVICE binds the receive-only UDP
-# sockets to eth0 (without it the service falls back to an unbound socket and
-# logs a warning). CAP_NET_BIND_SERVICE: the web interface listens on port 80
-# on Wi-Fi.
+# sockets and the announcer's broadcast socket to eth0 (without it the
+# listener falls back to an unbound socket and logs a warning; the announcer
+# still binds to the eth0 address). CAP_NET_BIND_SERVICE: the web interface
+# listens on port 80 on Wi-Fi.
 CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE
 AmbientCapabilities=CAP_NET_RAW CAP_NET_BIND_SERVICE
 NoNewPrivileges=yes
