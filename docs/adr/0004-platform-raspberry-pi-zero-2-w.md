@@ -1,6 +1,6 @@
 # 0004: Platform Raspberry Pi Zero 2 W, Raspberry Pi OS Lite, Python
 
-- Status: accepted
+- Status: superseded by 0018
 - Date: 2026-12-04
 
 ## Context

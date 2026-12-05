@@ -28,7 +28,7 @@ AP_PASSWORD_ALPHABET: Final = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqr
 DEFAULT_AP_PASSWORD_LENGTH: Final = 16
 
 SCRYPT_N: Final = 2**14
-"""Cost parameter: 16 MiB of memory, a fraction of a second on a Raspberry Pi Zero 2 W."""
+"""Cost parameter: 16 MiB of memory, a fraction of a second on a Raspberry Pi 4."""
 SCRYPT_R: Final = 8
 SCRYPT_P: Final = 1
 

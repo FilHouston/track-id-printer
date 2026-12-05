@@ -5,7 +5,7 @@
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | accepted |
 | [0002](0002-software-license-gpl-3.0-or-later.md) | Software license GPL-3.0-or-later | accepted |
 | [0003](0003-hardware-license-cern-ohl-s-2.0.md) | Hardware license CERN-OHL-S-2.0 | accepted |
-| [0004](0004-platform-raspberry-pi-zero-2-w.md) | Platform Raspberry Pi Zero 2 W, Raspberry Pi OS Lite, Python | accepted |
+| [0004](0004-platform-raspberry-pi-zero-2-w.md) | Platform Raspberry Pi Zero 2 W, Raspberry Pi OS Lite, Python | superseded by 0018 |
 | [0005](0005-passive-network-participation.md) | Passive network participation | accepted |
 | [0006](0006-data-path-status-packets-and-export-pdb.md) | Data path: status packets and export.pdb over NFS | accepted |
 | [0007](0007-track-selection-rule.md) | Track selection rule | superseded by 0013 |
@@ -19,5 +19,6 @@
 | [0015](0015-update-bundles.md) | Software updates as signed bundles applied atomically | accepted |
 | [0016](0016-web-interface-stack.md) | Web interface stack: Flask with server-rendered templates, served by waitress | accepted |
 | [0017](0017-battery-powered-usb-receipt-printer.md) | Battery-powered 58 mm receipt printer on USB | accepted |
+| [0018](0018-platform-raspberry-pi-4.md) | Platform Raspberry Pi 4 Model B | accepted |
 
 New ADRs start from [0000-template.md](0000-template.md).

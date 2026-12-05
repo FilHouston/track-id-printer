@@ -366,7 +366,7 @@ above; none of these behaviours has been observed.
 - RTC: the DS3231 appears as `/dev/rtc0` (I2C address 0x68); `tip-rtc-load.service`
   sets the clock; `hwclock --systohc` works through the polkit path.
 - Ethernet profile: link-local with and without DHCP (see above); interface name
-  `eth0` with the Ethernet/USB hub HAT.
+  `eth0` (the Pi 4's built-in port).
 - Wi-Fi: radio off at boot, `iw reg set` through the wrapper, rfkill state before
   the country is set, scan, client connection, access point with
   `ipv4.method shared` and its dnsmasq, mDNS on `wlan0` only.

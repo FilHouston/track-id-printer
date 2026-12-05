@@ -44,7 +44,7 @@ setup description is not comparable.
 | Date of the run | |
 | Protocol version (commit of this file) | |
 | Device software version (commit or release) | |
-| Device hardware (Raspberry Pi model, HAT, power supply) | |
+| Device hardware (Raspberry Pi model, power supply) | |
 | Device announces itself on Pro DJ Link (yes/no, device number) | |
 | Players (model, firmware version, number of players) | |
 | Player numbering (automatic or fixed, per player) | |

@@ -49,7 +49,7 @@ USB-C-Stromeingang auf der Rückseite. Im Inneren:
 ```mermaid
 flowchart LR
     PSU[USB-C-Netzteil 5 V] --> SOCK[USB-C-Einbaubuchse]
-    SOCK --> PI[Raspberry Pi Zero 2 W<br/>+ Ethernet/USB-HAT]
+    SOCK --> PI[Raspberry Pi 4 Model B]
     SOCK --> LED[LED-Ring des Tasters]
     PI -->|USB: Daten + Laden| PRN[Akku-Bondrucker]
     PI -->|GPIO| BTN[Taster + LED-Ring]
@@ -69,13 +69,13 @@ flowchart LR
 
 ### Teile
 
-Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 139 EUR) steht in
+Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 160 EUR) steht in
 [hardware/bom.md](../hardware/bom.md). Kurzfassung:
 
 | # | Teil | Hinweis |
 | ---: | --- | --- |
-| 1 | Raspberry Pi Zero 2 WH | „H“ = GPIO-Leiste bereits angelötet |
-| 2 | Waveshare ETH/USB HUB HAT (B) | Ethernet-Anschluss für das DJ-Netzwerk, USB-Anschluss für den Drucker |
+| 1 | Raspberry Pi 4 Model B | Beliebige Speichergröße; Ethernet für das DJ-Netzwerk, USB für den Drucker |
+| 2 | Kleiner passiver Kühlkörper für den Pi 4 | Höchstens 6 mm hoch |
 | 3 | microSD-Karte 16–32 GB | Typ mit hoher Haltbarkeit (High Endurance) bevorzugt |
 | 4 | Akkubetriebener 58-mm-Bondrucker mit USB, ESC/POS | Referenzmodell Netum NT-1809DD |
 | 5 | Thermopapierrollen 57 mm | Höchstens 40 mm Durchmesser |
@@ -83,11 +83,11 @@ Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 139 EUR) s
 | 7–8 | DS3231-RTC-Modul + CR2032-Zelle | Variante ohne Ladeschaltung, siehe [3.2](#32-echtzeituhr) |
 | 9 | USB-C-Einbaubuchse mit CC-Widerständen | Siehe [3.1](#31-usb-c-einbaubuchse) |
 | 10 | Logic-Level-N-Kanal-MOSFET, Widerstände 100 Ω und 100 kΩ | Schaltet den LED-Ring |
-| 11 | USB-C-Netzteil, 5 V ≥ 3 A | |
+| 11 | USB-C-Netzteil, 5 V ≥ 3 A | Am besten 5,1 V |
 | 12 | USB-Kabel von USB-A zum Drucker | Kurz; liegt dem Drucker oft bei |
 | 13 | RJ45-Einbaudurchführung | |
 | 14 | Gehäuse | 3D-gedruckt, siehe [7](#7-gehäuse) |
-| 15 | Draht, Steckverbinder, M2.5-Abstandshalter und Schrauben, Gewindeeinsätze zum Einschmelzen, Magnete | |
+| 15 | Draht, Steckverbinder, M2.5-Schrauben, Gewindeeinsätze zum Einschmelzen, Magnete | |
 
 Dazu brauchst du ein Netzwerkkabel zum DJ-Switch.
 
@@ -142,7 +142,7 @@ im DJ-Netzwerk kein Internet.
    Auto-Aus-Einstellung, schalte sie aus oder wähle die längste Zeit.
 
 **UNGETESTET:** Wie der Drucker am Pi erscheint (`/dev/usb/lp0` oder
-`/dev/ttyACM0`) und ob sein Ladestrom für den USB-Anschluss des HATs in Ordnung ist,
+`/dev/ttyACM0`) und ob sein Ladestrom für die USB-Anschlüsse des Pi in Ordnung ist,
 wird im Meilenstein M2 geklärt
 ([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
 
@@ -176,8 +176,8 @@ flowchart LR
    zuletzt, nach der Prüfung in Abschnitt 6. Verwende Leitungen von mindestens 0,5 mm²
    (AWG 20); der Ladestrom des Druckers fließt ebenfalls darüber.
 
-Versorge den Pi nie über seinen eigenen Micro-USB-Anschluss, solange er mit der
-USB-C-Buchse verdrahtet ist.
+Versorge den Pi nie über seinen eigenen USB-C-Anschluss, solange er mit der
+USB-C-Einbaubuchse verdrahtet ist.
 
 ## 5. Signale verdrahten
 
@@ -196,18 +196,15 @@ Referenz: [hardware/wiring.md](../hardware/wiring.md).
 | Masse | 6, 9, 14 | GND | Gemeinsame Masse |
 | Pi-Versorgung | 2 | 5 V | VBUS der USB-C-Buchse |
 
-### 5.1 Ethernet/USB-HAT
+### 5.1 Netzwerk und Kühlkörper
 
-Der Waveshare-HAT (B) sitzt **unter** dem Pi Zero und kontaktiert dessen USB-Testpads
-mit Federkontaktstiften (Pogo-Pins); er benutzt die GPIO-Leiste nicht.
-
-1. Verschraube Pi und HAT mit den M2.5-Abstandshaltern, die dem HAT beiliegen,
-   sodass die Pogo-Pins gleichmäßig auf die Pads drücken.
-2. Verbinde die RJ45-Einbaudurchführung mit der Netzwerkbuchse des HATs.
+1. Klebe den Kühlkörper auf den Prozessor des Pi (den großen, mit Metall
+   abgedeckten Chip in der Mitte der Platine).
+2. Verbinde die RJ45-Einbaudurchführung mit der Netzwerkbuchse des Pi.
 
 ### 5.2 Drucker
 
-Stecke das USB-Kabel des Druckers in einen der USB-A-Anschlüsse des HATs. Mehr ist
+Stecke das USB-Kabel des Druckers in einen der USB-A-Anschlüsse des Pi. Mehr ist
 nicht nötig: Daten und Laden laufen über dieses Kabel.
 
 ### 5.3 Taster
@@ -254,7 +251,7 @@ Ziehe das Netzteil ab und gehe diese Liste mit dem Multimeter durch:
 - [ ] Kein Durchgang zwischen 5 V (Pin 2) und GND.
 - [ ] 5 V der Buchse an Pin 2, GND an Pin 6 – nicht vertauscht.
 - [ ] RTC an 3,3 V (Pin 1), nicht an 5 V.
-- [ ] Der Micro-USB-Stromanschluss des Pi ist frei.
+- [ ] Der USB-C-Stromanschluss des Pi ist frei.
 
 Stecke dann das Netzteil **ohne** microSD-Karte ein und miss etwa
 5 V zwischen Pin 2 und Pin 6. Ohne Karte bootet der Pi nicht;
@@ -268,19 +265,22 @@ Druckeinstellungen, die nötigen Schrauben, Einschmelzmuttern und Magnete sowie
 die Maße, die noch geschätzt sind, stehen in
 [hardware/enclosure/](../hardware/enclosure/README.md) (englisch).
 
-**UNGETESTET:** Das Elektronikfach ist um geschätzte Maße des
-Ethernet/USB-HATs herum konstruiert. Halte deinen HAT vor dem Druck des ganzen
-Unterteils an das STEP-Modell oder an einen Testdruck.
+**UNGETESTET:** Das Elektronikfach folgt der offiziellen Maßzeichnung des
+Raspberry Pi 4, wurde aber noch nicht gedruckt. Vergleiche die Lage der
+Buchsen deines Pi vor dem Druck des ganzen Unterteils mit dem STEP-Modell.
 
 1. Drucke Unterteil und Deckel (und bei Bedarf den Halter).
 2. Drücke die Einschmelzmuttern mit dem Lötkolben ein: vier M2,5 in die Säulen
    des Elektronikfachs, vier M3 in den Boden.
 3. Klebe die Magnete in Unterteil und Deckel. Markiere vorher die Polung
    paarweise, damit sich jedes Paar anzieht.
-4. Baue Taster, USB-C-Einbaubuchse und RJ45-Einbaudurchführung ein, dann HAT
-   und Pi auf die Säulen, Echtzeituhr und MOSFET-Platine mit doppelseitigem
-   Klebeband in ihre Rahmen.
-5. Lege den Drucker in sein Fach, stecke sein USB-Kabel ein und fixiere die
+4. Baue Taster, USB-C-Einbaubuchse und RJ45-Einbaudurchführung ein, dann den
+   Pi auf die Säulen (USB- und Ethernet-Buchsen nach rechts), Echtzeituhr und
+   MOSFET-Platine mit doppelseitigem Klebeband in ihre Rahmen.
+5. Stecke das USB-Kabel des Druckers in den unteren Anschluss der vorderen
+   USB-Buchse des Pi und führe es durch den Kanal rechts neben dem Drucker
+   nach vorn.
+6. Lege den Drucker in sein Fach, stecke sein USB-Kabel ein und fixiere die
    Kabelreserve mit Kabelbindern.
 
 ## 8. Image bauen
@@ -489,7 +489,7 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
 | --- | --- |
 | Pi startet nicht, grüne LED bleibt aus | Keine 5 V an Pin 2: CC-Widerstände in der USB-C-Buchse fehlen, Leitungen vertauscht oder Netzteil aus. |
 | Pi startet beim Drucken oder Laden neu | Spannungseinbruch: Leitungen zu dünn, Netzteil unter 3 A. |
-| Langer Druck druckt nichts | Drucker ausgeschaltet oder Akku leer, USB-Kabel nicht im HAT, kein Papier. |
+| Langer Druck druckt nichts | Drucker ausgeschaltet oder Akku leer, USB-Kabel nicht im Pi, kein Papier. |
 | Druck zu blass | Erhöhe auf der Seite Printer die Heizzeit; lade den Drucker. |
 | LED-Ring leuchtet nie | MOSFET-Pins vertauscht, Gate-Widerstand fehlt, Ring-Plus nicht an 5 V, 12-V-Ring an 5 V. |
 | LED-Ring immer an | MOSFET-Drain und -Source vertauscht, oder der MOSFET ist defekt. |

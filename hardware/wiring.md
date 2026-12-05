@@ -9,21 +9,20 @@ flowchart LR
     PSU[USB-C power supply<br/>5 V ≥ 3 A] -->|USB-C| SOCK[USB-C panel socket<br/>with CC resistors]
     SOCK -->|5 V| PI[Raspberry Pi<br/>pin 2 5 V, pin 6 GND]
     SOCK -->|5 V| LEDP[LED ring +]
-    PI -->|pogo pins| HAT[ETH/USB HUB HAT B]
-    HAT -->|USB-A: data + charging| PRN[Battery receipt printer]
+    PI -->|USB-A: data + charging| PRN[Battery receipt printer]
 ```
 
 All grounds (USB-C socket, Pi, MOSFET source) are connected to one common
 ground. The printer is connected only through its USB cable.
 
 Feeding 5 V into header pin 2 bypasses the Pi's input protection. Never
-connect the Pi's own USB power port at the same time.
+connect the Pi's own USB-C power port at the same time.
 
 ## Signals
 
 ```mermaid
 flowchart LR
-    subgraph Pi[Raspberry Pi Zero 2 W]
+    subgraph Pi[Raspberry Pi 4 Model B]
         BTN[GPIO17<br/>pin 11]
         PWM[GPIO18 PWM0<br/>pin 12]
         SDA[GPIO2 SDA<br/>pin 3]
@@ -54,8 +53,8 @@ flowchart LR
 
 | Connection | From | To |
 | --- | --- | --- |
-| Printer | Printer USB port | USB-A port of the HAT (data and charging) |
-| Network | HAT RJ45 socket | RJ45 panel feed-through |
+| Printer | Printer USB port | USB-A port of the Pi (data and charging) |
+| Network | Pi RJ45 socket | RJ45 panel feed-through |
 
 ## Raspberry Pi configuration (planned for the image, M5)
 
