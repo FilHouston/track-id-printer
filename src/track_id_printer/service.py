@@ -109,6 +109,7 @@ from track_id_printer.settings import (
     to_receipt_layout,
     to_selection_settings,
 )
+from track_id_printer.settings.boot_file import apply_boot_file
 from track_id_printer.sources import (
     ExportPdbFetcher,
     MetadataFetcher,
@@ -240,6 +241,8 @@ class ServiceOptions:
     """Public keys that verify update bundles (read-only part of the image)."""
     update_root: Path = DEFAULT_ROOT
     """The data partition that holds the releases."""
+    boot_file: Path | None = None
+    """Text file with the printer address for a new device (``settings/boot_file.py``)."""
 
     @property
     def web_port_number(self) -> int:
@@ -790,6 +793,7 @@ class DeviceService:
         for problem in result.problems:
             _LOGGER.warning("settings problem: %s", problem)
         settings = provision_first_start(result.settings)
+        settings = self._apply_boot_file(settings)
         # Never overwrite a file that could not be read, and leave a migrated file
         # alone until the user saves, so that a rollback can still read it (ADR 0015).
         writable = result.status in (LoadStatus.LOADED, LoadStatus.DEFAULTS_NO_FILE)
@@ -800,6 +804,23 @@ class DeviceService:
             except (OSError, SettingsValidationError) as error:
                 _LOGGER.warning("cannot save the first-start values: %s", error)
         return settings
+
+    def _apply_boot_file(self, settings: Settings) -> Settings:
+        """Take the printer address from the boot partition while the settings have none."""
+        path = self._options.boot_file
+        if path is None:
+            return settings
+        updated, problems = apply_boot_file(settings, path)
+        for problem in problems:
+            _LOGGER.warning("%s: %s", path, problem)
+        if updated != settings:
+            _LOGGER.info(
+                "printer address %s (channel %d) taken from %s",
+                updated.printer.bluetooth_address,
+                updated.printer.bluetooth_channel,
+                path,
+            )
+        return updated
 
     def _load_rtc(self, rtc: RealTimeClock) -> None:
         try:

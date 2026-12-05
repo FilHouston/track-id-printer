@@ -293,6 +293,35 @@ def test_bluetoothctl_is_used_on_the_device_and_a_fake_with_fake_hardware(
     assert isinstance(fake._bluetooth_setup, FakeBluetoothSetup)
 
 
+# --- The printer address from the boot partition ------------------------------------------
+
+
+def test_the_boot_file_fills_in_a_missing_address_and_is_saved(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    boot_file = tmp_path / "track-id-printer.txt"
+    boot_file.write_text(
+        "printer_bluetooth_address=02:00:00:00:00:0B\nprinter_bluetooth_channel=2\n"
+    )
+    options = ServiceOptions(
+        settings_path=tmp_path / "settings" / "settings.json",
+        printer=PrinterKind.PNG,
+        png_dir=tmp_path / "png",
+        boot_file=boot_file,
+    )
+    harness = build_harness(options=options)
+    printer = harness.service.settings.printer
+    assert (printer.bluetooth_address, printer.bluetooth_channel) == ("02:00:00:00:00:0B", 2)
+    assert harness.service.store.load().settings.printer == printer
+
+
+def test_without_the_option_no_boot_file_is_read(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    harness = build_harness()
+    assert harness.service.settings.printer.bluetooth_address == ""
+
+
 # --- End to end: LED ring and button follow the reachability ------------------------------
 
 

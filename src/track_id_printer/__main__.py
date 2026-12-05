@@ -33,6 +33,7 @@ from track_id_printer.service import (
     PrinterKind,
     ServiceOptions,
 )
+from track_id_printer.settings.boot_file import DEFAULT_BOOT_FILE
 from track_id_printer.simulation import ScenarioError, Simulator, load_scenario
 from track_id_printer.update.state import DEFAULT_ROOT, report_healthy
 
@@ -117,6 +118,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="printer back end: the printer of the settings (Bluetooth or serial) or PNG files "
         "(default: png with --fake-hardware, settings otherwise)",
+    )
+    run.add_argument(
+        "--boot-file",
+        type=Path,
+        default=None,
+        metavar="PATH",
+        help="text file with the printer address for a new device, read at start "
+        f"(the image passes {DEFAULT_BOOT_FILE}); off by default",
     )
     run.add_argument(
         "--serial-port",
@@ -260,6 +269,7 @@ def _run(args: argparse.Namespace) -> int:
         printer=PrinterKind(args.printer) if args.printer else None,
         png_dir=args.png_dir,
         serial_port=args.serial_port,
+        boot_file=args.boot_file,
         fake_hardware=args.fake_hardware,
         wifi=not args.no_wifi,
         interface=args.interface,

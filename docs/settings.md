@@ -82,6 +82,23 @@ last check succeeded; the test print in the web interface always tries. The
 serial port is `/dev/serial0` unless `--serial-port` names another one; the
 image is set up for Bluetooth only.
 
+A new device has no printer address, so it cannot print the credentials
+receipt of its access point either. Before the first start, the address can
+be written to `track-id-printer.txt` on the boot partition of the microSD card
+(FAT, editable on any computer; the image ships the file with every line
+commented out):
+
+```text
+printer_bluetooth_address=AA:BB:CC:DD:EE:FF
+printer_bluetooth_channel=1
+```
+
+The channel line is optional. At start the device copies these values into
+its settings, but only while the settings have no Bluetooth address; the
+printer page stays authoritative. Lines starting with `#` and empty lines are
+ignored, lower case and `-` in the address are accepted, invalid values are
+logged and ignored, and the file may be at most 4 KiB.
+
 ## Network
 
 | Setting | Values | Default |
