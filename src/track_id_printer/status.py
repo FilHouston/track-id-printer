@@ -42,6 +42,22 @@ class PlayerStatus:
 
 
 @dataclass(frozen=True, slots=True)
+class AnnouncerStatus:
+    """How the device itself takes part in the Pro DJ Link network."""
+
+    state: str
+    """A :class:`~track_id_printer.prodj.announcer.AnnounceState` value."""
+    device_number: int | None
+    """The virtual device number being claimed or held."""
+    address: str | None
+    """The IPv4 address the device announces."""
+    collisions: int = 0
+    """How often another device used the device's number since the start."""
+    last_collision_number: int | None = None
+    last_error: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class MediaStatus:
     """The database of one medium."""
 
@@ -81,9 +97,26 @@ class PrinterStatus:
     """The printer back end."""
 
     backend: str
-    """``serial`` or ``png``."""
+    """``bluetooth``, ``serial`` or ``png``."""
     busy: bool
     last: PrintStatus | None
+    target: str = ""
+    """Address and channel, port, or empty (PNG)."""
+    checked: bool = False
+    """Whether reachability is checked at all (not for PNG files)."""
+    reachable: bool | None = None
+    """Outcome of the last connection (a probe or a print); ``None`` before the first one."""
+    reachability_at: datetime | None = None
+    """Wall-clock time of that connection."""
+    reachability_detail: str = ""
+    """Why the last connection failed; empty after a success."""
+    ready: bool = True
+    """Whether the printer side lets a press print: reachable, or not checked at all."""
+    trust: str = ""
+    """Renewal of the Bluetooth trust: ``pending``, ``waiting``, ``trusted``, ``failed`` or
+    empty (no Bluetooth printer address)."""
+    trust_detail: str = ""
+    """Why the controller is waited for or the renewal failed."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +154,8 @@ class ServiceStatus:
     """Detected players and mixers, by device number."""
     recent_prints: tuple[PrintStatus, ...] = ()
     """The last receipts, newest first."""
+    announcer: AnnouncerStatus | None = None
+    """The device on the DJ network; ``None`` if it does not take part (no interface)."""
 
 
 def to_dict(value: object) -> Any:
@@ -130,7 +165,8 @@ def to_dict(value: object) -> Any:
     times ISO 8601 strings and tuples lists. The result of
     ``to_dict(service_status)`` has the keys of :class:`ServiceStatus`; its
     ``decks``, ``media``, ``players`` and ``recent_prints`` are lists of
-    objects, ``printer.last`` and the ``error`` of a medium may be ``None``.
+    objects, ``printer.last``, ``announcer`` and the ``error`` of a medium may
+    be ``None``.
     """
     if is_dataclass(value) and not isinstance(value, type):
         return {f.name: to_dict(getattr(value, f.name)) for f in fields(value)}

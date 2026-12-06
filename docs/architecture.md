@@ -17,13 +17,19 @@ These rules have priority over every feature. A change that weakens one of
 them is a bug, regardless of what it enables.
 
 1. **Never disturb a running DJ set.** Every other invariant follows from this.
-2. **No player number.** The device never uses a device number from the player
-   range and never performs the device-number claim procedure for a player
-   slot. If it announces itself at all, it uses a fixed number above every
-   possible player number ([ADR 0005](adr/0005-passive-network-participation.md)).
+2. **No player slot.** The device never uses a device number from the player
+   range and never claims a player slot
+   ([ADR 0020](adr/0020-announce-with-a-virtual-device-number.md)). It takes part in the network only with
+   a virtual device number from 7 to 15, above every player number and below
+   the numbers of rekordbox computers and mixers: it watches the network first,
+   takes a free number, and goes silent at once if another device uses the
+   same number.
 3. **No beats, no tempo master, no sync.** The device never sends beat packets,
    never sends player or mixer status packets, never requests or accepts the
-   tempo master role and never sends sync or fader-start commands.
+   tempo master role and never sends sync or fader-start commands. On the Pro
+   DJ Link ports it sends nothing but the claim of its device number and its
+   keep-alive (one every 1.5 seconds), as broadcasts to UDP port 50000, and
+   nothing at all to ports 50001 and 50002.
 4. **Never write to players or media.** Media are accessed read-only over NFS
    (`MNT`, `LOOKUP`, `GETATTR`, `READ`, `UMNT` only). The device never mounts
    media through the kernel.
@@ -38,23 +44,29 @@ them is a bug, regardless of what it enables.
    with certainty what is playing, it prints nothing and the LED ring does not
    breathe.
 
-Invariants 2–6 are enforced in code: the only sockets on the Pro DJ Link ports
-belong to a receive-only listener that exposes no way to send, the NFS client
-implements only read procedures, and a test runs the whole service and asserts
-that no datagram is ever sent to UDP ports 50000–50002. Should announcing ever
-become necessary (ADR 0005), it will live in one small module with tests that
-enumerate every packet it can emit.
+Invariants 2–6 are enforced in code: the sockets that receive on the Pro DJ
+Link ports belong to a receive-only listener that exposes no way to send. The
+only code that sends there is the announcer (`prodj/announcer.py`): its packet
+builders refuse every number outside 7–15, it sends only to the broadcast
+address on port 50000, and never two datagrams within 250 milliseconds. The NFS
+client implements only read procedures. Tests enumerate every packet the
+announcer can emit, and a test runs the whole service and asserts that nothing
+is sent to UDP ports 50001 and 50002 and that everything sent to port 50000 is a
+claim or keep-alive broadcast for a number from 7 to 15.
 
 On the device a second, independent layer sits in the kernel: the nftables
-`output` chain generated from `network/firewall.py` drops every packet that
-leaves the Ethernet interface to UDP destination ports 50000–50002 (Pro DJ
+`output` chain generated from `network/firewall.py` lets through on the Ethernet
+interface only broadcasts to 255.255.255.255, UDP port 50000, with exactly the
+lengths of the claim and keep-alive packets. It then drops every other packet
+that leaves the Ethernet interface to UDP destination ports 50000–50002 (Pro DJ
 Link, invariants 2 and 3), 123 (NTP: the time comes from the RTC or from a known
 Wi-Fi network, so `systemd-timesyncd` cannot use Ethernet) and 5353 (mDNS,
 which Avahi is restricted from anyway), and every packet with UDP source port 67
 (a DHCP server, invariant 6). The DHCP client, NFS and the portmapper are not
 affected, and neither is the DHCP server of the access point, which sits on
 Wi-Fi. A bug in the application, a library or a system service therefore cannot
-break these rules on the wire, even though the code never tries.
+send beats, status or anything unicast to the Pro DJ Link ports, or break the
+other rules on the wire, even though the code never tries.
 
 ## Context
 
@@ -82,7 +94,7 @@ The Python package `track_id_printer` is split along these responsibilities:
 | `sources` | Combine a transport (`prodj`) and a metadata lookup (`library`) into a stream of enriched deck snapshots; the seam for a second data path | `prodj`, `library` |
 | `selection` | Pure function: deck snapshots → tracks to print (or nothing) | — |
 | `ticket` | Pure function: tracks + time + settings → 1-bit raster image | — |
-| `printer` | Send the raster to the printer (ESC/POS over UART) or write it to PNG (simulation) | serial port, file system |
+| `printer` | Send the raster to the printer (ESC/POS over Bluetooth RFCOMM, or a serial port as alternative), probe its reachability, or write it to PNG (simulation) | Bluetooth socket, serial port, file system |
 | `hardware` | Button, LED ring (PWM), real-time clock; fake implementations for tests | GPIO, I2C |
 | `setup_ui` | Web interface for settings, preview, test print and status | HTTP over Wi-Fi only |
 
@@ -102,7 +114,7 @@ flowchart LR
 
 The service is a single process with one `asyncio` event loop. Parsing,
 selection and layout are pure functions without I/O, so they can be tested in
-isolation. Blocking I/O (serial port, GPIO) runs in worker threads behind small
+isolation. Blocking I/O (Bluetooth, serial port, GPIO) runs in worker threads behind small
 interfaces with fake implementations.
 
 ## Service
@@ -119,8 +131,9 @@ pacer.
 | --- | --- | --- |
 | asyncio loop (main) | Tick: button gestures, `controller.observe`, track selection, LED pattern, Wi-Fi state machine, rate limit; rendering of receipts | Block on the network, the serial port or `nmcli` |
 | `prodj-listener` | Receive UDP on ports 50000 and 50002, parse, hand packets to the source | Send (the sockets are wrapped and have no send method) |
+| `prodj-announcer` | Claim a virtual device number and send one keep-alive every 1.5 seconds, as broadcasts through Ethernet to port 50000 | Send anything else, or send to ports 50001 and 50002 |
 | `export-pdb` | Read `export.pdb` over NFS, one medium at a time, paced; paused while a deck is loading | Run more than one read at once |
-| `printer` | Write receipts to the serial port or a PNG file, one job at a time | Decide what to print |
+| `printer` | Send receipts over Bluetooth (or the serial port) or to a PNG file, one job at a time; probe the printer's reachability between jobs | Decide what to print |
 | `wifi` | Run `nmcli` actions, the profile sync and the link check, one at a time; the results are queued as events for the loop | Change the state machine directly |
 | `system` | Apply the host name through the privileged action | Anything else |
 | `web` (waitress, with a pool of request threads) | Serve the web interface on the Wi-Fi address; its request threads call the hooks | Touch the controller, the LED or the printer directly: settings changes are queued for the loop |
@@ -128,11 +141,12 @@ pacer.
 | GPIO callbacks | Turn button edges into gesture input | Anything else |
 
 The controller is only used from the loop. It gets a printer that queues the
-image and returns at once, so a 40 second print never delays the tick; the
+image and returns at once, so a slow print never delays the tick; the
 cooldown starts at the press, and while a receipt is still printing, further
 presses are ignored and the LED ring does not breathe. The LED follows the
-rule "breathe exactly when a press would print": a printable selection, no
-cooldown, no print running and the rate limit not reached; an open access point
+rule "breathe exactly when a press would print": a printable selection, a
+printer that answered its last reachability check, no cooldown, no print
+running and the rate limit not reached; an open access point
 shows the blink instead.
 
 Gestures: a single press prints the track receipt; a double press prints the
@@ -233,9 +247,14 @@ meaningful.
 status packet arrived for 2 seconds. A mixer counts as present while its
 packets arrive (10-second timeout).
 
-Whether a purely listening device receives status packets from all player
-generations, or must announce itself first, is verified in milestones M3 and
-M6. If announcing is needed, it is done under invariant 2.
+Players (at least the CDJ-900NXS) send status packets only to devices that
+have announced themselves; a device that only listens sees their keep-alives
+but no deck state. The device therefore takes part with a virtual device number
+under invariant 2 (`prodj/announcer.py`): once its Ethernet address is in the
+network of the devices it hears, it watches for 5 seconds, sends the claim for
+a free number from 7 to 15 (twelve packets, 300 milliseconds apart) and then
+one keep-alive every 1.5 seconds. Its own keep-alives, which come back to the
+listener, are recognised by the MAC address and ignored.
 
 ### 2. Metadata from export.pdb
 
@@ -310,22 +329,20 @@ font covers them.
 
 Printing encodes the image as ESC/POS: initialise, optional print density
 (`ESC 7`), the image as `GS v 0` raster bands of at most 255 rows, a paper
-feed and an optional cut. The bytes are written to the UART (`/dev/serial0`,
-9600 baud by default) in small chunks, optionally with a pause between
-chunks or with RTS/CTS or XON/XOFF flow control, so cheap printers do not
-overrun. The port is opened per receipt and always closed; the encoder is
-pure and tested byte for byte, and the serial port is replaceable in tests.
+feed and an optional cut. The encoder is pure and tested byte for byte.
 
-The serial speed limits how fast receipts come out: a 384-dot row is 48 bytes,
-so 9600 baud carries only about 20 rows per second and a typical receipt of
-600–900 rows takes 30–45 seconds to transfer. Many of these printers can be
-switched to a higher baud rate (19200 to 115200); the achievable speed and the
-printer's own print speed are measured in milestone M2, and the default is
-adjusted then.
+The bytes go to the printer over Bluetooth Classic SPP
+([ADR 0019](adr/0019-print-over-bluetooth.md)): an RFCOMM socket to the
+printer's address and channel, opened fresh for every receipt and always
+closed. A failed connection is retried once after 2 seconds, then the receipt
+is dropped and the error is shown on the status page. Between receipts the
+printer thread probes reachability with a short connection every 20 seconds
+(5 seconds after a failure); the LED ring only breathes while the last check
+succeeded. Setting up a connection to the reference printer takes 0.2–0.7
+seconds. The socket is replaceable in tests.
 
-With the USB printer of [ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)
-this limit disappears. The back end above is still the serial one; the USB
-transport (`/dev/usb/lp0` or `/dev/ttyACM0`) follows in milestone M2.
+A serial port (UART) remains available as an alternative back end for
+printers without Bluetooth; the image is set up for Bluetooth.
 
 Content, top to bottom: optional logo, optional header text, one block per
 selected track (title, artist; the tempo master is marked when there are
@@ -339,8 +356,9 @@ Details: [hardware/](../hardware/).
 
 - Raspberry Pi 4 Model B with its built-in Ethernet port, Raspberry Pi OS Lite
   64-bit ([ADR 0018](adr/0018-platform-raspberry-pi-4.md)).
-- Battery-powered 58 mm receipt printer (ESC/POS) on a USB port of the Pi,
-  which also charges it ([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
+- Battery-powered 58 mm receipt printer (ESC/POS), connected over Bluetooth
+  ([ADR 0019](adr/0019-print-over-bluetooth.md)); a USB port of the Pi only
+  charges it ([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
 - Push button on a GPIO input; its LED ring is driven from the 5 V rail through
   a transistor and dimmed with PWM ("breathing").
 - DS3231 real-time clock on I2C.
@@ -426,8 +444,8 @@ Pi ([ADR 0010](adr/0010-hardware-free-testability.md)).
 
 Tracked as issues on the corresponding milestones ([roadmap](roadmap.md)):
 
-- Do all player generations send status packets to a device that does not
-  announce itself? (M3, M6)
+- Do CDJ-2000NXS2 and CDJ-3000 send status packets to an announced device
+  with a virtual device number, like the CDJ-900NXS? (M6)
 - Which mixers provide usable on-air information? (M3, M6)
 - Behaviour with several media containing the same rekordbox IDs, and with
   link loads between players. (M3)

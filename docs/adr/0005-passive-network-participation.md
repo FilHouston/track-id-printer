@@ -1,6 +1,6 @@
 # 0005: Passive network participation
 
-- Status: accepted
+- Status: superseded by 0020
 - Date: 2026-12-04
 
 ## Context

@@ -1,14 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Parse the Pro DJ Link packets the device listens to.
+"""Parse the Pro DJ Link packets the device listens to, and build the few it sends.
 
-Only receiving is implemented here. Every function is pure: it takes the
-payload of one UDP datagram and returns an immutable snapshot, or ``None`` if
-the datagram is not a packet we understand. Input from the network is
-untrusted, so no function in this module raises on malformed data.
+Every function is pure. The parsers take the payload of one UDP datagram and
+return an immutable snapshot, or ``None`` if the datagram is not a packet we
+understand. Input from the network is untrusted, so no parser raises on
+malformed data.
 
-Packets handled:
+Packets parsed:
 
 * keep-alive packets on port 50000, which every device sends about every 1.5 s
   to announce its device number, name and addresses;
@@ -16,6 +16,11 @@ Packets handled:
   player;
 * mixer status packets on port 50002, used only to learn that a link-capable
   mixer is present.
+
+Packets built (see :mod:`track_id_printer.prodj.announcer`): the hello and the
+three device-number claim stages, and the keep-alive, all for port 50000 and
+only for a virtual device number in :data:`VIRTUAL_DEVICE_NUMBERS`. Nothing in
+this module can build a beat, status, tempo-master or sync packet.
 
 All multi-byte fields are big-endian.
 """
@@ -283,3 +288,156 @@ def _packet_type(data: bytes) -> int | None:
     if not data.startswith(MAGIC):
         return None
     return data[_TYPE_OFFSET]
+
+
+# --- Packets the device sends ------------------------------------------------------------
+#
+# A device joins the network by broadcasting a short sequence to port 50000:
+# three hello packets, then three packets of each of the three claim stages for
+# the device number it wants, and from then on a keep-alive about every 1.5 s.
+# Players only send their status packets to devices that have joined this way.
+#
+# All five packets share a header: the magic, the type byte at 0x0A, a zero
+# byte, the device name (20 bytes, zero padded) at 0x0C, then 0x01 at 0x20, a
+# kind byte at 0x21 and the total packet length (two bytes) at 0x22. The other
+# constant bytes below are the values players are known to accept; where their
+# meaning is documented it is named.
+
+VIRTUAL_DEVICE_NUMBERS: Final = range(7, 16)
+"""The only device numbers the device ever announces itself with (invariant 2).
+
+Above every player number (1-6), below the numbers of rekordbox computers and
+of mixers (33 and up).
+"""
+
+DEVICE_NAME_LENGTH: Final = 20
+CLAIM_REPEATS: Final = 3
+"""Each stage of the join sequence is sent this many times, with a counter 1-3."""
+
+
+class AnnouncePacketType(enum.IntEnum):
+    """Type byte at 0x0A of the packets the device sends to port 50000."""
+
+    CLAIM_STAGE_1 = 0x00
+    CLAIM_STAGE_2 = 0x02
+    CLAIM_STAGE_3 = 0x04
+    KEEP_ALIVE = 0x06
+    HELLO = 0x0A
+
+
+_HEADER_FIXED: Final = 0x20
+_HEADER_KIND: Final = 0x21
+_HEADER_LENGTH: Final = 0x22
+
+_HELLO_LENGTH: Final = 0x26
+_CLAIM_1_LENGTH: Final = 0x2C
+_CLAIM_2_LENGTH: Final = 0x32
+_CLAIM_3_LENGTH: Final = 0x26
+_KEEP_ALIVE_LENGTH: Final = 0x36
+
+ANNOUNCE_PACKET_LENGTHS: Final = frozenset(
+    {_HELLO_LENGTH, _CLAIM_1_LENGTH, _CLAIM_2_LENGTH, _CLAIM_3_LENGTH, _KEEP_ALIVE_LENGTH}
+)
+"""Payload lengths of every packet the device can send (the firewall admits only these)."""
+
+_KIND_KEEP_ALIVE: Final = 0x02
+_KIND_CLAIM: Final = 0x03
+_KIND_HELLO: Final = 0x04
+
+_CLAIM_AUTO_ASSIGNED: Final = 0x01
+"""Byte 0x31 of claim stage 2: the device picked the number itself."""
+
+
+def _announce_frame(
+    packet_type: AnnouncePacketType, kind: int, length: int, name: str
+) -> bytearray:
+    data = bytearray(length)
+    data[0:10] = MAGIC
+    data[_TYPE_OFFSET] = packet_type
+    data[_KA_NAME] = _encode_name(name)
+    data[_HEADER_FIXED] = 0x01
+    data[_HEADER_KIND] = kind
+    struct.pack_into(">H", data, _HEADER_LENGTH, length)
+    return data
+
+
+def _encode_name(name: str) -> bytes:
+    encoded = name.encode("ascii")
+    if not encoded or len(encoded) > DEVICE_NAME_LENGTH or b"\x00" in encoded:
+        raise ValueError(f"device name must be 1 to {DEVICE_NAME_LENGTH} ASCII characters")
+    return encoded.ljust(DEVICE_NAME_LENGTH, b"\x00")
+
+
+def _check_identity(device_number: int, mac: bytes) -> None:
+    if device_number not in VIRTUAL_DEVICE_NUMBERS:
+        raise ValueError(
+            f"device number {device_number} is outside the virtual range "
+            f"{VIRTUAL_DEVICE_NUMBERS.start}-{VIRTUAL_DEVICE_NUMBERS.stop - 1}"
+        )
+    if len(mac) != 6:
+        raise ValueError("a MAC address has 6 bytes")
+
+
+def build_keep_alive(device_number: int, name: str, mac: bytes, ip: ipaddress.IPv4Address) -> bytes:
+    """Return the keep-alive the device broadcasts every 1.5 s once it holds a number.
+
+    Raises :class:`ValueError` for a number outside :data:`VIRTUAL_DEVICE_NUMBERS`.
+    """
+    _check_identity(device_number, mac)
+    data = _announce_frame(
+        AnnouncePacketType.KEEP_ALIVE, _KIND_KEEP_ALIVE, _KEEP_ALIVE_LENGTH, name
+    )
+    data[_KA_DEVICE_NUMBER] = device_number
+    data[0x25] = 0x01
+    data[_KA_MAC] = mac
+    data[_KA_IP] = ip.packed
+    data[0x30] = 0x02
+    data[0x34] = 0x01
+    data[0x35] = 0x64  # the layout newer players (CDJ-3000) accept
+    return bytes(data)
+
+
+def build_join_sequence(
+    device_number: int, name: str, mac: bytes, ip: ipaddress.IPv4Address
+) -> tuple[bytes, ...]:
+    """Return the twelve packets that claim ``device_number``, in sending order.
+
+    Three hello packets, then three packets each of claim stages 1 (MAC), 2 (IP,
+    MAC and number) and 3 (number), each stage counting 1 to 3. The caller
+    spaces them out (300 ms apart). Raises :class:`ValueError` for a number
+    outside :data:`VIRTUAL_DEVICE_NUMBERS`.
+    """
+    _check_identity(device_number, mac)
+    packets: list[bytes] = []
+    for _ in range(CLAIM_REPEATS):
+        hello = _announce_frame(AnnouncePacketType.HELLO, _KIND_HELLO, _HELLO_LENGTH, name)
+        hello[0x24] = 0x01
+        hello[0x25] = 0x40
+        packets.append(bytes(hello))
+    for counter in range(1, CLAIM_REPEATS + 1):
+        stage = _announce_frame(
+            AnnouncePacketType.CLAIM_STAGE_1, _KIND_CLAIM, _CLAIM_1_LENGTH, name
+        )
+        stage[0x24] = counter
+        stage[0x25] = 0x01
+        stage[0x26:0x2C] = mac
+        packets.append(bytes(stage))
+    for counter in range(1, CLAIM_REPEATS + 1):
+        stage = _announce_frame(
+            AnnouncePacketType.CLAIM_STAGE_2, _KIND_CLAIM, _CLAIM_2_LENGTH, name
+        )
+        stage[0x24:0x28] = ip.packed
+        stage[0x28:0x2E] = mac
+        stage[0x2E] = device_number
+        stage[0x2F] = counter
+        stage[0x30] = 0x01
+        stage[0x31] = _CLAIM_AUTO_ASSIGNED
+        packets.append(bytes(stage))
+    for counter in range(1, CLAIM_REPEATS + 1):
+        stage = _announce_frame(
+            AnnouncePacketType.CLAIM_STAGE_3, _KIND_CLAIM, _CLAIM_3_LENGTH, name
+        )
+        stage[0x24] = device_number
+        stage[0x25] = counter
+        packets.append(bytes(stage))
+    return tuple(packets)

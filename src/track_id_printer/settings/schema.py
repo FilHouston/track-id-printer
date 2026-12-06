@@ -25,6 +25,12 @@ from functools import cache
 from typing import Any, Final
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from track_id_printer.printer.bluetooth_printer import (
+    DEFAULT_CHANNEL,
+    RFCOMM_CHANNEL_MAX,
+    RFCOMM_CHANNEL_MIN,
+    is_bluetooth_address,
+)
 from track_id_printer.settings.passwords import (
     AP_PASSWORD_ALPHABET,
     MAX_AP_PASSWORD_LENGTH,
@@ -42,7 +48,7 @@ from track_id_printer.ticket.layout import (
     TrackField,
 )
 
-SCHEMA_VERSION: Final = 1
+SCHEMA_VERSION: Final = 2
 """Version of the settings document; bump it together with a migration."""
 
 DEFAULT_PROFILE_NAME: Final = "Default"
@@ -70,6 +76,15 @@ _MAX_MULTILINE: Final = 500
 _MAX_MULTILINE_LINES: Final = 10
 _MAX_URL: Final = 500
 _SAMPLE_TIME: Final = datetime(2026, 1, 2, 3, 4, 5)
+
+
+class PrinterTransport(enum.Enum):
+    """How the receipts reach the printer."""
+
+    BLUETOOTH = "bluetooth"
+    """Bluetooth Classic, serial port profile over RFCOMM (the reference build)."""
+    SERIAL = "serial"
+    """A serial port: the Pi's UART or a USB serial adapter (needs a matching image setup)."""
 
 
 class BreathingSpeed(enum.Enum):
@@ -154,11 +169,17 @@ class TracklistSettings:
 class PrinterSettings:
     """Receipt printer."""
 
+    transport: PrinterTransport = PrinterTransport.BLUETOOTH
+    bluetooth_address: str = ""
+    """``AA:BB:CC:DD:EE:FF`` in upper case; empty until a printer is chosen."""
+    bluetooth_channel: int = DEFAULT_CHANNEL
+    """RFCOMM channel of the printer's serial port profile."""
     paper_width_mm: int = 58
     heating_time: int | None = None
     heating_dots: int | None = None
     """Both heating values ``None`` means the printer default."""
     serial_speed_baud: int = 9600
+    """Only used with the serial transport."""
     feed_lines: int = 4
     cutter: bool = False
     paper_out_indication: bool = True
@@ -369,6 +390,15 @@ def _check_behaviour(check: _Checker, b: BehaviourSettings) -> None:
 
 
 def _check_printer(check: _Checker, p: PrinterSettings) -> None:
+    if p.bluetooth_address and not is_bluetooth_address(p.bluetooth_address):
+        check.add(
+            "printer.bluetooth_address",
+            f"must be empty or six pairs of hex digits like AA:BB:CC:DD:EE:FF, "
+            f"got {p.bluetooth_address!r}",
+        )
+    check.int_range(
+        "printer.bluetooth_channel", p.bluetooth_channel, RFCOMM_CHANNEL_MIN, RFCOMM_CHANNEL_MAX
+    )
     check.choice("printer.paper_width_mm", p.paper_width_mm, PAPER_WIDTHS_MM)
     check.choice("printer.serial_speed_baud", p.serial_speed_baud, SERIAL_SPEEDS)
     check.int_range("printer.feed_lines", p.feed_lines, 0, 10)
@@ -609,6 +639,7 @@ __all__ = [
     "BreathingSpeed",
     "NetworkSettings",
     "PrinterSettings",
+    "PrinterTransport",
     "ReceiptProfile",
     "ReceiptSettings",
     "Settings",

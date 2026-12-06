@@ -164,6 +164,14 @@ def test_status_to_dict_is_plain_json_data() -> None:
         "backend": "png",
         "busy": False,
         "last": {"ok": True, "at": "2026-05-06T23:15:07.123456", "detail": "ok"},
+        "target": "",
+        "checked": False,
+        "reachable": None,
+        "reachability_at": None,
+        "reachability_detail": "",
+        "ready": True,
+        "trust": "",
+        "trust_detail": "",
     }
     assert data["wifi"] == {
         "enabled": True,

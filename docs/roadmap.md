@@ -5,14 +5,20 @@
 | Milestone | Software | On hardware |
 | --- | --- | --- |
 | M1 Simulation | done | — |
-| M2 Printing on real hardware | done (ESC/POS over UART, button, LED, RTC); USB transport open | open |
-| M3 Operation with CDJ-900NXS | done (listener, service, test protocol) | open |
+| M2 Printing on real hardware | done (ESC/POS over Bluetooth, button, LED, RTC) | open; Bluetooth raster printing to the reference printer proven in live use |
+| M3 Operation with CDJ-900NXS | done (listener, announcer, service, test protocol) | open; announcing and NFS reads on CDJ-900NXS proven in live use |
 | M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | open |
 | M5 Robust image | done (image configuration, signed updates, boot guard) | open |
 | M6 Compatibility test | — | open |
 
-The remaining work needs the hardware from [hardware/bom.md](../hardware/bom.md)
-and real players; every open issue describes what has to be verified.
+The data path does not start from zero: announcing with a virtual device
+number, reading `export.pdb` over NFS from CDJ-900NXS players and printing
+raster receipts over Bluetooth to the reference printer have been in live use
+on a Raspberry Pi 4 for months ([ADR 0019](adr/0019-print-over-bluetooth.md),
+[ADR 0020](adr/0020-announce-with-a-virtual-device-number.md)). What remains
+is this device itself: the image, the enclosure and the wiring, and players
+other than the CDJ-900NXS. Every open issue describes what has to be
+verified.
 
 Each milestone exists as a
 [GitHub milestone](https://github.com/FilHouston/track-id-printer/milestones)
@@ -42,8 +48,8 @@ mixer, track just started, no metadata.
 
 Milestone: [M2](https://github.com/FilHouston/track-id-printer/milestone/2) · first issue: [#2](https://github.com/FilHouston/track-id-printer/issues/2)
 
-- ESC/POS raster output to the USB printer (ADR 0017); band size and speed
-  measured.
+- ESC/POS raster output to the printer over Bluetooth (ADR 0019).
+  The printer is charged from a USB port of the Pi.
 - Button and breathing LED ring on GPIO; DS3231 time.
 - First wiring built and documented in `hardware/`.
 
@@ -56,8 +62,8 @@ Milestone: [M3](https://github.com/FilHouston/track-id-printer/milestone/3) · f
 
 - Live listener on the DJ network; NFS reading with rate limiting and pauses
   during track loads.
-- Measured: does a non-announcing listener receive status packets? Effect of
-  NFS reads on track loading times.
+- Announcer with a virtual device number (ADR 0020). Measured: effect of NFS
+  reads on track loading times.
 - Test protocol for "does not disturb a set" (load times, link loads, sync,
   master handover) with and without the device:
   [no-disturbance-protocol.md](testing/no-disturbance-protocol.md).

@@ -88,3 +88,78 @@ def build_mixer_status(*, device_number: int = 33, length: int = 0x38) -> bytes:
     data = _frame(0x29, length)
     data[0x21] = device_number
     return bytes(data[:length])
+
+
+# --- Packets the device sends (port 50000) --------------------------------------------
+#
+# Written as one struct layout per packet type, independently of the field-by-field
+# builders in the package, so that the two cross-check each other.
+
+
+def _name20(name: str) -> bytes:
+    return name.encode("ascii").ljust(20, b"\x00")
+
+
+def _mac6(mac: str) -> bytes:
+    return bytes(int(part, 16) for part in mac.split(":"))
+
+
+def expected_hello(name: str) -> bytes:
+    """Hello: type 0x0A, length 0x26."""
+    return struct.pack(">10sBB20sBBHBB", MAGIC, 0x0A, 0, _name20(name), 1, 4, 0x26, 1, 0x40)
+
+
+def expected_claim_stage_1(name: str, mac: str, counter: int) -> bytes:
+    """Claim stage 1: type 0x00, length 0x2C, counter and MAC."""
+    return struct.pack(
+        ">10sBB20sBBHBB6s", MAGIC, 0x00, 0, _name20(name), 1, 3, 0x2C, counter, 1, _mac6(mac)
+    )
+
+
+def expected_claim_stage_2(name: str, mac: str, ip: str, number: int, counter: int) -> bytes:
+    """Claim stage 2: type 0x02, length 0x32, IP, MAC, number, counter, self-assigned."""
+    return struct.pack(
+        ">10sBB20sBBH4s6sBBBB",
+        MAGIC,
+        0x02,
+        0,
+        _name20(name),
+        1,
+        3,
+        0x32,
+        ipaddress.IPv4Address(ip).packed,
+        _mac6(mac),
+        number,
+        counter,
+        1,
+        1,
+    )
+
+
+def expected_claim_stage_3(name: str, number: int, counter: int) -> bytes:
+    """Claim stage 3: type 0x04, length 0x26, number and counter."""
+    return struct.pack(">10sBB20sBBHBB", MAGIC, 0x04, 0, _name20(name), 1, 3, 0x26, number, counter)
+
+
+def expected_own_keep_alive(name: str, mac: str, ip: str, number: int) -> bytes:
+    """Keep-alive as the device sends it: type 0x06, length 0x36."""
+    return struct.pack(
+        ">10sBB20sBBHBB6s4sBBBBBB",
+        MAGIC,
+        0x06,
+        0,
+        _name20(name),
+        1,
+        2,
+        0x36,
+        number,
+        1,
+        _mac6(mac),
+        ipaddress.IPv4Address(ip).packed,
+        2,
+        0,
+        0,
+        0,
+        1,
+        0x64,
+    )

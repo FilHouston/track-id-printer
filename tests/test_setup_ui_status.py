@@ -25,6 +25,7 @@ from track_id_printer.setup_ui.views_status import (
     format_time,
 )
 from track_id_printer.status import (
+    AnnouncerStatus,
     DeckStatus,
     MediaReadState,
     MediaStatus,
@@ -142,12 +143,15 @@ def test_page_shows_the_sample_status(tmp_path: Path) -> None:
         "Example Artist Two",
         "tempo master",
         "3 h 25 min",
-        "Serial printer",
+        "Bluetooth printer: 02:00:00:00:00:01, channel 1",
+        "reachable (checked 2026-01-02 22:43:20)",
         "2026-01-02 22:41:05",
         "paper out",
         "Access point open: track-id-printer-a1b2",
         "closes in 12 min 14 s",
         "Service healthy",
+        "This device takes part in the DJ network as number 7.",
+        "169.254.8.30",
     ):
         assert text in page, text
     assert 'aria-current="page">Status</a>' in page
@@ -250,6 +254,125 @@ def test_printer_and_wifi_texts(tmp_path: Path) -> None:
     assert "failed at 2026-05-06 07:08:09 (timeout)" in page
     assert "Wi-Fi stays off until the next power-up" in page
     assert "Player &lt;b&gt;X&lt;/b&gt;" in page
+
+
+@pytest.mark.parametrize(
+    ("state", "number", "text"),
+    [
+        ("waiting", None, "This device is waiting for players"),
+        ("observing", None, "watching which numbers are in use"),
+        ("claiming", 9, "This device is taking number 9 on the DJ network."),
+        ("announcing", 12, "This device takes part in the DJ network as number 12."),
+        ("silent", None, "every number from 7 to 15 is in use by other devices"),
+        ("error", None, "could not send on the DJ network and tries again shortly"),
+    ],
+)
+def test_the_device_itself_on_the_dj_network(
+    tmp_path: Path, state: str, number: int | None, text: str
+) -> None:
+    data = status_with(announcer=AnnouncerStatus(state, number, "169.254.3.4"))
+    page = html_of(env_with(tmp_path, data).client.get("/status"))
+    assert text in page
+    assert "Address: 169.254.3.4." in page
+
+
+def test_collisions_and_errors_of_the_device_are_explained(tmp_path: Path) -> None:
+    announcer = AnnouncerStatus(
+        "observing",
+        None,
+        None,
+        collisions=2,
+        last_collision_number=7,
+        last_error="sending failed: <boom>",
+    )
+    page = html_of(env_with(tmp_path, status_with(announcer=announcer)).client.get("/status"))
+    assert "used this device&#39;s number 2 time(s) since the start, last number 7" in page
+    assert "went silent and chose again" in page
+    assert "sending failed: &lt;boom&gt;" in page
+    assert "Address:" not in page
+
+
+def test_a_device_without_interface_says_it_does_not_take_part(tmp_path: Path) -> None:
+    page = html_of(env_with(tmp_path, status_with(announcer=None)).client.get("/status"))
+    assert "does not take part in the DJ network (no Ethernet interface" in page
+
+
+def test_build_view_presence_copes_with_odd_data() -> None:
+    assert build_view({"version": "1"}, "UTC")["presence"] is None
+    odd = build_view({"announcer": {"state": "nonsense", "device_number": "x"}}, "UTC")
+    presence = odd["presence"]
+    assert isinstance(presence, dict)
+    assert presence["text"] == "nonsense"
+    claiming = build_view({"announcer": {"state": "claiming", "collisions": True}}, "UTC")
+    presence = claiming["presence"]
+    assert isinstance(presence, dict)
+    assert "number ?" in presence["text"]
+    assert presence["collisions"] == ""
+
+
+def test_an_unreachable_printer_explains_why_a_press_prints_nothing(tmp_path: Path) -> None:
+    printer = PrinterStatus(
+        "bluetooth",
+        False,
+        None,
+        target="02:00:00:00:00:01, channel 1",
+        checked=True,
+        reachable=False,
+        reachability_at=datetime(2026, 5, 6, 7, 8, 9, tzinfo=UTC),
+        reachability_detail="TimeoutError: timed out",
+        ready=False,
+    )
+    data = status_with(deck(1, Reason.SELECTED), printer=printer)
+    page = html_of(env_with(tmp_path, data).client.get("/status"))
+    assert "A press prints nothing right now: the printer is not reachable." in page
+    assert "not reachable (checked 2026-05-06 07:08:09): TimeoutError: timed out" in page
+
+
+def test_a_printer_not_checked_yet(tmp_path: Path) -> None:
+    printer = PrinterStatus("bluetooth", False, None, checked=True, ready=False)
+    data = status_with(deck(1, Reason.SELECTED), printer=printer)
+    page = html_of(env_with(tmp_path, data).client.get("/status"))
+    assert "the printer has not been reached yet" in page
+    assert "not checked yet" in page
+
+
+@pytest.mark.parametrize(
+    ("trust", "detail", "text"),
+    [
+        ("pending", "", "not renewed yet"),
+        (
+            "waiting",
+            "the Bluetooth controller is not powered on",
+            "waiting for the Bluetooth controller",
+        ),
+        ("trusted", "", "trusted since the last start"),
+        (
+            "failed",
+            "the printer did not show up in a Bluetooth search",
+            "renewal failed: the printer did not show up in a Bluetooth search; "
+            "printing does not need it with most printers",
+        ),
+    ],
+)
+def test_the_renewal_of_the_bluetooth_trust_is_shown(
+    tmp_path: Path, trust: str, detail: str, text: str
+) -> None:
+    printer = PrinterStatus(
+        "bluetooth", False, None, checked=True, reachable=True, trust=trust, trust_detail=detail
+    )
+    data = status_with(deck(1, Reason.SELECTED), printer=printer)
+    page = html_of(env_with(tmp_path, data).client.get("/status"))
+    assert "Bluetooth trust" in page
+    assert text in page
+    assert ('class="error">renewal failed' in page) is (trust == "failed")
+
+
+def test_png_files_show_no_reachability(tmp_path: Path) -> None:
+    page = html_of(env_with(tmp_path, status_with(deck(1, Reason.SELECTED))).client.get("/status"))
+    assert "PNG files (simulation)" in page
+    assert "Reachable" not in page
+    assert "Bluetooth trust" not in page
+    assert "A press would print now." in page
 
 
 def test_times_are_shown_in_the_configured_time_zone(tmp_path: Path) -> None:

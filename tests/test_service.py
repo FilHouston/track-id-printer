@@ -39,6 +39,7 @@ from track_id_printer.library.pdb import parse_export
 from track_id_printer.network.manager import FakeWifiManager
 from track_id_printer.network.wifi import StartAccessPoint
 from track_id_printer.printer import PngPrinter
+from track_id_printer.printer.bluetooth_setup import FakeBluetoothSetup
 from track_id_printer.privileged import PrivilegedActions
 from track_id_printer.prodj.listener import ListenerPorts
 from track_id_printer.prodj.packets import TrackSlot
@@ -217,6 +218,7 @@ def build_harness(
         wifi: FakeWifiManager | None = None,
         options: ServiceOptions | None = None,
         rtc: FakeRtc | None = None,
+        printer: object | None = None,
         **kwargs: object,
     ) -> Harness:
         settings = settings or make_settings()
@@ -229,6 +231,8 @@ def build_harness(
         fake_wifi = wifi or FakeWifiManager()
         png_dir = tmp_path / "png"
         closer = CloseCounter()
+        # Never run bluetoothctl on the test machine.
+        kwargs.setdefault("bluetooth_setup", FakeBluetoothSetup())
         harness_options = options or ServiceOptions(
             settings_path=store.path, printer=PrinterKind.PNG, png_dir=png_dir
         )
@@ -239,7 +243,8 @@ def build_harness(
             hardware_factory=lambda _settings: Hardware(
                 button, led, fake_rtc, closer, button.fake.recogniser
             ),
-            printer=PngPrinter(png_dir, clock=lambda: datetime(2026, 1, 1, tzinfo=UTC)),
+            printer=printer  # type: ignore[arg-type]
+            or PngPrinter(png_dir, clock=lambda: datetime(2026, 1, 1, tzinfo=UTC)),
             wifi_manager=fake_wifi,
             fetcher=_fetcher(server, clock),
             listener_ports=ListenerPorts(keep_alive=0, status=0),
@@ -771,7 +776,7 @@ def test_injected_gestures_are_handled_at_the_next_tick(
 
 def test_the_printer_choice_defaults_to_png_with_fake_hardware() -> None:
     assert ServiceOptions(fake_hardware=True).printer_kind is PrinterKind.PNG
-    assert ServiceOptions().printer_kind is PrinterKind.SERIAL
+    assert ServiceOptions().printer_kind is PrinterKind.SETTINGS
     assert ServiceOptions(printer=PrinterKind.PNG).printer_kind is PrinterKind.PNG
 
 

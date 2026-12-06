@@ -22,7 +22,16 @@ from track_id_printer.privileged import action_unit, is_host_label
 
 SCRIPT = IMAGE_DIR / "files" / "usr" / "local" / "lib" / "track-id-printer" / "privileged-action"
 POLKIT_RULE = IMAGE_DIR / "files" / "etc" / "polkit-1" / "rules.d" / "50-track-id-printer.rules"
-STUBBED = ("/usr/bin/hostnamectl", "/usr/bin/systemctl", "/usr/bin/mount", "/usr/sbin/iw")
+STUBBED = (
+    "/usr/bin/hostnamectl",
+    "/usr/bin/systemctl",
+    "/usr/bin/mount",
+    "/usr/sbin/iw",
+    "/usr/sbin/rfkill",
+    "/usr/bin/bluetoothctl",
+    "/usr/bin/timeout",
+)
+SYS_BLUETOOTH = "/sys/class/bluetooth"
 
 pytestmark = pytest.mark.skipif(shutil.which("sh") is None, reason="needs a POSIX shell")
 
@@ -39,6 +48,10 @@ class Sandbox:
         for program in STUBBED:
             text = text.replace(program, f"{directory}/{Path(program).name}")
             (directory / Path(program).name).symlink_to(stub)
+        # A controller that is already there, so that bluetooth-on does not wait.
+        controllers = directory / "sys-bluetooth"
+        (controllers / "hci0").mkdir(parents=True)
+        text = text.replace(SYS_BLUETOOTH, str(controllers))
         self.script = directory / "privileged-action"
         self.script.write_text(text, encoding="utf-8")
 
@@ -107,6 +120,15 @@ def test_reboot_runs_systemctl_reboot(sandbox: Sandbox) -> None:
     assert sandbox.calls() == ["systemctl reboot"]
 
 
+def test_bluetooth_on_unblocks_and_powers_the_controller(sandbox: Sandbox) -> None:
+    result = sandbox.run("bluetooth-on")
+    assert result.returncode == 0, result.stderr
+    unblock, power = sandbox.calls()
+    assert unblock == "rfkill unblock bluetooth"
+    assert power.startswith("timeout 10 ")
+    assert power.endswith("/bluetoothctl power on")
+
+
 @pytest.mark.parametrize("action", ["", "reboot-now", "poweroff", "hostname", "rtc", "data"])
 def test_unknown_actions_are_refused(sandbox: Sandbox, action: str) -> None:
     result = sandbox.run(action)
@@ -144,7 +166,7 @@ def test_polkit_allows_reboot_and_the_existing_actions_only() -> None:
     pattern = _polkit_unit_pattern()
     for action in ("reboot", "data-rw", "data-ro", "rtc-load", "rtc-store", "regdom-DE"):
         assert pattern.fullmatch(f"tip-action@{action}.service"), action
-    for action in ("poweroff", "regdom-de", "reboot2", "hostname-", "shell"):
+    for action in ("poweroff", "regdom-de", "reboot2", "hostname-", "shell", "bluetooth-on"):
         assert not pattern.fullmatch(f"tip-action@{action}.service"), action
 
 

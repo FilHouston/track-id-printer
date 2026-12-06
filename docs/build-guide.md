@@ -55,7 +55,8 @@ flowchart LR
     PI -->|Ethernet| SW[DJ network switch]
 ```
 
-- The Pi listens passively to the Pro DJ Link network and reads track titles
+- The Pi joins the Pro DJ Link network as an extra device (never as a player)
+  and reads track titles
   from the players' USB sticks or SD cards, strictly read-only
   ([architecture](architecture.md)).
 - A press on the button prints the track that is playing. The LED ring
@@ -139,10 +140,12 @@ internet on the DJ network.
    while it is connected to USB power. If your model has an auto-off setting,
    switch it off or set the longest time.
 
-**UNTESTED:** how the printer appears on the Pi (`/dev/usb/lp0` or
-`/dev/ttyACM0`) and whether its charging current is fine for the Pi's USB
-ports is determined in milestone M2
-([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
+4. Note the printer's **Bluetooth address** (six pairs of characters such as
+   `AA:BB:CC:DD:EE:FF`). Most models print it on the self-test page;
+   otherwise any phone shows it when it searches for Bluetooth devices. The
+   device sends the receipts over Bluetooth
+   ([ADR 0019](adr/0019-print-over-bluetooth.md)); the reference printer needs
+   no PIN.
 
 ### 3.4 Button and LED ring
 
@@ -203,8 +206,8 @@ reference: [hardware/wiring.md](../hardware/wiring.md).
 
 ### 5.2 Printer
 
-Connect the printer's USB cable to one of the Pi's USB-A ports. That is all:
-data and charging run over this cable.
+Connect the printer's USB cable to one of the Pi's USB-A ports. It only
+charges the printer's battery; the receipts go over Bluetooth.
 
 ### 5.3 Button
 
@@ -381,7 +384,20 @@ nothing to start.
 2. In Raspberry Pi Imager, **do not** use the OS customisation (user name,
    Wi-Fi, SSH). The image has no first-boot step and is not meant to be
    changed this way.
-3. Insert the card into the Pi.
+3. Enter the printer's Bluetooth address from [3.3](#33-thermal-printer):
+   re-insert the card into the computer, open the small FAT partition
+   (`bootfs`) and edit `track-id-printer.txt`. Remove the `#` in front of the
+   address line and enter the address:
+
+   ```text
+   printer_bluetooth_address=AA:BB:CC:DD:EE:FF
+   ```
+
+   Without this step the device cannot print the access data in
+   [10.2](#102-get-the-access-data). The device takes the address over at its
+   first start; after that the Printer page of the web interface is
+   authoritative.
+4. Insert the card into the Pi.
 
 ## 10. First start and setup
 
@@ -465,7 +481,7 @@ interface shows on site what a press would print and why.
 
 ### What the device never does
 
-It never takes a player number, never sends beats, never becomes tempo master,
+It never takes a player slot, never sends beats, never becomes tempo master,
 never writes to players or media and never serves anything on the DJ network.
 Details: [README – Safety promise](../README.md#safety-promise).
 
@@ -488,7 +504,8 @@ Details: [README – Safety promise](../README.md#safety-promise).
 | --- | --- |
 | Pi does not start, green LED stays off | No 5 V at pin 2: CC resistors missing in the USB-C socket, leads swapped, or power supply off. |
 | Pi restarts while printing or charging | Voltage drop: wires too thin, power supply below 3 A. |
-| Long press prints nothing | Printer switched off or battery empty, USB cable not in the Pi, no paper. |
+| Long press prints nothing | Printer switched off or battery empty, wrong Bluetooth address, no paper. The status page shows whether the printer was reachable at the last check. |
+| LED never breathes, status page says "printer not reachable" | Printer switched off, battery empty or wrong Bluetooth address on the Printer page. |
 | Print too faint | Increase heating time on the Printer page; charge the printer. |
 | LED ring never lights | MOSFET pins swapped, gate resistor missing, ring plus not on 5 V, 12 V ring at 5 V. |
 | LED ring always on | MOSFET drain and source swapped, or the MOSFET is defective. |

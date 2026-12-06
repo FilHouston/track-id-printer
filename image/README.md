@@ -7,8 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 Configuration of the Raspberry Pi OS Lite image (64-bit, Bookworm) as
 reviewable files, plus a [pi-gen](https://github.com/RPi-Distro/pi-gen) recipe
-that applies it. Decisions: [ADR 0004](../docs/adr/0004-platform-raspberry-pi-zero-2-w.md),
-[0005](../docs/adr/0005-passive-network-participation.md),
+that applies it. Decisions: [ADR 0018](../docs/adr/0018-platform-raspberry-pi-4.md),
+[0020](../docs/adr/0020-announce-with-a-virtual-device-number.md),
 [0008](../docs/adr/0008-read-only-root-and-rtc.md),
 [0014](../docs/adr/0014-wifi-client-and-timed-access-point.md),
 [0015](../docs/adr/0015-update-bundles.md). Pins: [hardware/wiring.md](../hardware/wiring.md).
@@ -22,7 +22,7 @@ hardware.
 
 | Path | Content |
 | --- | --- |
-| `config/config.txt` | Appended to `/boot/firmware/config.txt`: UART, Bluetooth off, I2C, DS3231 |
+| `config/config.txt` | Appended to `/boot/firmware/config.txt`: Bluetooth stays on, I2C, DS3231 |
 | `config/cmdline.txt` | Replaces `cmdline.txt`: no serial console, overlay root, `eth0`/`wlan0` names |
 | `config/fstab` | Appended to `/etc/fstab`: the data partition |
 | `files/` | Copied to `/` in the image (units, NetworkManager, polkit, nftables, guard, wrappers) |
@@ -35,15 +35,54 @@ hardware.
 
 ## What the image contains
 
-- **Boot** (`config/config.txt`, `config/cmdline.txt`): `enable_uart=1` and
-  `dtoverlay=disable-bt` give the printer the PL011 UART on GPIO14/15
-  (`/dev/serial0` is `ttyAMA0`); the serial console is removed from the kernel
-  command line and the getty units for `ttyAMA0` and `ttyS0` are masked.
+- **Boot** (`config/config.txt`, `config/cmdline.txt`): no `enable_uart` and
+  no `disable-bt` overlay, so the on-board Bluetooth controller keeps the PL011
+  UART (`ttyAMA0`) and the GPIO14/15 UART stays unused; the serial console is
+  removed from the kernel command line and the getty units for `ttyAMA0` and
+  `ttyS0` are masked.
   `dtparam=i2c_arm=on` and `dtoverlay=i2c-rtc,ds3231` bring up the RTC with
   the kernel driver (`/dev/rtc0`). No PWM overlay: the LED ring on GPIO18 is
   driven by gpiozero with lgpio; `dtparam=audio=off` keeps the on-board PWM
   audio away from that pin. `net.ifnames=0` keeps the names `eth0` and `wlan0`
   that the firewall and `network/manager.py` assume.
+- **Bluetooth** (the receipt printer). `bluez` and `pi-bluetooth` (which brings
+  up the on-board controller and depends on its firmware) are installed and
+  `bluetooth.service` is enabled; `bluetoothd` powers the controller itself
+  (`AutoEnable=true` in Bookworm). `tip-bluetooth-on.service` runs
+  `privileged-action bluetooth-on` at every boot before the application: it
+  waits up to 10 s for the controller, runs `rfkill unblock bluetooth` (the
+  rfkill state lives in RAM on this image) and `bluetoothctl power on`. The
+  application prints over a plain RFCOMM socket to the printer's address
+  (`AF_BLUETOOTH` in the unit's `RestrictAddressFamilies`), without `rfcomm
+  bind`, a device node or `bluetoothd`. The web interface's printer search and
+  trust step run `bluetoothctl` as `tip`, which `bluetoothd`'s D-Bus policy
+  admits through the group `bluetooth`. `bluetoothd` keeps its device list,
+  and with it a trust, in `/var/lib/bluetooth` in the RAM overlay: it is gone
+  after a reboot. Printing does not depend on it. The application therefore
+  trusts the configured printer again after every start, once `bluetoothctl
+  show` reports the controller powered, and after every change of the
+  address: `trust`, and if `bluetoothd` does not know the device yet, a search
+  and `trust` again. A failure is logged and shown on the status page and
+  retried after 60 s, doubling up to 5 minutes. `/var/lib/bluetooth` is not
+  moved to `/data`: that partition is read-only outside short write windows
+  (power-loss safety), while `bluetoothd` writes its cache and keys whenever it
+  likes.
+- **Printer address on the boot partition.** A new device has no printer
+  address and so cannot print the credentials receipt of its access point,
+  which is the only way into the web interface. The image therefore ships
+  `/boot/firmware/track-id-printer.txt` (from `files/boot/firmware/`), with
+  every line commented out. Anyone can edit it on the FAT partition of the
+  microSD card from any computer before the first start:
+  `printer_bluetooth_address=AA:BB:CC:DD:EE:FF` and optionally
+  `printer_bluetooth_channel=1`. The unit passes `--boot-file` with that path;
+  at start the service copies the address (and a valid channel) into the
+  settings while they have no address, and saves them like the other
+  first-start values. Invalid lines are logged and ignored. The partition is
+  mounted read-only (`defaults,ro`, vfat files readable by everyone), and
+  `ProtectSystem=strict` keeps it readable for the service; it is mounted by
+  `local-fs.target`, long before the service starts. Once the web interface
+  has an address, the file is ignored; clearing the address there makes the
+  file count again at the next start.
 - **Read-only root.** The stock Raspberry Pi OS mechanism is the `overlayroot`
   package plus `overlayroot=tmpfs` on the command line (this is what
   `raspi-config nonint enable_overlayfs` does in Bookworm; the interactive
@@ -81,9 +120,11 @@ hardware.
   only declares and deletes the table (so a reload replaces it) and includes the
   generated file. `tests/test_image_firewall.py` checks that the generated files
   equal the Python output.
-  An `output` chain (policy accept) drops, on `eth0` only, every packet to UDP
-  destination ports 50000-50002, 123 and 5353 and every packet from UDP source
-  port 67, as a second line of defence for the invariants (architecture,
+  An `output` chain (policy accept) accepts, on `eth0`, only the announcer's
+  broadcasts to 255.255.255.255, UDP port 50000, with the exact lengths of the
+  claim and keep-alive packets, and then drops, on `eth0` only, every packet to
+  UDP destination ports 50000-50002, 123 and 5353 and every packet from UDP
+  source port 67, as a second line of defence for the invariants (architecture,
   "Invariants"). This is also what keeps `systemd-timesyncd` (part of the image,
   needed for NTP on a known Wi-Fi network) off the DJ network: its NTP requests
   on Ethernet are dropped. A DNS lookup of the time server's name could still
@@ -93,7 +134,7 @@ hardware.
   checks both). **UNTESTED (M5):** that `nft -c` accepts the ruleset (CI checks
   this) and that nothing the data path needs is caught by the drops.
 - **Service.** `track-id-printer.service` runs
-  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
+  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets --boot-file /boot/firmware/track-id-printer.txt`
   as user `tip`. `--remount-data`, `--set-host-name` and `--updates` switch on the
   parts that need the privileged actions below; without them (a development
   machine) the service never touches the system. The process exits with code 75
@@ -115,7 +156,7 @@ hardware.
   application starts) and `tip-boot-guard-watch.service` (waits for
   `/run/track-id-printer/healthy`). Tests: `tests/test_image_boot_guard.py`.
 - **Removed or off:** SSH, first-boot root resize, swap, `nfs-common`,
-  `pi-bluetooth`, `triggerhappy`, apt and fstrim timers. The build user is
+  `triggerhappy`, apt and fstrim timers. The build user is
   locked; there is no login at all.
 
 ### Ethernet and link-local
@@ -137,17 +178,21 @@ lease; that is not part of this image.
 
 ### Privileges
 
-The service runs as `tip` (groups `gpio`, `dialout`, `i2c`), not as root, with
+The service runs as `tip` (groups `gpio`, `i2c`, `bluetooth`), not as root, with
 `NoNewPrivileges=yes` and these capabilities only:
 
-- `CAP_NET_RAW`: `SO_BINDTODEVICE` to bind the receive-only UDP sockets to
-  `eth0`. Without it the service falls back to an unbound socket and logs a
-  warning.
+- `CAP_NET_RAW`: `SO_BINDTODEVICE` to bind the receive-only UDP sockets and
+  the announcer's broadcast socket to `eth0`. Without it the listener falls
+  back to an unbound socket and logs a warning; the announcer still binds to
+  the address of `eth0`, so its broadcasts leave there.
 - `CAP_NET_BIND_SERVICE`: the web interface listens on port 80 on Wi-Fi
   (`ACCESS_POINT_ADDRESS` is printed without a port). Remove it and change
   `web_port` in `network/firewall.py` if the port ever moves above 1023.
 
-Binding UDP ports 50000 and above needs nothing.
+Binding UDP ports 50000 and above needs nothing, and neither does an RFCOMM
+connection to the printer. The group `bluetooth` lets `tip` talk to
+`bluetoothd` over D-Bus (search for devices, trust one); it grants no
+capability and no device node.
 
 Three things need more than that, and all three go through **polkit**, not
 sudo:
@@ -165,7 +210,9 @@ names and two with one argument (checked by polkit by regular expression and
 again by the script), has a capability bound of `CAP_SYS_ADMIN`, `CAP_SYS_TIME`
 and `CAP_NET_ADMIN`, and takes no arguments except the two-letter country and a
 host name label (lower case, 1 to 63 characters of `a-z`, `0-9` and `-`, not
-starting or ending with `-`; RFC 1123). The service finds
+starting or ending with `-`; RFC 1123). The script also knows `bluetooth-on`,
+which only `tip-bluetooth-on.service` runs at boot; polkit does not let `tip`
+start it. The service finds
 `hwclock` and `iw` through wrappers first on its `PATH`
 (`files/usr/local/lib/track-id-printer/bin`), so `rtc.py` and `manager.py` need
 no change: the wrappers accept exactly the calls those modules make and pass
@@ -361,8 +408,18 @@ above; none of these behaviours has been observed.
 - That the Raspberry Pi kernel and initramfs honour `overlayroot=tmpfs:recurse=0`
   with `auto_initramfs=1`, that the initramfs gets the overlayroot hooks during
   the build, and that `/data` is mounted normally (not as overlay) afterwards.
-- UART: `/dev/serial0` is `ttyAMA0` at 9600 baud with Bluetooth disabled; no
-  serial console is started.
+- Bluetooth: the controller comes up on `ttyAMA0` (through `pi-bluetooth` or the
+  kernel), `tip-bluetooth-on.service` finds it within 10 s and it is powered and
+  unblocked before the application starts; no serial console is started on
+  `ttyAMA0`. The RFCOMM socket works from inside the unit's sandbox
+  (`AF_BLUETOOTH`, `ProtectKernelModules`: the kernel loads `rfcomm` on the
+  first socket); `bluetoothctl --timeout 8 scan on`, `devices` and `trust`
+  work as `tip` through the group `bluetooth` and print the lines the parser
+  in `printer/bluetooth_setup.py` expects; `bluetoothctl show` prints
+  `Powered: yes` once the controller is on. Whether the reference printer needs
+  the trust at all, whether it shows up in a search while it is idle (the
+  renewal after a reboot needs that), and how a search affects a print or a
+  probe running at the same time, is checked in M2.
 - RTC: the DS3231 appears as `/dev/rtc0` (I2C address 0x68); `tip-rtc-load.service`
   sets the clock; `hwclock --systohc` works through the polkit path.
 - Ethernet profile: link-local with and without DHCP (see above); interface name
@@ -378,8 +435,8 @@ above; none of these behaviours has been observed.
 - polkit rules: the five NetworkManager actions are sufficient for every `nmcli`
   call in `manager.py` (in particular activating the shared access point), and
   the rule file is loaded for a process outside a login session.
-- The unit's sandbox with GPIO and serial access: `DeviceAllow` nodes
-  (`/dev/gpiochip0`, `/dev/ttyAMA0`), `SystemCallFilter=~@privileged`,
+- The unit's sandbox with GPIO access: `DeviceAllow` node
+  (`/dev/gpiochip0`), `SystemCallFilter=~@privileged`,
   `lgpio` working directory, `ProtectClock`; `RestrictAddressFamilies` without
   `AF_INET6` (the web server must bind IPv4 only).
 - Remounting `/data` read-write from the host namespace while the service runs
@@ -387,6 +444,10 @@ above; none of these behaviours has been observed.
 - The web interface on the device: waitress binding the client address of `wlan0`
   and `10.42.0.1` (with `CAP_NET_BIND_SERVICE`, IPv4 only), the rebind after a DHCP
   renewal, and reachability from a phone on both networks.
+- The boot partition file: pi-gen's export step copies
+  `/boot/firmware/track-id-printer.txt` to the FAT partition, the service
+  reads it there, and a file saved by common editors on Windows and macOS
+  (byte order mark, CRLF line ends) is accepted.
 - The privileged actions through polkit: `hostnamectl set-hostname` (and
   `avahi-daemon` announcing the new name after the restart), `systemctl reboot`
   from `tip-action@reboot.service`, `nmcli connection add/delete` for the

@@ -580,6 +580,8 @@ def test_preview_is_a_png_of_the_paper_width_and_not_cached(tmp_path: Path) -> N
 def test_preview_follows_the_paper_width_of_the_printer(tmp_path: Path) -> None:
     env = make_logged_in(tmp_path)
     form = {
+        "transport": "bluetooth",
+        "bluetooth_channel": "1",
         "paper_width_mm": "80",
         "serial_speed_baud": "9600",
         "feed_lines": "4",

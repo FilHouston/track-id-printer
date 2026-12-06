@@ -98,5 +98,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the reference build can be tested on available hardware (ADR 0018,
   supersedes ADR 0004). Bill of materials, wiring, build guide and the
   enclosure's electronics compartment updated.
+- Printing: receipts go to the printer over Bluetooth Classic SPP (RFCOMM),
+  with a fresh connection per receipt, one retry and a reachability check
+  every 20 seconds; the LED ring only breathes while the printer is
+  reachable. The printer is chosen in the web interface; its USB cable only
+  charges it. New settings `printer.transport`, `printer.bluetooth_address`
+  and `printer.bluetooth_channel` (settings schema 2). The image switches
+  Bluetooth on and no longer reserves the UART (ADR 0019).
+- Pro DJ Link: the device announces itself with a virtual device number from
+  7 to 15 (claim, then one keep-alive every 1.5 seconds, broadcast through
+  Ethernet only) instead of only listening, and goes silent on a collision.
+  The status page shows the number; the Ethernet firewall lets exactly these
+  broadcasts out (ADR 0020, supersedes ADR 0005).
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

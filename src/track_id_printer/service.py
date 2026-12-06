@@ -16,9 +16,12 @@ seconds (ADR 0015: 30 s) without an unhandled error, the service calls
 ``report_healthy()`` exactly once. The default does nothing; on the device the
 CLI passes the boot guard's signal (``--health-dir``).
 
-The service never sends anything on the Pro DJ Link ports: the only sockets it
-opens for them belong to :class:`~track_id_printer.prodj.listener.ProDjListener`,
-which cannot send; the NFS client talks to the players' own NFS ports.
+On the Pro DJ Link ports the service receives through
+:class:`~track_id_printer.prodj.listener.ProDjListener`, which cannot send, and
+sends only through :class:`~track_id_printer.prodj.announcer.Announcer`: the
+join sequence and keep-alives of a virtual device number, as broadcasts to port
+50000, and only when an Ethernet interface is given. The NFS client talks to
+the players' own NFS ports.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ import asyncio
 import contextlib
 import enum
 import logging
+import math
 import queue
 import signal
 import threading
@@ -34,7 +38,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
@@ -75,15 +79,32 @@ from track_id_printer.network.wifi import (
     WifiState,
     WifiStateMachine,
 )
-from track_id_printer.printer import PngPrinter, ReceiptPrinter, SerialPrinter
+from track_id_printer.printer import (
+    BluetoothPrinter,
+    PngPrinter,
+    ProbedPrinter,
+    ReceiptPrinter,
+    SerialPrinter,
+    UnconfiguredPrinter,
+)
+from track_id_printer.printer.bluetooth_setup import (
+    BluetoothctlSetup,
+    BluetoothDevice,
+    BluetoothSetup,
+    BluetoothSetupError,
+    FakeBluetoothSetup,
+    TrustRenewal,
+)
 from track_id_printer.printer.escpos import PrintDensity
 from track_id_printer.printer.serial_printer import DEFAULT_PORT, FlowControl
 from track_id_printer.privileged import DataPartition, PrivilegedActions
+from track_id_printer.prodj.announcer import Announcer
 from track_id_printer.prodj.listener import ListenerPorts, ProDjListener
 from track_id_printer.prodj.packets import KeepAlive, Packet
 from track_id_printer.selection import select_tracks
 from track_id_printer.settings import (
     LoadStatus,
+    PrinterTransport,
     Settings,
     SettingsStore,
     SettingsValidationError,
@@ -93,6 +114,7 @@ from track_id_printer.settings import (
     to_receipt_layout,
     to_selection_settings,
 )
+from track_id_printer.settings.boot_file import apply_boot_file
 from track_id_printer.sources import (
     ExportPdbFetcher,
     MetadataFetcher,
@@ -101,6 +123,7 @@ from track_id_printer.sources import (
 )
 from track_id_printer.sources.prodj_pdb import DeliverFunction, FetchResult, MediumKey
 from track_id_printer.status import (
+    AnnouncerStatus,
     DeckStatus,
     MediaReadState,
     MediaStatus,
@@ -162,6 +185,21 @@ RATE_WINDOW_S: Final = 60.0
 RECENT_PRINTS: Final = 10
 """How many finished print jobs the status keeps."""
 
+PROBE_INTERVAL_S: Final = 20.0
+"""How often the reachability of an idle printer is checked (connect and close at once).
+
+Often enough that a printer that was switched on is ready again within about 20
+seconds, rare enough not to keep the 2.4 GHz band busy, which Bluetooth shares
+with the Wi-Fi access point.
+"""
+
+PROBE_RETRY_S: Final = 5.0
+"""After a printer that was reachable fails a check, the next check follows this soon.
+
+A single radio drop-out darkens the LED ring only for these few seconds; once
+the printer is known to be unreachable, :data:`PROBE_INTERVAL_S` applies again.
+"""
+
 PLAYER_TIMEOUT_S: Final = 10.0
 """A device that has not announced itself for this long is no longer listed."""
 
@@ -173,8 +211,10 @@ _DEFAULT_HEATING_INTERVAL: Final = 2
 class PrinterKind(enum.Enum):
     """Which printer back end to use."""
 
-    SERIAL = "serial"
+    SETTINGS = "settings"
+    """The printer of the settings (Bluetooth or serial)."""
     PNG = "png"
+    """PNG files, for the simulation and development."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,13 +225,17 @@ class ServiceOptions:
     assets_dir: Path | None = None
     """``None``: the ``assets`` directory next to the settings file."""
     printer: PrinterKind | None = None
-    """``None``: PNG with fake hardware, serial otherwise."""
+    """``None``: PNG with fake hardware, the printer of the settings otherwise."""
     png_dir: Path = Path("receipts")
     serial_port: str = DEFAULT_PORT
+    """The port of the serial transport."""
     fake_hardware: bool = False
     wifi: bool = True
     interface: str | None = None
-    """Network interface of the DJ network; the listener binds to it when running as root."""
+    """Network interface of the DJ network; the listener binds to it when running as root.
+
+    Only with an interface does the device announce itself there (see ``prodj/announcer.py``).
+    """
     remount_data: bool = False
     """Remount ``/data`` read-write around every write (the device; see ``privileged.py``)."""
     set_host_name: bool = False
@@ -206,6 +250,8 @@ class ServiceOptions:
     """Public keys that verify update bundles (read-only part of the image)."""
     update_root: Path = DEFAULT_ROOT
     """The data partition that holds the releases."""
+    boot_file: Path | None = None
+    """Text file with the printer address for a new device (``settings/boot_file.py``)."""
 
     @property
     def web_port_number(self) -> int:
@@ -219,7 +265,7 @@ class ServiceOptions:
         """The back end after applying the default."""
         if self.printer is not None:
             return self.printer
-        return PrinterKind.PNG if self.fake_hardware else PrinterKind.SERIAL
+        return PrinterKind.PNG if self.fake_hardware else PrinterKind.SETTINGS
 
 
 @dataclass(slots=True)
@@ -270,22 +316,41 @@ class PrintWorker:
 
     Implements :class:`~track_id_printer.printer.ReceiptPrinter`, but returns a
     future immediately, so the controller (and with it the main loop) never
-    waits for the serial port.
+    waits for the printer.
+
+    For a printer that can be probed (:class:`~track_id_printer.printer.ProbedPrinter`)
+    it also keeps the printer's reachability: :meth:`probe_if_due` queues a
+    probe on the same thread while no receipt is waiting, so a probe and a
+    print never compete for the printer's channel. Every print counts as a
+    probe as well. The printer is :attr:`ready` only while the last connection
+    succeeded; before the first one it is not.
     """
 
-    def __init__(self, printer: ReceiptPrinter, wall_clock: Callable[[], datetime]) -> None:
-        """Wrap ``printer``; the thread starts with the first job."""
+    def __init__(
+        self,
+        printer: ReceiptPrinter,
+        wall_clock: Callable[[], datetime],
+        *,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """Wrap ``printer``; the thread starts with the first job or probe."""
         self._printer = printer
         self._wall_clock = wall_clock
+        self._clock = clock
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="printer")
         self._lock = threading.Lock()
         self._pending = 0
         self._last: PrintStatus | None = None
         self._recent: deque[PrintStatus] = deque(maxlen=RECENT_PRINTS)
+        self._probing = False
+        self._next_probe = -math.inf
+        self._reachable: bool | None = None
+        self._reachability_at: datetime | None = None
+        self._reachability_detail = ""
 
     @property
     def busy(self) -> bool:
-        """Whether a job is queued or running."""
+        """Whether a job is queued or running (a probe does not count)."""
         with self._lock:
             return self._pending > 0
 
@@ -301,6 +366,35 @@ class PrintWorker:
         with self._lock:
             return tuple(reversed(self._recent))
 
+    @property
+    def checked(self) -> bool:
+        """Whether the printer's reachability is checked (it can be probed)."""
+        with self._lock:
+            return isinstance(self._printer, ProbedPrinter)
+
+    @property
+    def ready(self) -> bool:
+        """Whether a press may print: the last connection succeeded, or nothing is checked."""
+        with self._lock:
+            return not isinstance(self._printer, ProbedPrinter) or self._reachable is True
+
+    def printer_status(self, backend: str) -> PrinterStatus:
+        """Return the status of the printer for ``backend`` (the name shown)."""
+        with self._lock:
+            printer = self._printer
+            probed = isinstance(printer, ProbedPrinter)
+            return PrinterStatus(
+                backend=backend,
+                busy=self._pending > 0,
+                last=self._last,
+                target=printer.target if isinstance(printer, ProbedPrinter) else "",
+                checked=probed,
+                reachable=self._reachable if probed else None,
+                reachability_at=self._reachability_at if probed else None,
+                reachability_detail=self._reachability_detail if probed else "",
+                ready=not probed or self._reachable is True,
+            )
+
     def print_receipt(self, image: Image.Image) -> Future[PrintStatus]:
         """Queue the receipt; the future yields the outcome and never raises."""
         with self._lock:
@@ -312,10 +406,38 @@ class PrintWorker:
                 self._pending -= 1
             raise
 
+    def probe_if_due(self, now: float) -> bool:
+        """Queue a reachability probe if one is due and no receipt is waiting; return whether."""
+        with self._lock:
+            printer = self._printer
+            if (
+                not isinstance(printer, ProbedPrinter)
+                or self._probing
+                or self._pending
+                or now < self._next_probe
+            ):
+                return False
+            self._probing = True
+        try:
+            self._executor.submit(self._probe, printer)
+        except RuntimeError:  # shut down
+            with self._lock:
+                self._probing = False
+            return False
+        return True
+
     def replace_printer(self, printer: ReceiptPrinter) -> None:
-        """Use ``printer`` from the next job on (new printer settings); a running job finishes."""
+        """Use ``printer`` from the next job on (new printer settings); a running job finishes.
+
+        The reachability starts over: unknown until the new printer is probed,
+        which is due at once.
+        """
         with self._lock:
             self._printer = printer
+            self._reachable = None
+            self._reachability_at = None
+            self._reachability_detail = ""
+            self._next_probe = -math.inf
 
     def close(self) -> None:
         """Drop queued jobs; a running one ends on its own."""
@@ -324,17 +446,55 @@ class PrintWorker:
     def _run(self, image: Image.Image) -> PrintStatus:
         with self._lock:
             printer = self._printer
+        connected: bool | None = None
         try:
             result = printer.print_receipt(image)
             outcome = PrintStatus(True, self._wall_clock(), str(result))
+            connected = True
         except Exception as error:  # A broken printer must not stop the service.
             _LOGGER.exception("printing failed")
             outcome = PrintStatus(False, self._wall_clock(), f"{type(error).__name__}: {error}")
+            if isinstance(error, OSError):
+                connected = False  # the printer could not be reached or the link broke
         with self._lock:
             self._pending -= 1
             self._last = outcome
             self._recent.append(outcome)
+        if connected is not None:
+            self._note_reachability(printer, connected, "" if connected else outcome.detail)
         return outcome
+
+    def _probe(self, printer: ProbedPrinter) -> None:
+        detail = ""
+        try:
+            printer.probe()
+        except OSError as error:
+            detail = f"{type(error).__name__}: {error}"
+        except Exception as error:  # A broken probe must not stop the printer thread.
+            _LOGGER.exception("probing the printer failed")
+            detail = f"{type(error).__name__}: {error}"
+        finally:
+            with self._lock:
+                self._probing = False
+        self._note_reachability(printer, not detail, detail)
+
+    def _note_reachability(self, printer: ReceiptPrinter, reachable: bool, detail: str) -> None:
+        """Record the outcome of a connection to ``printer`` (a probe or a print)."""
+        with self._lock:
+            if printer is not self._printer or not isinstance(printer, ProbedPrinter):
+                return  # replaced meanwhile, or nothing to check
+            before = self._reachable
+            self._reachable = reachable
+            self._reachability_at = self._wall_clock()
+            self._reachability_detail = detail
+            fresh_failure = not reachable and before is not False
+            delay = PROBE_RETRY_S if fresh_failure else PROBE_INTERVAL_S
+            self._next_probe = self._clock() + delay
+        # Only the change goes to the journal, not every probe.
+        if reachable and before is not True:
+            _LOGGER.info("printer reachable: %s", printer.target)
+        elif not reachable and before is not False:
+            _LOGGER.warning("printer not reachable: %s (%s)", printer.target, detail)
 
 
 class RateLimiter:
@@ -430,6 +590,14 @@ def _noop() -> None:
     return None
 
 
+AnnouncerFactory = Callable[[str, Callable[[], float]], Announcer]
+"""Builds the announcer for an interface name and the service clock."""
+
+
+def _create_announcer(interface: str, clock: Callable[[], float]) -> Announcer:
+    return Announcer(interface, clock=clock)
+
+
 def _set_realtime_clock(moment: datetime) -> None:
     time.clock_settime(time.CLOCK_REALTIME, moment.timestamp())
 
@@ -471,6 +639,8 @@ class DeviceService:
         healthy_after_s: float = HEALTHY_RUN_S,
         set_system_clock: Callable[[datetime], None] = _set_realtime_clock,
         privileged: PrivilegedActions | None = None,
+        announcer_factory: AnnouncerFactory = _create_announcer,
+        bluetooth_setup: BluetoothSetup | None = None,
     ) -> None:
         """Create the service; nothing is opened until :meth:`start` (or :meth:`run`)."""
         self._options = options
@@ -487,6 +657,12 @@ class DeviceService:
         self._healthy_after_s = healthy_after_s
         self._healthy_due: float | None = None
         self._set_system_clock = set_system_clock
+        self._announcer_factory = announcer_factory
+        self._bluetooth_setup = bluetooth_setup or (
+            FakeBluetoothSetup() if options.fake_hardware else BluetoothctlSetup()
+        )
+        self._bluetooth_lock = threading.Lock()
+        self._trust = TrustRenewal(self._bluetooth_setup, self._bluetooth_lock, clock=clock)
 
         self._started = False
         self._shut_down = False
@@ -517,6 +693,7 @@ class DeviceService:
         self._print_worker: PrintWorker | None = None
         self._limiter: RateLimiter | None = None
         self._listener: ProDjListener | None = None
+        self._announcer: Announcer | None = None
         self._wifi_manager: WifiManager | None = None
         self._wifi: WifiStateMachine | None = None
         self._wifi_config: WifiConfig | None = None
@@ -591,7 +768,10 @@ class DeviceService:
         self._limiter = RateLimiter(behaviour.rate_limit_per_minute)
 
         self._layout = to_receipt_layout(settings, self.store.assets_dir)
-        self._print_worker = PrintWorker(self._build_printer(settings), wall_clock)
+        self._print_worker = PrintWorker(
+            self._build_printer(settings), wall_clock, clock=self._clock
+        )
+        self._trust.want(self._trust_target(settings))
         self._fetch = _TrackingFetcher(self._fetcher_override or ExportPdbFetcher())
         self._source = ProDjLinkPdbSource(self._fetch)
         self._selection_settings = to_selection_settings(settings)
@@ -607,14 +787,23 @@ class DeviceService:
             tracklist_length=settings.tracklist.length,
         )
 
+        interface = self._options.interface
+        if interface is not None:
+            # Created before the listener, which hands it every packet.
+            self._announcer = self._announcer_factory(interface, self._clock)
         self._listener = ProDjListener(
             self._on_packet,
             ports=self._listener_ports,
-            interface=self._options.interface,
+            interface=interface,
             clock=self._clock,
         )
         self._listener.start()
         _LOGGER.info("listening on UDP ports %s", self._listener.bound_ports)
+        if self._announcer is not None:
+            self._announcer.start()
+            _LOGGER.info("taking part in the DJ network on %s", interface)
+        else:
+            _LOGGER.info("no DJ network interface given; not taking part (players may stay silent)")
 
         self._healthy_due = now + self._healthy_after_s
 
@@ -635,6 +824,7 @@ class DeviceService:
         for problem in result.problems:
             _LOGGER.warning("settings problem: %s", problem)
         settings = provision_first_start(result.settings)
+        settings = self._apply_boot_file(settings)
         # Never overwrite a file that could not be read, and leave a migrated file
         # alone until the user saves, so that a rollback can still read it (ADR 0015).
         writable = result.status in (LoadStatus.LOADED, LoadStatus.DEFAULTS_NO_FILE)
@@ -645,6 +835,23 @@ class DeviceService:
             except (OSError, SettingsValidationError) as error:
                 _LOGGER.warning("cannot save the first-start values: %s", error)
         return settings
+
+    def _apply_boot_file(self, settings: Settings) -> Settings:
+        """Take the printer address from the boot partition while the settings have none."""
+        path = self._options.boot_file
+        if path is None:
+            return settings
+        updated, problems = apply_boot_file(settings, path)
+        for problem in problems:
+            _LOGGER.warning("%s: %s", path, problem)
+        if updated != settings:
+            _LOGGER.info(
+                "printer address %s (channel %d) taken from %s",
+                updated.printer.bluetooth_address,
+                updated.printer.bluetooth_channel,
+                path,
+            )
+        return updated
 
     def _load_rtc(self, rtc: RealTimeClock) -> None:
         try:
@@ -667,18 +874,62 @@ class DeviceService:
                 heating_time=printer.heating_time,
                 heating_interval=_DEFAULT_HEATING_INTERVAL,
             )
+        if printer.transport is PrinterTransport.SERIAL:
+            _LOGGER.info(
+                "printer: serial %s at %d baud",
+                self._options.serial_port,
+                printer.serial_speed_baud,
+            )
+            return SerialPrinter(
+                port=self._options.serial_port,
+                baud_rate=printer.serial_speed_baud,
+                flow_control=FlowControl.NONE,
+                paper_width_dots=printer.paper_width_dots,
+                density=density,
+                feed_lines=printer.feed_lines,
+                with_cut=printer.cutter,
+            )
+        if not printer.bluetooth_address:
+            _LOGGER.warning("printer: Bluetooth, but no printer address is set")
+            return UnconfiguredPrinter()
         _LOGGER.info(
-            "printer: serial %s at %d baud", self._options.serial_port, printer.serial_speed_baud
+            "printer: Bluetooth %s, channel %d",
+            printer.bluetooth_address,
+            printer.bluetooth_channel,
         )
-        return SerialPrinter(
-            port=self._options.serial_port,
-            baud_rate=printer.serial_speed_baud,
-            flow_control=FlowControl.NONE,
+        return BluetoothPrinter(
+            printer.bluetooth_address,
+            channel=printer.bluetooth_channel,
             paper_width_dots=printer.paper_width_dots,
             density=density,
             feed_lines=printer.feed_lines,
             with_cut=printer.cutter,
         )
+
+    def _trust_target(self, settings: Settings) -> str:
+        """Return the printer address to keep trusted in ``bluetoothd``, or empty for none."""
+        printer = settings.printer
+        if (
+            self._options.printer_kind is not PrinterKind.SETTINGS
+            or printer.transport is not PrinterTransport.BLUETOOTH
+        ):
+            return ""
+        return printer.bluetooth_address
+
+    def _tick_trust(self, now: float) -> None:
+        """Start a due renewal of the printer's trust on the system thread."""
+        if self._system_executor is None:
+            return
+        address = self._trust.due(now)
+        if address is not None:
+            with contextlib.suppress(RuntimeError):  # shut down
+                self._system_executor.submit(self._trust.run, address)
+
+    def _printer_backend(self) -> str:
+        """Return the name of the back end for the status: ``png`` or the transport."""
+        if self._options.printer_kind is PrinterKind.PNG:
+            return PrinterKind.PNG.value
+        return self.settings.printer.transport.value
 
     @staticmethod
     def _wifi_config_from(settings: Settings) -> WifiConfig:
@@ -766,6 +1017,8 @@ class DeviceService:
         self._shut_down = True
         if self._web is not None:
             self._web.close()
+        if self._announcer is not None:
+            self._announcer.stop()
         if self._listener is not None:
             self._listener.stop()
         if self._fetch is not None:
@@ -809,6 +1062,9 @@ class DeviceService:
             except Exception:
                 _LOGGER.exception("handling %s failed", gesture.value)
         controller.observe(now)
+        assert self._print_worker  # noqa: S101
+        self._print_worker.probe_if_due(now)
+        self._tick_trust(now)
         self._tick_wifi(now)
         self._tick_led(now)
         if (
@@ -850,6 +1106,10 @@ class DeviceService:
         if self._print_worker.busy:
             _LOGGER.info("press ignored: the printer is still printing")
             return
+        if not self._print_worker.ready:
+            # The LED ring is dark in this state; a print would only fail.
+            _LOGGER.info("press ignored: the printer is not reachable")
+            return
         if not self._limiter.allow(now):
             _LOGGER.info("press ignored: rate limit reached")
             return
@@ -871,14 +1131,14 @@ class DeviceService:
         assert self._controller and self._limiter and self._print_worker and self._ring  # noqa: S101
         wifi_state = self._wifi.state if self._wifi is not None else None
         self._ring.pattern = choose_pattern(
-            printable=bool(self._controller.selection(now).tracks),
+            printable=bool(self._controller.selection(now).tracks) and self._print_worker.ready,
             cooldown=(
                 self._controller.cooldown_running(now)
                 or self._print_worker.busy
                 or not self._limiter.allow(now)
             ),
             access_point_open=wifi_state is WifiState.ACCESS_POINT,
-            paper_out=False,  # The serial printer has no paper sensor.
+            paper_out=False,  # Neither printer back end can read a paper sensor.
         )
         self._ring.update(now)
 
@@ -1140,6 +1400,7 @@ class DeviceService:
         self._zone = _zone(settings.system.time_zone)
         if old is None or settings.printer != old.printer:
             self._print_worker.replace_printer(self._build_printer(settings))
+        self._trust.want(self._trust_target(settings))
         self._apply_network_settings(settings, old)
         _LOGGER.info("settings applied")
 
@@ -1227,15 +1488,34 @@ class DeviceService:
             rate_limited=not self._limiter.allow(now),
             media=self._fetch.media(),
             media_paused=self._fetch.loading,
-            printer=PrinterStatus(
-                backend=self._options.printer_kind.value,
-                busy=self._print_worker.busy,
-                last=self._print_worker.last,
-            ),
+            printer=self._printer_status(),
             wifi=self._wifi_status(now),
             healthy_reported=self._healthy_reported,
             players=self._players(now),
             recent_prints=self._print_worker.recent,
+            announcer=self._announcer_status(),
+        )
+
+    def _announcer_status(self) -> AnnouncerStatus | None:
+        if self._announcer is None:
+            return None
+        snapshot = self._announcer.snapshot()
+        return AnnouncerStatus(
+            state=snapshot.state.value,
+            device_number=snapshot.device_number,
+            address=str(snapshot.address) if snapshot.address is not None else None,
+            collisions=snapshot.collisions,
+            last_collision_number=snapshot.last_collision_number,
+            last_error=snapshot.last_error,
+        )
+
+    def _printer_status(self) -> PrinterStatus:
+        assert self._print_worker  # noqa: S101
+        trust, detail = self._trust.state
+        return replace(
+            self._print_worker.printer_status(self._printer_backend()),
+            trust=trust.value,
+            trust_detail=detail,
         )
 
     def _wifi_status(self, now: float) -> WifiStatus:
@@ -1262,6 +1542,32 @@ class DeviceService:
             event_name=self.settings.receipt.active.event_name,
         )
         return self._print_worker.print_receipt(render_receipt(content, self._layout))
+
+    def scan_bluetooth(self) -> tuple[BluetoothDevice, ...]:
+        """Search for Bluetooth devices nearby; blocks for the search (a web request thread).
+
+        Raises :class:`BluetoothSetupError` if it fails or another search or
+        trust step is running.
+        """
+        if not self._bluetooth_lock.acquire(blocking=False):
+            raise BluetoothSetupError("another Bluetooth search is running; try again shortly")
+        try:
+            devices = self._bluetooth_setup.scan()
+        finally:
+            self._bluetooth_lock.release()
+        _LOGGER.info("Bluetooth search found %d device(s)", len(devices))
+        return devices
+
+    def trust_bluetooth(self, address: str) -> None:
+        """Trust the device ``address`` in ``bluetoothd``; raises :class:`BluetoothSetupError`."""
+        if not self._bluetooth_lock.acquire(blocking=False):
+            raise BluetoothSetupError("a Bluetooth search is running; try again shortly")
+        try:
+            self._bluetooth_setup.trust(address)
+        finally:
+            self._bluetooth_lock.release()
+        self._trust.note_trusted(address)
+        _LOGGER.info("Bluetooth device %s trusted", address)
 
     def set_clock(self, moment: datetime) -> bool:
         """Set the system clock to ``moment`` (timezone-aware) and store it in the RTC.
@@ -1291,6 +1597,9 @@ class DeviceService:
 
     def _on_packet(self, packet: Packet, now: float) -> None:
         assert self._source  # noqa: S101
+        announcer = self._announcer
+        if announcer is not None and announcer.observe(packet, now):
+            return  # The device's own keep-alive, looped back: not a device on the network.
         self._last_dj_packet = now
         if isinstance(packet, KeepAlive):
             device = PlayerStatus(

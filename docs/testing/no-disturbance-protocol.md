@@ -248,7 +248,7 @@ filter. Every check has an expected result.
 
 | # | Check | Filter (`tcpdump -r device.pcapng -n '<filter>'`) | Expected |
 | --- | --- | --- | --- |
-| 1 | Nothing sent on the Pro DJ Link ports | `ether src <DEVMAC> and udp and portrange 50000-50002` (Wireshark: `eth.src == <DEVMAC> && udp.port in {50000..50002}`) | No packets. If the device is configured to announce itself ([ADR 0005](../adr/0005-passive-network-participation.md)), only keep-alive packets on port 50000 with the fixed device number above the player range are allowed; none on 50001 and 50002. |
+| 1 | Only claim and keep-alive on the Pro DJ Link ports | `ether src <DEVMAC> and udp and portrange 50000-50002` (Wireshark: `eth.src == <DEVMAC> && udp.port in {50000..50002}`) | Only broadcasts to port 50000 ([ADR 0020](../adr/0020-announce-with-a-virtual-device-number.md)): after start or a collision twelve claim packets 300 ms apart, then one keep-alive every 1.5 s, always with a device number from 7 to 15. Nothing on 50001 and 50002. |
 | 2 | No DHCP server traffic | `ether src <DEVMAC> and udp src port 67` | No packets (no offers, no acknowledgements). |
 | 3 | DHCP client only | `ether src <DEVMAC> and udp src port 68 and dst port 67` | Only discover/request messages, if any. |
 | 4 | Link-local fallback only without DHCP | `ether src <DEVMAC> and arp` | Without a DHCP server: probes and announcements for an address in 169.254.0.0/16 only. |

@@ -7,7 +7,7 @@
 # --- application user: no login, no home, only the groups it needs -------------------
 getent group tip > /dev/null || groupadd --system tip
 if ! id tip > /dev/null 2>&1; then
-	useradd --system --gid tip --groups gpio,dialout,i2c \
+	useradd --system --gid tip --groups gpio,i2c,bluetooth \
 		--home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin tip
 fi
 
@@ -21,8 +21,7 @@ rm -f /etc/sudoers.d/010_pi-nopasswd
 # fake-hwclock: the time comes from the DS3231 (ADR 0008).
 # dphys-swapfile: a swap file would live in RAM.
 # nfs-common: media are read by the application's own NFS client, never mounted.
-# pi-bluetooth: Bluetooth is disabled (dtoverlay=disable-bt).
-for package in fake-hwclock dphys-swapfile nfs-common pi-bluetooth triggerhappy; do
+for package in fake-hwclock dphys-swapfile nfs-common triggerhappy; do
 	if dpkg -s "${package}" > /dev/null 2>&1; then
 		apt-get purge -y "${package}"
 	fi
@@ -38,6 +37,7 @@ done
 systemctl mask serial-getty@ttyAMA0.service serial-getty@ttyS0.service
 
 systemctl enable nftables.service NetworkManager.service avahi-daemon.service \
+	bluetooth.service tip-bluetooth-on.service \
 	tip-boot-guard.service tip-boot-guard-watch.service tip-rtc-load.service \
 	tip-wifi-off.service track-id-printer.service
 

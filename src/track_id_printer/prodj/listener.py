@@ -7,11 +7,11 @@
 (50002), parses every datagram with :mod:`track_id_printer.prodj.packets` and
 hands the packet together with a monotonic timestamp to a callback.
 
-The device never sends on these ports (ADR 0005, invariant 3). This is
-enforced by construction: the raw sockets are wrapped in
-:class:`ReceiveOnlySocket`, which has no way to send, and nothing in the
-public API returns a raw socket. The listener thread is the only code that
-reads from them.
+The listener never sends (invariant 3; the only sender on the Pro DJ Link
+ports is :mod:`track_id_printer.prodj.announcer`). This is enforced by
+construction: the raw sockets are wrapped in :class:`ReceiveOnlySocket`, which
+has no way to send, and nothing in the public API returns a raw socket. The
+listener thread is the only code that reads from them.
 
 Binding: with an interface name and root privileges the sockets are bound to
 that interface with ``SO_BINDTODEVICE`` so that nothing from Wi-Fi or other

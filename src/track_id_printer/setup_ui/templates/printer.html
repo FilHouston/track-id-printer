@@ -9,6 +9,13 @@
 <form method="post" action="{{ url_for('pages.printer_submit') }}">
   {{ csrf() }}
   <fieldset>
+    <legend>Connection</legend>
+    {{ select("transport", "Connection", [("bluetooth", "Bluetooth"), ("serial", "Serial port")], values, errors, hint="Bluetooth for the battery printer; its USB cable only charges it. The serial port needs a matching image setup.") }}
+    {{ field("bluetooth_address", "Bluetooth address", values, errors, hint="Like AA:BB:CC:DD:EE:FF. Easiest: search for the printer below.", autocomplete="off", spellcheck="false", maxlength="17") }}
+    {{ field("bluetooth_channel", "RFCOMM channel", values, errors, type="number", hint="1 to 30; almost always 1.", min="1", max="30", inputmode="numeric") }}
+    {{ select("serial_speed_baud", "Serial speed (baud)", [(9600, "9600"), (19200, "19200"), (38400, "38400"), (115200, "115200")], values, errors, hint="Serial port only. Must match the printer's own setting.") }}
+  </fieldset>
+  <fieldset>
     <legend>Paper</legend>
     {{ select("paper_width_mm", "Paper width", [(58, "58 mm (384 dots)"), (80, "80 mm (576 dots)")], values, errors) }}
     {{ field("feed_lines", "Paper feed at the end (lines)", values, errors, type="number", hint="0 to 10.", min="0", max="10", inputmode="numeric") }}
@@ -21,14 +28,44 @@
     {{ field("heating_time", "Heating time", values, errors, type="number", hint="3 to 255.", min="3", max="255", inputmode="numeric") }}
     {{ field("heating_dots", "Heating dots", values, errors, type="number", hint="1 to 255.", min="1", max="255", inputmode="numeric") }}
   </fieldset>
-  <fieldset>
-    <legend>Connection</legend>
-    {{ select("serial_speed_baud", "Serial speed (baud)", [(9600, "9600"), (19200, "19200"), (38400, "38400"), (115200, "115200")], values, errors, hint="Must match the printer's own setting.") }}
-  </fieldset>
   <button type="submit">Save</button>
 </form>
+
+<h2>Find the Bluetooth printer</h2>
+<p>Switch the printer on, keep it close to the device and make sure no phone is connected to it, then search. The search takes about ten seconds. Choosing a device saves its address and trusts it.</p>
+<form method="post" action="{{ url_for('pages.bluetooth_search') }}">
+  {{ csrf() }}
+  <button type="submit" class="secondary">Search for Bluetooth devices</button>
+</form>
+{% if devices is not none %}
+  {% if devices %}
+  <table>
+    <thead><tr><th scope="col">Name</th><th scope="col">Address</th><th scope="col">Printer</th></tr></thead>
+    <tbody>
+    {% for device in devices %}
+      <tr>
+        <td>{% if device.name %}{{ device.name }}{% else %}<span class="muted">no name</span>{% endif %}</td>
+        <td>{{ device.address }}</td>
+        <td>
+          {% if device.address == current_address %}<span class="muted">in use</span>{% else %}
+          <form method="post" action="{{ url_for('pages.bluetooth_use') }}" class="inline">
+            {{ csrf() }}
+            <input type="hidden" name="address" value="{{ device.address }}">
+            <button type="submit" class="secondary">Use this printer</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="notice">No Bluetooth device found. Is the printer switched on, close by and not connected to another device?</p>
+  {% endif %}
+{% endif %}
+
 <h2>Test print</h2>
-<p>Prints a test pattern with the saved settings.</p>
+<p>Prints a test pattern with the saved settings. Whether the printer is reachable is shown on the <a href="{{ url_for('status_page.page') }}">status page</a>.</p>
 <form method="post" action="{{ url_for('pages.test_print') }}">
   {{ csrf() }}
   <button type="submit" class="secondary">Test print</button>

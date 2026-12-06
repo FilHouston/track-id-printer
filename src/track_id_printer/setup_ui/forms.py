@@ -18,6 +18,7 @@ from typing import Final
 
 from track_id_printer.settings import (
     BreathingSpeed,
+    PrinterTransport,
     Settings,
     SettingsIssue,
     WifiNetwork,
@@ -179,6 +180,9 @@ def apply_behaviour(current: Settings, data: Mapping[str, str]) -> FormResult:
 # ---------------------------------------------------------------------------
 
 PRINTER_FIELDS: Final = (
+    "transport",
+    "bluetooth_address",
+    "bluetooth_channel",
     "paper_width_mm",
     "heating_time",
     "heating_dots",
@@ -193,6 +197,9 @@ def printer_values(settings: Settings) -> dict[str, str]:
     """Form values for the printer page."""
     p = settings.printer
     return {
+        "transport": p.transport.value,
+        "bluetooth_address": p.bluetooth_address,
+        "bluetooth_channel": str(p.bluetooth_channel),
         "paper_width_mm": str(p.paper_width_mm),
         "heating_time": "" if p.heating_time is None else str(p.heating_time),
         "heating_dots": "" if p.heating_dots is None else str(p.heating_dots),
@@ -204,11 +211,25 @@ def printer_values(settings: Settings) -> dict[str, str]:
 
 
 def apply_printer(current: Settings, data: Mapping[str, str]) -> FormResult:
-    """Read the printer form; empty heating values mean the printer default."""
+    """Read the printer form; empty heating values mean the printer default.
+
+    The Bluetooth address is accepted with ``-`` or ``:`` and in any case and
+    stored in the canonical form ``AA:BB:CC:DD:EE:FF``.
+    """
     reader = _Reader(data, ("cutter", "paper_out_indication"))
     p = current.printer
+    try:
+        transport = PrinterTransport(reader.text("transport"))
+    except ValueError:
+        reader.add_error("transport", "must be bluetooth or serial")
+        transport = p.transport
+    address = reader.text("bluetooth_address").upper().replace("-", ":")
+    reader.values["bluetooth_address"] = address[:MAX_FIELD_LENGTH]
     printer = replace(
         p,
+        transport=transport,
+        bluetooth_address=address,
+        bluetooth_channel=reader.integer("bluetooth_channel", p.bluetooth_channel),
         paper_width_mm=reader.integer("paper_width_mm", p.paper_width_mm),
         heating_time=reader.optional_integer("heating_time"),
         heating_dots=reader.optional_integer("heating_dots"),

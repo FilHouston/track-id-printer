@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Switch the Bluetooth controller on for the receipt printer
+Documentation=https://github.com/FilHouston/track-id-printer/blob/main/image/README.md
+Wants=bluetooth.service
+After=bluetooth.service
+Before=track-id-printer.service
+
+[Service]
+# The rfkill state lives in RAM on the read-only root, so this runs at every
+# boot: it waits for the controller, lifts a soft block and powers it on.
+# bluetoothd powers controllers itself (AutoEnable=true), this covers one that
+# appeared while blocked.
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/track-id-printer/privileged-action bluetooth-on
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

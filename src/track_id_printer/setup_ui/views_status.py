@@ -61,7 +61,24 @@ WIFI_TEXTS: Final = {
     "access_point": "Access point open",
     "access_point_expired": "Access point closed; Wi-Fi stays off until the next power-up",
 }
-BACKEND_TEXTS: Final = {"serial": "Serial printer", "png": "PNG files (simulation)"}
+BACKEND_TEXTS: Final = {
+    "bluetooth": "Bluetooth printer",
+    "serial": "Serial printer",
+    "png": "PNG files (simulation)",
+}
+NOT_TAKING_PART_TEXT: Final = (
+    "This device does not take part in the DJ network (no Ethernet interface is configured)."
+)
+PRESENCE_TEXTS: Final = {
+    "waiting": "This device is waiting for players: none heard yet, or it has no address "
+    "in their network.",
+    "observing": "This device is watching which numbers are in use before it takes one.",
+    "claiming": "This device is taking number {number} on the DJ network.",
+    "announcing": "This device takes part in the DJ network as number {number}.",
+    "silent": "This device is silent: every number from 7 to 15 is in use by other devices, "
+    "so the players may not send it their status.",
+    "error": "This device could not send on the DJ network and tries again shortly.",
+}
 
 
 def _mapping(value: object) -> Mapping[str, Any]:
@@ -122,10 +139,44 @@ def _print_row(raw: Mapping[str, Any], time_zone: str) -> dict[str, object]:
     }
 
 
+def _presence(data: Mapping[str, Any]) -> dict[str, str] | None:
+    """How the device itself takes part in the DJ network; ``None`` if not reported."""
+    if "announcer" not in data:
+        return None
+    raw = data.get("announcer")
+    if not isinstance(raw, Mapping):
+        return {"text": NOT_TAKING_PART_TEXT, "address": "", "error": "", "collisions": ""}
+    state = _text(raw.get("state"))
+    number = raw.get("device_number")
+    template = PRESENCE_TEXTS.get(state, state or "unknown")
+    text = template.format(number=number if isinstance(number, int) else "?")
+    collisions = raw.get("collisions")
+    last = raw.get("last_collision_number")
+    conflict = ""
+    if isinstance(collisions, int) and not isinstance(collisions, bool) and collisions > 0:
+        conflict = (
+            f"Another device used this device's number {collisions} time(s) since the start"
+            + (f", last number {last}" if isinstance(last, int) else "")
+            + "; each time this device went silent and chose again."
+        )
+    return {
+        "text": text,
+        "address": _text(raw.get("address")),
+        "error": _text(raw.get("last_error")),
+        "collisions": conflict,
+    }
+
+
 def _verdict(data: Mapping[str, Any]) -> tuple[bool, str]:
     """Whether a press would print right now, and what the user should read."""
     printable = data.get("printable") is True
+    printer = _mapping(data.get("printer"))
     notes = []
+    if printer.get("ready") is False:
+        if printer.get("reachable") is False:
+            notes.append("the printer is not reachable")
+        else:
+            notes.append("the printer has not been reached yet")
     if data.get("cooldown_running") is True:
         notes.append("the cooldown after the last print is running, so presses are ignored")
     if data.get("rate_limited") is True:
@@ -135,6 +186,42 @@ def _verdict(data: Mapping[str, Any]) -> tuple[bool, str]:
     if printable:
         return True, "A press would print now."
     return False, "A press would print nothing: no deck qualifies (see the reasons below)."
+
+
+def _reachability(printer: Mapping[str, Any], time_zone: str) -> str:
+    """Describe what the last connection to the printer showed; empty if it is not checked."""
+    if printer.get("checked") is not True:
+        return ""
+    reachable = printer.get("reachable")
+    at = printer.get("reachability_at")
+    when = f" (checked {format_time(at, time_zone)})" if at else ""
+    if reachable is True:
+        return f"reachable{when}"
+    if reachable is False:
+        detail = _text(printer.get("reachability_detail"))
+        hint = "switched off, out of range, connected to another device or the address is wrong"
+        return f"not reachable{when}: {detail or hint}"
+    return "not checked yet"
+
+
+_TRUST_TEXTS: dict[str, str] = {
+    "pending": "not renewed yet",
+    "waiting": "waiting for the Bluetooth controller",
+    "trusted": "trusted since the last start",
+    "failed": "renewal failed",
+}
+
+
+def _trust(printer: Mapping[str, Any]) -> str:
+    """Describe the renewal of the printer's Bluetooth trust; empty if there is none."""
+    state = _text(printer.get("trust"))
+    if not state:
+        return ""
+    text = _TRUST_TEXTS.get(state, state)
+    detail = _text(printer.get("trust_detail"))
+    if state == "failed":
+        text += f": {detail or 'see the journal'}; printing does not need it with most printers"
+    return text
 
 
 def build_view(data: Mapping[str, Any], time_zone: str) -> dict[str, object]:
@@ -194,9 +281,15 @@ def build_view(data: Mapping[str, Any], time_zone: str) -> dict[str, object]:
         "media_paused": data.get("media_paused") is True,
         "decks": decks,
         "players": players,
+        "presence": _presence(data),
         "media": media,
         "printer_backend": BACKEND_TEXTS.get(_text(printer.get("backend")), "unknown"),
         "printer_busy": printer.get("busy") is True,
+        "printer_target": _text(printer.get("target")),
+        "printer_reachability": _reachability(printer, time_zone),
+        "printer_reachable": printer.get("reachable") is True,
+        "printer_trust": _trust(printer),
+        "printer_trust_failed": printer.get("trust") == "failed",
         "last_print": _print_row(last, time_zone) if last else None,
         "recent_prints": recent,
         "wifi_text": WIFI_TEXTS.get(wifi_state, wifi_state or "unknown"),

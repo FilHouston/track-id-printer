@@ -1,6 +1,6 @@
 # 0017: Battery-powered 58 mm receipt printer on USB
 
-- Status: accepted
+- Status: accepted; data path superseded by 0019
 - Date: 2026-12-05
 
 ## Context

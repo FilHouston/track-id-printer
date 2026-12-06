@@ -21,9 +21,11 @@ from setup_ui_helpers import (
     make_logged_in,
     page_token,
 )
+from track_id_printer.printer.bluetooth_setup import BluetoothDevice
 from track_id_printer.settings import (
     BreathingSpeed,
     LoadStatus,
+    PrinterTransport,
     WifiNetwork,
     verify_password,
 )
@@ -42,6 +44,9 @@ BEHAVIOUR = {
     "mid_track_max_percent": "80",
 }
 PRINTER = {
+    "transport": "bluetooth",
+    "bluetooth_address": "02:00:00:00:00:0A",
+    "bluetooth_channel": "2",
     "paper_width_mm": "80",
     "heating_time": "100",
     "heating_dots": "7",
@@ -76,6 +81,8 @@ def test_settings_pages_need_a_login(tmp_path: Path, path: str) -> None:
         "/behaviour",
         "/printer",
         "/printer/test-print",
+        "/printer/bluetooth/search",
+        "/printer/bluetooth/use",
         "/network/wifi",
         "/network/general",
         "/network/access-point",
@@ -225,6 +232,9 @@ def test_printer_round_trip(tmp_path: Path) -> None:
     response = env.post("/printer", PRINTER, token_from="/printer")
     assert response.status_code == 302
     printer = env.settings().printer
+    assert printer.transport is PrinterTransport.BLUETOOTH
+    assert printer.bluetooth_address == "02:00:00:00:00:0A"
+    assert printer.bluetooth_channel == 2
     assert printer.paper_width_mm == 80
     assert (printer.heating_time, printer.heating_dots) == (100, 7)
     assert printer.serial_speed_baud == 115200
@@ -253,6 +263,11 @@ def test_printer_empty_density_means_printer_default(tmp_path: Path) -> None:
         ({"heating_time": "2"}, "heating_time", "must be between 3 and 255"),
         ({"heating_dots": "300"}, "heating_dots", "must be between 1 and 255"),
         ({"heating_dots": "many"}, "heating_dots", "must be a whole number"),
+        ({"transport": "usb"}, "transport", "must be bluetooth or serial"),
+        ({"bluetooth_address": "02:00:00:00:00"}, "bluetooth_address", "six pairs of hex"),
+        ({"bluetooth_address": "02:00:00:00:00:0G"}, "bluetooth_address", "six pairs of hex"),
+        ({"bluetooth_channel": "31"}, "bluetooth_channel", "must be between 1 and 30"),
+        ({"bluetooth_channel": "0"}, "bluetooth_channel", "must be between 1 and 30"),
     ],
 )
 def test_printer_rejects_invalid_input(
@@ -266,6 +281,101 @@ def test_printer_rejects_invalid_input(
     assert f'id="{field}-error"' in html
     assert message in html
     assert env.settings() == before
+
+
+def test_printer_address_is_stored_in_canonical_form(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    env.post(
+        "/printer", {**PRINTER, "bluetooth_address": " 02-00-00-00-00-0a "}, token_from="/printer"
+    )
+    assert env.settings().printer.bluetooth_address == "02:00:00:00:00:0A"
+
+
+def test_printer_serial_transport_and_an_empty_address_are_allowed(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    response = env.post(
+        "/printer",
+        {**PRINTER, "transport": "serial", "bluetooth_address": ""},
+        token_from="/printer",
+    )
+    assert response.status_code == 302
+    printer = env.settings().printer
+    assert printer.transport is PrinterTransport.SERIAL
+    assert printer.bluetooth_address == ""
+
+
+def test_bluetooth_search_lists_the_devices_found(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    env.hooks.bluetooth_devices = (
+        BluetoothDevice("02:00:00:00:00:01", "Receipt <printer>"),
+        BluetoothDevice("02:00:00:00:00:02", ""),
+    )
+    response = env.post("/printer/bluetooth/search", token_from="/printer")
+    assert response.status_code == 200
+    html = html_of(response)
+    assert "Receipt &lt;printer&gt;" in html  # escaped
+    assert "02:00:00:00:00:02" in html
+    assert "no name" in html
+    assert html.count("Use this printer") == 2
+    assert env.hooks.calls.count("bluetooth_scan") == 1
+
+
+def test_bluetooth_search_marks_the_printer_in_use(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    env.post(
+        "/printer", {**PRINTER, "bluetooth_address": "02:00:00:00:00:01"}, token_from="/printer"
+    )
+    html = html_of(env.post("/printer/bluetooth/search", token_from="/printer"))
+    assert "in use" in html
+    assert "Use this printer" not in html
+
+
+def test_bluetooth_search_without_results_and_with_failure(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    env.hooks.bluetooth_devices = ()
+    html = html_of(env.post("/printer/bluetooth/search", token_from="/printer"))
+    assert "No Bluetooth device found" in html
+    env.hooks.fail["bluetooth_scan"] = HookError("No default controller available")
+    response = env.post("/printer/bluetooth/search", token_from="/printer")
+    assert response.status_code == 302
+    assert "No default controller available" in html_of(env.client.get("/printer"))
+
+
+def test_using_a_found_device_trusts_and_saves_it(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    env.post("/printer", {**PRINTER, "transport": "serial"}, token_from="/printer")
+    response = env.post(
+        "/printer/bluetooth/use", {"address": "02:00:00:00:00:01"}, token_from="/printer"
+    )
+    assert response.status_code == 302
+    printer = env.settings().printer
+    assert printer.transport is PrinterTransport.BLUETOOTH
+    assert printer.bluetooth_address == "02:00:00:00:00:01"
+    assert printer.paper_width_mm == 80  # the rest is kept
+    assert env.hooks.trusted == ["02:00:00:00:00:01"]
+    assert env.hooks.saved[-1] == env.settings()  # the service is told
+    assert "saved and trusted" in html_of(env.client.get("/printer"))
+
+
+def test_a_failed_trust_still_saves_the_address(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    env.hooks.fail["bluetooth_trust"] = HookError("Device 02:00:00:00:00:01 not available")
+    env.post("/printer/bluetooth/use", {"address": "02:00:00:00:00:01"}, token_from="/printer")
+    assert env.settings().printer.bluetooth_address == "02:00:00:00:00:01"
+    html = html_of(env.client.get("/printer"))
+    assert "trusting it failed" in html
+    assert "not available" in html
+
+
+@pytest.mark.parametrize("address", ["", "printer", "02:00:00:00:00", "02:00:00:00:00:01;id"])
+def test_using_an_invalid_address_changes_nothing(tmp_path: Path, address: str) -> None:
+    env = make_logged_in(tmp_path)
+    before = env.settings()
+    response = env.post("/printer/bluetooth/use", {"address": address}, token_from="/printer")
+    assert response.status_code == 302
+    assert env.settings() == before
+    assert env.hooks.trusted == []
+    assert "Choose a device" in html_of(env.client.get("/printer"))
 
 
 def test_test_print_calls_the_hook(tmp_path: Path) -> None:

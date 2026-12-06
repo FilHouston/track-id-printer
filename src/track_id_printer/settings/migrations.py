@@ -5,9 +5,10 @@
 
 A document is ``{"schema_version": N, "settings": {...}}``. Version 0 is the
 pre-release format: no envelope and no version key, one flat layout instead of
-profiles, and Wi-Fi networks as ``{"ssid", "psk"}`` in list order. Every step
-turns version N into N + 1; add a function and a table entry when the schema
-changes and bump ``SCHEMA_VERSION``.
+profiles, and Wi-Fi networks as ``{"ssid", "psk"}`` in list order. Version 1
+knew only the serial printer; version 2 adds the printer transport with
+Bluetooth as the default. Every step turns version N into N + 1; add a function
+and a table entry when the schema changes and bump ``SCHEMA_VERSION``.
 """
 
 from __future__ import annotations
@@ -58,7 +59,28 @@ def _v0_to_v1(doc: Document) -> Document:
     return migrated
 
 
-_STEPS: Final[dict[int, Callable[[Document], Document]]] = {0: _v0_to_v1}
+def _v1_to_v2(doc: Document) -> Document:
+    """Keep the serial printer of a v1 document; only new settings default to Bluetooth.
+
+    Software that wrote version 1 printed over the serial port, and a device
+    updated by bundle keeps the image it was flashed with, so it must go on
+    printing the way it did.
+    """
+    settings = doc.get("settings", {})
+    if not isinstance(settings, dict):
+        raise TypeError("settings must be an object")
+    printer = settings.get("printer", {})
+    if not isinstance(printer, dict):
+        raise TypeError("settings.printer must be an object")
+    migrated: Document = dict(doc)
+    migrated.update(
+        schema_version=2,
+        settings={**settings, "printer": {"transport": "serial", **printer}},
+    )
+    return migrated
+
+
+_STEPS: Final[dict[int, Callable[[Document], Document]]] = {0: _v0_to_v1, 1: _v1_to_v2}
 
 
 def migrate_document(doc: object) -> Document:

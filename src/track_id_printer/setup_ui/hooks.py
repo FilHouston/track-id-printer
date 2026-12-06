@@ -15,9 +15,11 @@ from datetime import UTC, datetime
 from typing import Protocol
 
 from track_id_printer import __version__
+from track_id_printer.printer.bluetooth_setup import BluetoothDevice
 from track_id_printer.selection import Reason
 from track_id_printer.settings import Settings
 from track_id_printer.status import (
+    AnnouncerStatus,
     DeckStatus,
     MediaReadState,
     MediaStatus,
@@ -64,6 +66,14 @@ class SetupHooks(Protocol):
 
     def settings_changed(self, settings: Settings) -> None:
         """Tell the service that new settings were saved, so it can apply them."""
+        ...
+
+    def bluetooth_scan(self) -> tuple[BluetoothDevice, ...]:
+        """Search for Bluetooth devices nearby for a few seconds and return them (blocks)."""
+        ...
+
+    def bluetooth_trust(self, address: str) -> None:
+        """Trust the Bluetooth device ``address`` (found by a search shortly before)."""
         ...
 
     def status(self) -> dict[str, object]:
@@ -118,11 +128,17 @@ def sample_status() -> dict[str, object]:
         ),
         media_paused=False,
         printer=PrinterStatus(
-            backend="serial",
+            backend="bluetooth",
             busy=False,
             last=PrintStatus(
                 ok=True, at=datetime(2026, 1, 2, 22, 41, 5, tzinfo=UTC), detail="sent 412 bytes"
             ),
+            target="02:00:00:00:00:01, channel 1",
+            checked=True,
+            reachable=True,
+            reachability_at=datetime(2026, 1, 2, 22, 43, 20, tzinfo=UTC),
+            ready=True,
+            trust="trusted",
         ),
         wifi=WifiStatus(
             enabled=True,
@@ -146,6 +162,9 @@ def sample_status() -> dict[str, object]:
                 ok=False, at=datetime(2026, 1, 2, 22, 12, 40, tzinfo=UTC), detail="paper out"
             ),
         ),
+        announcer=AnnouncerStatus(
+            state="announcing", device_number=7, address="169.254.8.30", collisions=0
+        ),
     )
     result: dict[str, object] = to_dict(data)
     return result
@@ -160,14 +179,20 @@ class FakeHooks:
         version: str = __version__,
         status: dict[str, object] | None = None,
         on_factory_reset: Callable[[], None] | None = None,
+        bluetooth_devices: tuple[BluetoothDevice, ...] = (
+            BluetoothDevice("02:00:00:00:00:01", "Receipt printer (simulated)"),
+        ),
     ) -> None:
         """Create hooks; ``status`` defaults to :func:`sample_status`.
 
-        ``on_factory_reset`` lets the development command delete the file.
+        ``on_factory_reset`` lets the development command delete the file;
+        ``bluetooth_devices`` is what a Bluetooth search finds.
         """
         self._version = version
         self._status = status if status is not None else sample_status()
         self.on_factory_reset = on_factory_reset
+        self.bluetooth_devices = bluetooth_devices
+        self.trusted: list[str] = []
         self.calls: list[str] = []
         self.clock_values: list[datetime] = []
         self.saved: list[Settings] = []
@@ -212,6 +237,16 @@ class FakeHooks:
         """Record the saved settings."""
         self.calls.append("settings_changed")
         self.saved.append(settings)
+
+    def bluetooth_scan(self) -> tuple[BluetoothDevice, ...]:
+        """Record a search and return the configured devices."""
+        self._record("bluetooth_scan")
+        return self.bluetooth_devices
+
+    def bluetooth_trust(self, address: str) -> None:
+        """Record the trusted address."""
+        self._record("bluetooth_trust")
+        self.trusted.append(address)
 
     def status(self) -> dict[str, object]:
         """Return the configured status."""

@@ -14,13 +14,16 @@ gerade läuft: Titel, Artist, Uhrzeit, ein optionales Logo und ein QR-Code.
 Sie braucht keinen Laptop, keinen Cloud-Dienst und keine weitere Infrastruktur:
 ein Netzwerkkabel zum DJ-Switch, ein USB-C-Netzteil.
 
-> **Status: frühe Entwicklung – noch nicht auf echter Hardware getestet.** Die
-> Software ist vollständig und läuft in der Simulation durchgängig: Paket-Parsing,
-> Metadaten aus `export.pdb` über NFS, Track-Auswahl, Bon-Rendering,
-> ESC/POS-Druck, Taster- und LED-Logik, WLAN und Weboberfläche, signierte
-> Updates und die Image-Konfiguration. Das Drucken auf einem echten Drucker und
-> der Test mit echten Playern (Meilensteine M2–M6) stehen noch aus. Siehe die
-> [Roadmap](docs/roadmap.md).
+> **Status: Software vollständig, erstes Gerät noch nicht gebaut.** Die
+> Software läuft in der Simulation durchgängig: Paket-Parsing, Metadaten aus
+> `export.pdb` über NFS, Track-Auswahl, Bon-Rendering, ESC/POS-Druck, Taster-
+> und LED-Logik, WLAN und Weboberfläche, signierte Updates und die
+> Image-Konfiguration. Der Weg zu Playern und Drucker ist nicht neu: Ein
+> Raspberry Pi 4, der sich mit einer virtuellen Gerätenummer anmeldet,
+> `export.pdb` über NFS von CDJ-900NXS liest und Rasterbons per Bluetooth an
+> den Referenzdrucker schickt, ist seit Monaten im Live-Einsatz. Offen sind
+> das Image, das Gehäuse und die Verdrahtung dieses Geräts sowie andere Player
+> als der CDJ-900NXS. Siehe die [Roadmap](docs/roadmap.md).
 
 <p align="center">
   <img src="docs/images/sample-receipt.png" alt="Beispiel-Bon: Logo, Kopfzeile, zwei Tracks mit Titel und Artist, der Tempo-Master markiert, Datum und Uhrzeit, QR-Code, Fußzeile" width="288">
@@ -48,8 +51,9 @@ Details: [docs/architecture.md](docs/architecture.md) und die
 Das Gerät darf ein laufendes DJ-Set nie stören. Das ist eine harte Invariante,
 kein Ziel:
 
-- Es belegt nie eine Player-Nummer. Es verwendet ausschließlich eine
-  Gerätenummer oberhalb jeder möglichen Player-Nummer.
+- Es belegt nie einen Player-Platz. Es meldet sich mit einer virtuellen
+  Gerätenummer von 7 bis 15 an, oberhalb jeder Player-Nummer, und verstummt
+  sofort, wenn ein anderes Gerät dieselbe Nummer benutzt.
 - Es sendet nie Beat-Pakete, beansprucht nie die Rolle des Tempo-Masters und
   nimmt nie am Sync teil.
 - Es schreibt nie auf Player oder Medien. Der Medienzugriff ist schreibgeschützt,
@@ -77,7 +81,7 @@ Access Point. Siehe [docs/settings.md](docs/settings.md).
 | Setup | Status |
 | --- | --- |
 | Pioneer-DJ-/AlphaTheta-Player mit Pro-DJ-Link-Unterstützung, die Tracks von einem rekordbox-USB-/SD-Export abspielen | Ziel |
-| Hardware für Entwicklung und Tests: CDJ-900NXS | Geplant (Meilenstein M3) |
+| CDJ-900NXS | Datenweg im Live-Einsatz erprobt; dieses Gerät: Meilenstein M3 |
 | CDJ-2000NXS2, CDJ-3000 | Geplant (Meilenstein M6, Kompatibilitätstest) |
 | Link-fähiger Mixer zur On-air-Erkennung | Optional, verbessert die Auswahl |
 | Tracks, die von rekordbox auf einem Laptop (Link Export), von CDs oder aus nicht analysierten Dateien abgespielt werden | Nicht unterstützt |
@@ -90,7 +94,7 @@ Kompatibilität.
 ## Hardware-Überblick
 
 - Raspberry Pi 4 Model B (Ethernet und USB eingebaut)
-- Akkubetriebener 58-mm-Bondrucker mit USB (ESC/POS), z. B. Netum NT-1809DD
+- Akkubetriebener 58-mm-Bondrucker mit Bluetooth (ESC/POS), z. B. Netum NT-1809DD
 - Beleuchteter Taster mit LED-Ring
 - DS3231-Echtzeituhr (korrekte Uhrzeit ohne Internet)
 - 5-V-Versorgung über eine USB-C-Buchse

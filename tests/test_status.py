@@ -53,7 +53,19 @@ def test_to_dict_is_json_safe_and_keeps_the_structure() -> None:
         }
     ]
     assert data["media"][0]["state"] == "reading"
-    assert data["printer"] == {"backend": "png", "busy": False, "last": None}
+    assert data["printer"] == {
+        "backend": "png",
+        "busy": False,
+        "last": None,
+        "target": "",
+        "checked": False,
+        "reachable": None,
+        "reachability_at": None,
+        "reachability_detail": "",
+        "ready": True,
+        "trust": "",
+        "trust_detail": "",
+    }
     assert data["players"] == []
     assert data["recent_prints"] == []
 

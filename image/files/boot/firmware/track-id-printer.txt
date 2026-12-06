@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Track ID Printer: the Bluetooth receipt printer for a new device.
+#
+# A new device does not know its printer yet, so it cannot print the
+# credentials receipt of its Wi-Fi access point (long press of the button).
+# Write the printer's Bluetooth address here before the first start: remove
+# the "#" in front of the line below and replace the example address. A
+# phone or computer that searches for Bluetooth devices shows the address;
+# many printers also print it on their self-test page.
+#
+# The device copies it into its settings at start while no printer is set
+# there. After that the printer page of the web interface decides; this file
+# is then ignored. The channel is almost always 1.
+#
+#printer_bluetooth_address=AA:BB:CC:DD:EE:FF
+#printer_bluetooth_channel=1
