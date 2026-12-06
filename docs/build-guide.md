@@ -384,7 +384,20 @@ nothing to start.
 2. In Raspberry Pi Imager, **do not** use the OS customisation (user name,
    Wi-Fi, SSH). The image has no first-boot step and is not meant to be
    changed this way.
-3. Insert the card into the Pi.
+3. Enter the printer's Bluetooth address from [3.3](#33-thermal-printer):
+   re-insert the card into the computer, open the small FAT partition
+   (`bootfs`) and edit `track-id-printer.txt`. Remove the `#` in front of the
+   address line and enter the address:
+
+   ```text
+   printer_bluetooth_address=AA:BB:CC:DD:EE:FF
+   ```
+
+   Without this step the device cannot print the access data in
+   [10.2](#102-get-the-access-data). The device takes the address over at its
+   first start; after that the Printer page of the web interface is
+   authoritative.
+4. Insert the card into the Pi.
 
 ## 10. First start and setup
 

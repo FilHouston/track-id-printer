@@ -385,7 +385,20 @@ nichts, was es starten kann.
 2. Nutze im Raspberry Pi Imager **nicht** die OS-Anpassung (Benutzername,
    WLAN, SSH). Das Image hat keinen Schritt beim ersten Start und ist nicht dafür gedacht,
    auf diesem Weg verändert zu werden.
-3. Stecke die Karte in den Pi.
+3. Trage die Bluetooth-Adresse des Druckers aus [3.3](#33-thermodrucker) ein:
+   Stecke die Karte erneut in den Computer, öffne die kleine FAT-Partition
+   (`bootfs`) und bearbeite `track-id-printer.txt`. Entferne das `#` vor der
+   Adresszeile und trage die Adresse ein:
+
+   ```text
+   printer_bluetooth_address=AA:BB:CC:DD:EE:FF
+   ```
+
+   Ohne diesen Schritt kann das Gerät die Zugangsdaten in
+   [10.2](#102-zugangsdaten-holen) nicht drucken. Das Gerät übernimmt die
+   Adresse beim ersten Start; danach ist die Seite Printer der Weboberfläche
+   maßgeblich.
+4. Stecke die Karte in den Pi.
 
 ## 10. Erster Start und Einrichtung
 
