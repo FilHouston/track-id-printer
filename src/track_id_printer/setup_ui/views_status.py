@@ -163,6 +163,26 @@ def _reachability(printer: Mapping[str, Any], time_zone: str) -> str:
     return "not checked yet"
 
 
+_TRUST_TEXTS: dict[str, str] = {
+    "pending": "not renewed yet",
+    "waiting": "waiting for the Bluetooth controller",
+    "trusted": "trusted since the last start",
+    "failed": "renewal failed",
+}
+
+
+def _trust(printer: Mapping[str, Any]) -> str:
+    """Describe the renewal of the printer's Bluetooth trust; empty if there is none."""
+    state = _text(printer.get("trust"))
+    if not state:
+        return ""
+    text = _TRUST_TEXTS.get(state, state)
+    detail = _text(printer.get("trust_detail"))
+    if state == "failed":
+        text += f": {detail or 'see the journal'}; printing does not need it with most printers"
+    return text
+
+
 def build_view(data: Mapping[str, Any], time_zone: str) -> dict[str, object]:
     """Turn the status dictionary into what the template shows."""
     would_print, verdict = _verdict(data)
@@ -226,6 +246,8 @@ def build_view(data: Mapping[str, Any], time_zone: str) -> dict[str, object]:
         "printer_target": _text(printer.get("target")),
         "printer_reachability": _reachability(printer, time_zone),
         "printer_reachable": printer.get("reachable") is True,
+        "printer_trust": _trust(printer),
+        "printer_trust_failed": printer.get("trust") == "failed",
         "last_print": _print_row(last, time_zone) if last else None,
         "recent_prints": recent,
         "wifi_text": WIFI_TEXTS.get(wifi_state, wifi_state or "unknown"),

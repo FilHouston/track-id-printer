@@ -73,7 +73,12 @@ active profile cannot be deleted.
 
 The printer page can search for Bluetooth devices nearby (about ten seconds)
 and use one of them: that saves its address, selects Bluetooth and trusts the
-device in `bluetoothd`. Every receipt opens a fresh connection to the address
+device in `bluetoothd`. `bluetoothd` forgets the trust at every reboot (the
+system partition is read-only and its changes live in RAM), so the device
+trusts the saved address again after every start, once the Bluetooth controller
+is on, and after every change of the address; the status page shows how that
+went. A failure is retried after a minute, then at longer intervals up to five
+minutes; printing does not wait for it. Every receipt opens a fresh connection to the address
 and channel; a failed attempt is retried once after two seconds. While the
 device is idle it checks every 20 seconds whether the printer accepts a
 connection (5 seconds after a printer that was reachable fails), and every print
@@ -156,7 +161,8 @@ The status is the dictionary returned by `SetupHooks.status()`, which is
 `cooldown_running`, `rate_limited`, `media` (source player, slot, `state`
 `reading`, `ready` or `failed`, `error`), `media_paused`, `printer` (`backend`
 `bluetooth`, `serial` or `png`, `busy`, `last`, `target`, `checked`, `reachable`,
-`reachability_at`, `reachability_detail`, `ready`), `wifi`, `healthy_reported`, `players` (device number, model
+`reachability_at`, `reachability_detail`, `ready`, `trust` `pending`, `waiting`,
+`trusted`, `failed` or empty, `trust_detail`), `wifi`, `healthy_reported`, `players` (device number, model
 name, `kind`, address) and `recent_prints`. Missing keys only make the page
 show less.
 

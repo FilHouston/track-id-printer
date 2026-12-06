@@ -96,6 +96,11 @@ class PrinterStatus:
     """Why the last connection failed; empty after a success."""
     ready: bool = True
     """Whether the printer side lets a press print: reachable, or not checked at all."""
+    trust: str = ""
+    """Renewal of the Bluetooth trust: ``pending``, ``waiting``, ``trusted``, ``failed`` or
+    empty (no Bluetooth printer address)."""
+    trust_detail: str = ""
+    """Why the controller is waited for or the renewal failed."""
 
 
 @dataclass(frozen=True, slots=True)

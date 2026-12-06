@@ -63,6 +63,8 @@ def test_to_dict_is_json_safe_and_keeps_the_structure() -> None:
         "reachability_at": None,
         "reachability_detail": "",
         "ready": True,
+        "trust": "",
+        "trust_detail": "",
     }
     assert data["players"] == []
     assert data["recent_prints"] == []

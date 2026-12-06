@@ -137,6 +137,7 @@ def sample_status() -> dict[str, object]:
             reachable=True,
             reachability_at=datetime(2026, 1, 2, 22, 43, 20, tzinfo=UTC),
             ready=True,
+            trust="trusted",
         ),
         wifi=WifiStatus(
             enabled=True,

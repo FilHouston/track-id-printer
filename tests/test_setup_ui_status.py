@@ -279,10 +279,42 @@ def test_a_printer_not_checked_yet(tmp_path: Path) -> None:
     assert "not checked yet" in page
 
 
+@pytest.mark.parametrize(
+    ("trust", "detail", "text"),
+    [
+        ("pending", "", "not renewed yet"),
+        (
+            "waiting",
+            "the Bluetooth controller is not powered on",
+            "waiting for the Bluetooth controller",
+        ),
+        ("trusted", "", "trusted since the last start"),
+        (
+            "failed",
+            "the printer did not show up in a Bluetooth search",
+            "renewal failed: the printer did not show up in a Bluetooth search; "
+            "printing does not need it with most printers",
+        ),
+    ],
+)
+def test_the_renewal_of_the_bluetooth_trust_is_shown(
+    tmp_path: Path, trust: str, detail: str, text: str
+) -> None:
+    printer = PrinterStatus(
+        "bluetooth", False, None, checked=True, reachable=True, trust=trust, trust_detail=detail
+    )
+    data = status_with(deck(1, Reason.SELECTED), printer=printer)
+    page = html_of(env_with(tmp_path, data).client.get("/status"))
+    assert "Bluetooth trust" in page
+    assert text in page
+    assert ('class="error">renewal failed' in page) is (trust == "failed")
+
+
 def test_png_files_show_no_reachability(tmp_path: Path) -> None:
     page = html_of(env_with(tmp_path, status_with(deck(1, Reason.SELECTED))).client.get("/status"))
     assert "PNG files (simulation)" in page
     assert "Reachable" not in page
+    assert "Bluetooth trust" not in page
     assert "A press would print now." in page
 
 

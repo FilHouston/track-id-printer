@@ -58,7 +58,15 @@ hardware.
   trust step run `bluetoothctl` as `tip`, which `bluetoothd`'s D-Bus policy
   admits through the group `bluetooth`. `bluetoothd` keeps its device list,
   and with it a trust, in `/var/lib/bluetooth` in the RAM overlay: it is gone
-  after a reboot. Printing does not depend on it.
+  after a reboot. Printing does not depend on it. The application therefore
+  trusts the configured printer again after every start, once `bluetoothctl
+  show` reports the controller powered, and after every change of the
+  address: `trust`, and if `bluetoothd` does not know the device yet, a search
+  and `trust` again. A failure is logged and shown on the status page and
+  retried after 60 s, doubling up to 5 minutes. `/var/lib/bluetooth` is not
+  moved to `/data`: that partition is read-only outside short write windows
+  (power-loss safety), while `bluetoothd` writes its cache and keys whenever it
+  likes.
 - **Printer address on the boot partition.** A new device has no printer
   address and so cannot print the credentials receipt of its access point,
   which is the only way into the web interface. The image therefore ships
@@ -404,9 +412,11 @@ above; none of these behaviours has been observed.
   (`AF_BLUETOOTH`, `ProtectKernelModules`: the kernel loads `rfcomm` on the
   first socket); `bluetoothctl --timeout 8 scan on`, `devices` and `trust`
   work as `tip` through the group `bluetooth` and print the lines the parser
-  in `printer/bluetooth_setup.py` expects. Whether the reference printer needs
-  the trust at all, and how a search affects a print or a probe running at the
-  same time, is checked in M2.
+  in `printer/bluetooth_setup.py` expects; `bluetoothctl show` prints
+  `Powered: yes` once the controller is on. Whether the reference printer needs
+  the trust at all, whether it shows up in a search while it is idle (the
+  renewal after a reboot needs that), and how a search affects a print or a
+  probe running at the same time, is checked in M2.
 - RTC: the DS3231 appears as `/dev/rtc0` (I2C address 0x68); `tip-rtc-load.service`
   sets the clock; `hwclock --systohc` works through the polkit path.
 - Ethernet profile: link-local with and without DHCP (see above); interface name
