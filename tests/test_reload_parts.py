@@ -170,6 +170,8 @@ def test_status_to_dict_is_plain_json_data() -> None:
         "reachability_at": None,
         "reachability_detail": "",
         "ready": True,
+        "trust": "",
+        "trust_detail": "",
     }
     assert data["wifi"] == {
         "enabled": True,

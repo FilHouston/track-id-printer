@@ -73,7 +73,12 @@ active profile cannot be deleted.
 
 The printer page can search for Bluetooth devices nearby (about ten seconds)
 and use one of them: that saves its address, selects Bluetooth and trusts the
-device in `bluetoothd`. Every receipt opens a fresh connection to the address
+device in `bluetoothd`. `bluetoothd` forgets the trust at every reboot (the
+system partition is read-only and its changes live in RAM), so the device
+trusts the saved address again after every start, once the Bluetooth controller
+is on, and after every change of the address; the status page shows how that
+went. A failure is retried after a minute, then at longer intervals up to five
+minutes; printing does not wait for it. Every receipt opens a fresh connection to the address
 and channel; a failed attempt is retried once after two seconds. While the
 device is idle it checks every 20 seconds whether the printer accepts a
 connection (5 seconds after a printer that was reachable fails), and every print
@@ -81,6 +86,23 @@ counts as such a check. The LED ring breathes and a press prints only while the
 last check succeeded; the test print in the web interface always tries. The
 serial port is `/dev/serial0` unless `--serial-port` names another one; the
 image is set up for Bluetooth only.
+
+A new device has no printer address, so it cannot print the credentials
+receipt of its access point either. Before the first start, the address can
+be written to `track-id-printer.txt` on the boot partition of the microSD card
+(FAT, editable on any computer; the image ships the file with every line
+commented out):
+
+```text
+printer_bluetooth_address=AA:BB:CC:DD:EE:FF
+printer_bluetooth_channel=1
+```
+
+The channel line is optional. At start the device copies these values into
+its settings, but only while the settings have no Bluetooth address; the
+printer page stays authoritative. Lines starting with `#` and empty lines are
+ignored, lower case and `-` in the address are accepted, invalid values are
+logged and ignored, and the file may be at most 4 KiB.
 
 ## Network
 
@@ -141,7 +163,8 @@ The status is the dictionary returned by `SetupHooks.status()`, which is
 `cooldown_running`, `rate_limited`, `media` (source player, slot, `state`
 `reading`, `ready` or `failed`, `error`), `media_paused`, `printer` (`backend`
 `bluetooth`, `serial` or `png`, `busy`, `last`, `target`, `checked`,
-`reachable`, `reachability_at`, `reachability_detail`, `ready`), `wifi`,
+`reachable`, `reachability_at`, `reachability_detail`, `ready`, `trust`
+(`pending`, `waiting`, `trusted`, `failed` or empty), `trust_detail`), `wifi`,
 `healthy_reported`, `players` (device number, model name, `kind`, address),
 `announcer` (`state`, `device_number`, `address`, `collisions`,
 `last_collision_number`, `last_error`) and `recent_prints`. Missing keys only

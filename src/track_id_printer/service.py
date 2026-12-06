@@ -38,7 +38,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
@@ -93,6 +93,7 @@ from track_id_printer.printer.bluetooth_setup import (
     BluetoothSetup,
     BluetoothSetupError,
     FakeBluetoothSetup,
+    TrustRenewal,
 )
 from track_id_printer.printer.escpos import PrintDensity
 from track_id_printer.printer.serial_printer import DEFAULT_PORT, FlowControl
@@ -113,6 +114,7 @@ from track_id_printer.settings import (
     to_receipt_layout,
     to_selection_settings,
 )
+from track_id_printer.settings.boot_file import apply_boot_file
 from track_id_printer.sources import (
     ExportPdbFetcher,
     MetadataFetcher,
@@ -248,6 +250,8 @@ class ServiceOptions:
     """Public keys that verify update bundles (read-only part of the image)."""
     update_root: Path = DEFAULT_ROOT
     """The data partition that holds the releases."""
+    boot_file: Path | None = None
+    """Text file with the printer address for a new device (``settings/boot_file.py``)."""
 
     @property
     def web_port_number(self) -> int:
@@ -658,6 +662,7 @@ class DeviceService:
             FakeBluetoothSetup() if options.fake_hardware else BluetoothctlSetup()
         )
         self._bluetooth_lock = threading.Lock()
+        self._trust = TrustRenewal(self._bluetooth_setup, self._bluetooth_lock, clock=clock)
 
         self._started = False
         self._shut_down = False
@@ -766,6 +771,7 @@ class DeviceService:
         self._print_worker = PrintWorker(
             self._build_printer(settings), wall_clock, clock=self._clock
         )
+        self._trust.want(self._trust_target(settings))
         self._fetch = _TrackingFetcher(self._fetcher_override or ExportPdbFetcher())
         self._source = ProDjLinkPdbSource(self._fetch)
         self._selection_settings = to_selection_settings(settings)
@@ -818,6 +824,7 @@ class DeviceService:
         for problem in result.problems:
             _LOGGER.warning("settings problem: %s", problem)
         settings = provision_first_start(result.settings)
+        settings = self._apply_boot_file(settings)
         # Never overwrite a file that could not be read, and leave a migrated file
         # alone until the user saves, so that a rollback can still read it (ADR 0015).
         writable = result.status in (LoadStatus.LOADED, LoadStatus.DEFAULTS_NO_FILE)
@@ -828,6 +835,23 @@ class DeviceService:
             except (OSError, SettingsValidationError) as error:
                 _LOGGER.warning("cannot save the first-start values: %s", error)
         return settings
+
+    def _apply_boot_file(self, settings: Settings) -> Settings:
+        """Take the printer address from the boot partition while the settings have none."""
+        path = self._options.boot_file
+        if path is None:
+            return settings
+        updated, problems = apply_boot_file(settings, path)
+        for problem in problems:
+            _LOGGER.warning("%s: %s", path, problem)
+        if updated != settings:
+            _LOGGER.info(
+                "printer address %s (channel %d) taken from %s",
+                updated.printer.bluetooth_address,
+                updated.printer.bluetooth_channel,
+                path,
+            )
+        return updated
 
     def _load_rtc(self, rtc: RealTimeClock) -> None:
         try:
@@ -881,6 +905,25 @@ class DeviceService:
             feed_lines=printer.feed_lines,
             with_cut=printer.cutter,
         )
+
+    def _trust_target(self, settings: Settings) -> str:
+        """Return the printer address to keep trusted in ``bluetoothd``, or empty for none."""
+        printer = settings.printer
+        if (
+            self._options.printer_kind is not PrinterKind.SETTINGS
+            or printer.transport is not PrinterTransport.BLUETOOTH
+        ):
+            return ""
+        return printer.bluetooth_address
+
+    def _tick_trust(self, now: float) -> None:
+        """Start a due renewal of the printer's trust on the system thread."""
+        if self._system_executor is None:
+            return
+        address = self._trust.due(now)
+        if address is not None:
+            with contextlib.suppress(RuntimeError):  # shut down
+                self._system_executor.submit(self._trust.run, address)
 
     def _printer_backend(self) -> str:
         """Return the name of the back end for the status: ``png`` or the transport."""
@@ -1021,6 +1064,7 @@ class DeviceService:
         controller.observe(now)
         assert self._print_worker  # noqa: S101
         self._print_worker.probe_if_due(now)
+        self._tick_trust(now)
         self._tick_wifi(now)
         self._tick_led(now)
         if (
@@ -1356,6 +1400,7 @@ class DeviceService:
         self._zone = _zone(settings.system.time_zone)
         if old is None or settings.printer != old.printer:
             self._print_worker.replace_printer(self._build_printer(settings))
+        self._trust.want(self._trust_target(settings))
         self._apply_network_settings(settings, old)
         _LOGGER.info("settings applied")
 
@@ -1443,7 +1488,7 @@ class DeviceService:
             rate_limited=not self._limiter.allow(now),
             media=self._fetch.media(),
             media_paused=self._fetch.loading,
-            printer=self._print_worker.printer_status(self._printer_backend()),
+            printer=self._printer_status(),
             wifi=self._wifi_status(now),
             healthy_reported=self._healthy_reported,
             players=self._players(now),
@@ -1462,6 +1507,15 @@ class DeviceService:
             collisions=snapshot.collisions,
             last_collision_number=snapshot.last_collision_number,
             last_error=snapshot.last_error,
+        )
+
+    def _printer_status(self) -> PrinterStatus:
+        assert self._print_worker  # noqa: S101
+        trust, detail = self._trust.state
+        return replace(
+            self._print_worker.printer_status(self._printer_backend()),
+            trust=trust.value,
+            trust_detail=detail,
         )
 
     def _wifi_status(self, now: float) -> WifiStatus:
@@ -1512,6 +1566,7 @@ class DeviceService:
             self._bluetooth_setup.trust(address)
         finally:
             self._bluetooth_lock.release()
+        self._trust.note_trusted(address)
         _LOGGER.info("Bluetooth device %s trusted", address)
 
     def set_clock(self, moment: datetime) -> bool:

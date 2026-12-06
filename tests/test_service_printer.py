@@ -13,6 +13,7 @@ import errno
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -293,6 +294,35 @@ def test_bluetoothctl_is_used_on_the_device_and_a_fake_with_fake_hardware(
     assert isinstance(fake._bluetooth_setup, FakeBluetoothSetup)
 
 
+# --- The printer address from the boot partition ------------------------------------------
+
+
+def test_the_boot_file_fills_in_a_missing_address_and_is_saved(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    boot_file = tmp_path / "track-id-printer.txt"
+    boot_file.write_text(
+        "printer_bluetooth_address=02:00:00:00:00:0B\nprinter_bluetooth_channel=2\n"
+    )
+    options = ServiceOptions(
+        settings_path=tmp_path / "settings" / "settings.json",
+        printer=PrinterKind.PNG,
+        png_dir=tmp_path / "png",
+        boot_file=boot_file,
+    )
+    harness = build_harness(options=options)
+    printer = harness.service.settings.printer
+    assert (printer.bluetooth_address, printer.bluetooth_channel) == ("02:00:00:00:00:0B", 2)
+    assert harness.service.store.load().settings.printer == printer
+
+
+def test_without_the_option_no_boot_file_is_read(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    harness = build_harness()
+    assert harness.service.settings.printer.bluetooth_address == ""
+
+
 # --- End to end: LED ring and button follow the reachability ------------------------------
 
 
@@ -369,3 +399,94 @@ def test_one_bluetooth_action_at_a_time(build_harness: Callable[..., Harness]) -
             harness.service.hooks.bluetooth_scan()
         with pytest.raises(HookError, match="search is running"):
             harness.service.hooks.bluetooth_trust("02:00:00:00:00:01")
+
+
+# --- Renewing the Bluetooth trust after a start and an address change ---------------------
+
+
+def trusting_harness(
+    build_harness: Callable[..., Harness], tmp_path: Path, setup: FakeBluetoothSetup, address: str
+) -> Harness:
+    settings = make_settings(printer=PrinterSettings(bluetooth_address=address))
+    options = ServiceOptions(
+        settings_path=tmp_path / "settings" / "settings.json", printer=PrinterKind.SETTINGS
+    )
+    return build_harness(settings, printer=ProbedFake(), options=options, bluetooth_setup=setup)
+
+
+def test_the_printer_is_trusted_again_after_a_start(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    setup = FakeBluetoothSetup()
+    harness = trusting_harness(build_harness, tmp_path, setup, "02:00:00:00:00:01")
+    service = harness.service
+    harness.settle(lambda: service.status().printer.trust == "trusted", "the renewal")
+    assert setup.trusted == ["02:00:00:00:00:01"]
+    assert service.hooks.status()["printer"]["trust"] == "trusted"  # type: ignore[index]
+
+
+def test_a_failed_renewal_is_shown_and_does_not_block_printing(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    setup = FakeBluetoothSetup(devices=())
+    harness = trusting_harness(build_harness, tmp_path, setup, "02:00:00:00:00:01")
+    service = harness.service
+    harness.settle(lambda: service.status().printer.trust == "failed", "the renewal")
+    printer = service.status().printer
+    assert printer.trust_detail == "the printer did not show up in a Bluetooth search"
+    harness.settle(lambda: service.status().printer.ready, "the first probe")
+
+
+def test_a_changed_address_is_trusted_unless_the_page_just_did(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    setup = FakeBluetoothSetup()
+    harness = trusting_harness(build_harness, tmp_path, setup, "02:00:00:00:00:01")
+    service = harness.service
+    harness.settle(lambda: setup.trusted == ["02:00:00:00:00:01"], "the renewal")
+
+    def use(address: str) -> None:
+        printer = replace(service.settings.printer, bluetooth_address=address)
+        service.settings_changed(replace(service.settings, printer=printer))
+
+    use("02:00:00:00:00:02")
+    harness.settle(
+        lambda: (
+            setup.trusted[-1:] == ["02:00:00:00:00:02"]
+            and service.status().printer.trust == "trusted"
+        ),
+        "the renewal of the new address",
+    )
+    service.hooks.bluetooth_trust("02:00:00:00:00:01")  # the printer page trusts, then saves
+    use("02:00:00:00:00:01")
+    for _ in range(5):
+        service.tick(harness.clock.now)
+    assert setup.trusted == ["02:00:00:00:00:01", "02:00:00:00:00:02", "02:00:00:00:00:01"]
+    assert service.status().printer.trust == "trusted"
+
+
+def test_no_renewal_for_the_serial_transport_or_png_files(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    setup = FakeBluetoothSetup()
+    settings = make_settings(
+        printer=PrinterSettings(
+            transport=PrinterTransport.SERIAL, bluetooth_address="02:00:00:00:00:01"
+        )
+    )
+    options = ServiceOptions(
+        settings_path=tmp_path / "settings" / "settings.json", printer=PrinterKind.SETTINGS
+    )
+    harness = build_harness(settings, printer=ProbedFake(), options=options, bluetooth_setup=setup)
+    for _ in range(5):
+        harness.service.tick(harness.clock.now)
+    assert harness.service.status().printer.trust == ""
+
+    png = build_harness(
+        make_settings(printer=PrinterSettings(bluetooth_address="02:00:00:00:00:01")),
+        bluetooth_setup=setup,
+    )
+    for _ in range(5):
+        png.service.tick(png.clock.now)
+    assert png.service.status().printer.trust == ""
+    assert setup.trusted == []

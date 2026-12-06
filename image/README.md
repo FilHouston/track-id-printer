@@ -58,7 +58,31 @@ hardware.
   trust step run `bluetoothctl` as `tip`, which `bluetoothd`'s D-Bus policy
   admits through the group `bluetooth`. `bluetoothd` keeps its device list,
   and with it a trust, in `/var/lib/bluetooth` in the RAM overlay: it is gone
-  after a reboot. Printing does not depend on it.
+  after a reboot. Printing does not depend on it. The application therefore
+  trusts the configured printer again after every start, once `bluetoothctl
+  show` reports the controller powered, and after every change of the
+  address: `trust`, and if `bluetoothd` does not know the device yet, a search
+  and `trust` again. A failure is logged and shown on the status page and
+  retried after 60 s, doubling up to 5 minutes. `/var/lib/bluetooth` is not
+  moved to `/data`: that partition is read-only outside short write windows
+  (power-loss safety), while `bluetoothd` writes its cache and keys whenever it
+  likes.
+- **Printer address on the boot partition.** A new device has no printer
+  address and so cannot print the credentials receipt of its access point,
+  which is the only way into the web interface. The image therefore ships
+  `/boot/firmware/track-id-printer.txt` (from `files/boot/firmware/`), with
+  every line commented out. Anyone can edit it on the FAT partition of the
+  microSD card from any computer before the first start:
+  `printer_bluetooth_address=AA:BB:CC:DD:EE:FF` and optionally
+  `printer_bluetooth_channel=1`. The unit passes `--boot-file` with that path;
+  at start the service copies the address (and a valid channel) into the
+  settings while they have no address, and saves them like the other
+  first-start values. Invalid lines are logged and ignored. The partition is
+  mounted read-only (`defaults,ro`, vfat files readable by everyone), and
+  `ProtectSystem=strict` keeps it readable for the service; it is mounted by
+  `local-fs.target`, long before the service starts. Once the web interface
+  has an address, the file is ignored; clearing the address there makes the
+  file count again at the next start.
 - **Read-only root.** The stock Raspberry Pi OS mechanism is the `overlayroot`
   package plus `overlayroot=tmpfs` on the command line (this is what
   `raspi-config nonint enable_overlayfs` does in Bookworm; the interactive
@@ -110,7 +134,7 @@ hardware.
   checks both). **UNTESTED (M5):** that `nft -c` accepts the ruleset (CI checks
   this) and that nothing the data path needs is caught by the drops.
 - **Service.** `track-id-printer.service` runs
-  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets`
+  `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets --boot-file /boot/firmware/track-id-printer.txt`
   as user `tip`. `--remount-data`, `--set-host-name` and `--updates` switch on the
   parts that need the privileged actions below; without them (a development
   machine) the service never touches the system. The process exits with code 75
@@ -391,9 +415,11 @@ above; none of these behaviours has been observed.
   (`AF_BLUETOOTH`, `ProtectKernelModules`: the kernel loads `rfcomm` on the
   first socket); `bluetoothctl --timeout 8 scan on`, `devices` and `trust`
   work as `tip` through the group `bluetooth` and print the lines the parser
-  in `printer/bluetooth_setup.py` expects. Whether the reference printer needs
-  the trust at all, and how a search affects a print or a probe running at the
-  same time, is checked in M2.
+  in `printer/bluetooth_setup.py` expects; `bluetoothctl show` prints
+  `Powered: yes` once the controller is on. Whether the reference printer needs
+  the trust at all, whether it shows up in a search while it is idle (the
+  renewal after a reboot needs that), and how a search affects a print or a
+  probe running at the same time, is checked in M2.
 - RTC: the DS3231 appears as `/dev/rtc0` (I2C address 0x68); `tip-rtc-load.service`
   sets the clock; `hwclock --systohc` works through the polkit path.
 - Ethernet profile: link-local with and without DHCP (see above); interface name
@@ -418,6 +444,10 @@ above; none of these behaviours has been observed.
 - The web interface on the device: waitress binding the client address of `wlan0`
   and `10.42.0.1` (with `CAP_NET_BIND_SERVICE`, IPv4 only), the rebind after a DHCP
   renewal, and reachability from a phone on both networks.
+- The boot partition file: pi-gen's export step copies
+  `/boot/firmware/track-id-printer.txt` to the FAT partition, the service
+  reads it there, and a file saved by common editors on Windows and macOS
+  (byte order mark, CRLF line ends) is accepted.
 - The privileged actions through polkit: `hostnamectl set-hostname` (and
   `avahi-daemon` announcing the new name after the restart), `systemctl reboot`
   from `tip-action@reboot.service`, `nmcli connection add/delete` for the

@@ -39,6 +39,7 @@ from track_id_printer.library.pdb import parse_export
 from track_id_printer.network.manager import FakeWifiManager
 from track_id_printer.network.wifi import StartAccessPoint
 from track_id_printer.printer import PngPrinter
+from track_id_printer.printer.bluetooth_setup import FakeBluetoothSetup
 from track_id_printer.privileged import PrivilegedActions
 from track_id_printer.prodj.listener import ListenerPorts
 from track_id_printer.prodj.packets import TrackSlot
@@ -230,6 +231,8 @@ def build_harness(
         fake_wifi = wifi or FakeWifiManager()
         png_dir = tmp_path / "png"
         closer = CloseCounter()
+        # Never run bluetoothctl on the test machine.
+        kwargs.setdefault("bluetooth_setup", FakeBluetoothSetup())
         harness_options = options or ServiceOptions(
             settings_path=store.path, printer=PrinterKind.PNG, png_dir=png_dir
         )

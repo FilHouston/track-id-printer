@@ -82,6 +82,9 @@
     {% if view.printer_reachability %}
     <dt>Reachable</dt><dd{% if not view.printer_reachable %} class="error"{% endif %}>{{ view.printer_reachability }}</dd>
     {% endif %}
+    {% if view.printer_trust %}
+    <dt>Bluetooth trust</dt><dd{% if view.printer_trust_failed %} class="error"{% endif %}>{{ view.printer_trust }}</dd>
+    {% endif %}
     <dt>Last job</dt>
     <dd>{% if view.last_print %}{{ "succeeded" if view.last_print.ok else "failed" }} at {{ view.last_print.at }}{% if view.last_print.detail %} ({{ view.last_print.detail }}){% endif %}{% else %}no job since start{% endif %}</dd>
   </dl>
