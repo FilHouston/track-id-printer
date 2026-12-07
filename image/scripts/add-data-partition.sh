@@ -64,9 +64,23 @@ if [[ $(sfdisk --json "${image}" | grep -c '"node"') -ne 2 ]]; then
     exit 1
 fi
 
+# The new partition starts behind the last one, aligned to 1 MiB. sfdisk's
+# default start is the first free gap, which on pi-gen images is the space in
+# front of the boot partition.
+last_end="$(sfdisk --dump "${image}" | awk '
+    function field(name,    value) {
+        if (!match($0, name "= *[0-9]+")) return -1
+        value = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", value); return value + 0
+    }
+    /start=/ { end = field("start") + field("size"); if (end > max) max = end }
+    END { print max + 0 }')"
+[[ ${last_end} =~ ^[0-9]+$ && ${last_end} -gt 0 ]] || { echo "cannot read the partition table of ${image}" >&2; exit 1; }
+data_start=$(( (last_end + 2047) / 2048 * 2048 ))
+
+truncate --size="$(( data_start * 512 ))" "${image}"
 truncate --size="+${data_size_mib}M" "${image}"
-# Start and size default to "first free aligned sector" and "rest of the image".
-echo ',,83' | sfdisk --append --no-reread "${image}"
+# Size defaults to "rest of the image".
+echo "${data_start},,83" | sfdisk --append --no-reread "${image}"
 
 loop_device="$(losetup --find --show --partscan "${image}")"
 boot_device="${loop_device}p1"
@@ -107,8 +121,15 @@ if [[ -n ${wheelhouse} ]]; then
     # (python3-gpiozero, python3-lgpio), exactly as for a release installed by
     # update/apply.py (ADR 0015). The wheelhouse must not contain them.
     chroot "${work_dir}/root" /usr/bin/python3 -m venv --system-site-packages "${release}/venv"
+    # The glob is expanded here on the host, so list the wheels by their path
+    # inside the chroot.
+    wheels=()
+    for wheel in "${wheelhouse}"/*.whl; do
+        [[ -f ${wheel} ]] && wheels+=("/mnt/wheelhouse/$(basename "${wheel}")")
+    done
+    [[ ${#wheels[@]} -gt 0 ]] || { echo "no wheels in ${wheelhouse}" >&2; exit 1; }
     chroot "${work_dir}/root" "${release}/venv/bin/python" -m pip install \
-        --no-index --no-deps --ignore-installed --find-links /mnt/wheelhouse /mnt/wheelhouse/*.whl
+        --no-index --no-deps --ignore-installed --find-links /mnt/wheelhouse "${wheels[@]}"
     touch "${data}/releases/${version}/COMPLETE"
     ln -s "releases/${version}" "${data}/current"
     chown -R "${tip_ids}" "${data}/releases"

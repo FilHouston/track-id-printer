@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "track-id-printer"
-version = "0.0.0"
+version = "0.1.0"
 description = "Standalone receipt printer that prints the currently playing track from a Pro DJ Link network at the push of a button."
 readme = "README.md"
 license = "GPL-3.0-or-later"

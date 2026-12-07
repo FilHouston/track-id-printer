@@ -3,4 +3,4 @@
 
 """Standalone receipt printer for the currently playing track on a Pro DJ Link network."""
 
-__version__ = "0.0.0"
+__version__ = "0.1.0"

@@ -13,8 +13,10 @@ that applies it. Decisions: [ADR 0018](../docs/adr/0018-platform-raspberry-pi-4.
 [0014](../docs/adr/0014-wifi-client-and-timed-access-point.md),
 [0015](../docs/adr/0015-update-bundles.md). Pins: [hardware/wiring.md](../hardware/wiring.md).
 
-**Status: nothing here has been run on a device.** No image has been built
-either. What CI can check is listed under "Checks"; everything else is marked
+**Status: nothing here has been run on a device.** The image is built by the
+release workflow (`.github/workflows/release.yml`) on a GitHub-hosted ARM
+runner, including the data partition with the application. What CI can check is
+listed under "Checks"; everything else is marked
 **UNTESTED (M5)** below and has to be confirmed when milestone M5 is run on
 hardware.
 
@@ -259,8 +261,8 @@ list is in the architecture document.
 The System page accepts a `.tipbundle` (32 MiB at most) when the service runs
 with `--updates`. It is verified with the public keys in
 `/usr/local/share/track-id-printer/keys` (`--update-keys-dir`; the directory is
-on the read-only root, `image/build.sh` copies the keys from `TIP_UPDATE_KEYS`;
-no key is committed, and an image without one accepts no update), and installed
+on the read-only root; it holds the project's release key `tip-release-1.pem`,
+and `image/build.sh` adds the keys from `TIP_UPDATE_KEYS`), and installed
 by `update/apply.py` below `/data` (`--update-root`) with `/data` writable only
 while it runs. It is refused while any Pro DJ Link device was heard on Ethernet
 within the last 60 seconds. After success the service starts
@@ -402,9 +404,9 @@ boot guard (`tests/test_image_boot_guard.py`).
 Everything below is **UNTESTED (M5)**. The files exist and pass the checks
 above; none of these behaviours has been observed.
 
-- The pi-gen build itself (`build.sh`, the stage, the `fstab` edit, `ROOTDEV`
-  substitution in `cmdline.txt`) and `add-data-partition.sh` (partitioning,
-  loop devices, qemu chroot, `pip install`).
+- `add-data-partition.sh` on a non-ARM host (qemu chroot). The pi-gen build
+  and the script on an ARM host run in the release workflow; whether the
+  resulting `fstab`, `cmdline.txt` and partitions boot is checked on a device.
 - That the Raspberry Pi kernel and initramfs honour `overlayroot=tmpfs:recurse=0`
   with `auto_initramfs=1`, that the initramfs gets the overlayroot hooks during
   the build, and that `/data` is mounted normally (not as overlay) afterwards.

@@ -62,7 +62,9 @@ contacts a package index and never installs a source distribution.
 
 - Algorithm: **Ed25519**: small keys and signatures, no parameters to get
   wrong, deterministic.
-- The maintainer signs offline. The private key is never stored in CI; the
+- The maintainer signs offline (for GitHub releases:
+  `scripts/sign-release.sh`, key id `tip-release-1`, whose public key is
+  committed in `image/files/usr/local/share/track-id-printer/keys/`). The private key is never stored in CI; the
   release build produces the unsigned bundle and signing is a separate manual
   step.
 - The public key (and a second one for rotation, if needed) is part of the

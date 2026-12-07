@@ -230,6 +230,27 @@ def test_build_produces_a_readable_unsigned_bundle(tmp_path: Path) -> None:
     assert manifest.target == TARGET
 
 
+def test_long_wheel_name_with_several_platform_tags_round_trips(tmp_path: Path) -> None:
+    # Real wheels such as MarkupSafe carry several platform tags; the member
+    # name "payload/<wheel>" no longer fits the 100-byte ustar name field.
+    wheels = tmp_path / "wheels"
+    wheels.mkdir()
+    long_name = (
+        "markupsafe-3.0.4-cp311-cp311-manylinux2014_aarch64."
+        "manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+    )
+    wheel = make_wheel(wheels).rename(wheels / long_name)
+    out = tmp_path / "long.tipbundle"
+    build_bundle([wheel], "1.0", TARGET, "test", out)
+    destination = tmp_path / "staging"
+    destination.mkdir()
+    with BundleReader.open(out) as reader:
+        manifest_bytes, _ = reader.read_signed_part()
+        manifest = parse_manifest(manifest_bytes)
+        reader.read_payload(manifest, destination)
+    assert (destination / long_name).read_bytes() == wheel.read_bytes()
+
+
 def test_build_is_reproducible(tmp_path: Path) -> None:
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()

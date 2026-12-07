@@ -309,9 +309,16 @@ base.
 
 ## 8. Build the image
 
-There is no downloadable image yet; you build it yourself. The process is
-described in detail in [image/README.md](../image/README.md). The whole
-section is **UNTESTED**: no image has been built so far.
+**Shortcut:** every [release](https://github.com/FilHouston/track-id-printer/releases)
+has a ready image `track-id-printer-<version>.img.xz` with the application
+already installed. Download it, check it against the `.sha256` file, unpack it
+(`unxz`) and continue with [9](#9-flash-the-microsd-card). The released image
+trusts the project's release key, so it accepts the signed update bundles of
+later releases (see [12](#12-updates-and-backups)). Build the image yourself (8.1–8.5)
+if you want to change it or sign updates with your own key.
+
+The process is described in detail in [image/README.md](../image/README.md).
+The image is built automatically for every release, but has not been run on a device yet (**UNTESTED**, milestone M5).
 
 The result is a Raspberry Pi OS Lite (Bookworm, 64-bit) with a read-only root
 file system, without SSH and without login. The application lives on its own
@@ -511,8 +518,12 @@ Details: [README – Safety promise](../README.md#safety-promise).
 
 - **Settings backup:** System page → export. The file contains everything
   except passwords. It can be imported on another device to clone a setup.
-- **Software update:** build a bundle (`track-id-printer-bundle build`, then
-  `sign` with your private key) and upload the `.tipbundle` on the System page.
+- **Software update:** download `track-id-printer-<version>.tipbundle` from
+  the [release](https://github.com/FilHouston/track-id-printer/releases) and
+  upload it on the System page (the device has no internet access and never
+  updates itself). With a self-built image and your own key, build a bundle
+  instead (`track-id-printer-bundle build`, then `sign` with your private
+  key).
   The update is refused while players were seen on the DJ network within the
   last 60 seconds. After the upload the device restarts and tests the new
   version; if it does not come up healthy, it returns to the previous one

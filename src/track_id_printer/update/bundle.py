@@ -84,6 +84,17 @@ class _Header:
     size: int
 
 
+def _field(field: bytes, what: str) -> str:
+    """Decode a NUL-terminated ASCII header field; raise :class:`BundleError`."""
+    raw, _, rest = field.partition(b"\0")
+    if any(rest):
+        raise BundleError(f"archive member {what} is malformed")
+    try:
+        return raw.decode("ascii")
+    except UnicodeDecodeError as error:
+        raise BundleError(f"archive member {what} is not ASCII") from error
+
+
 def _octal(field: bytes, what: str) -> int:
     text = field.rstrip(b"\0 ")
     if not text or any(byte not in b"01234567" for byte in text):
@@ -129,15 +140,15 @@ class BundleReader:
             raise BundleError("archive header checksum mismatch")
         if block[156:157] not in (b"0", b"\0"):
             raise BundleError("archive member is not a regular file")
-        if any(block[157:257]) or any(block[345:500]):
-            raise BundleError("archive member has a link target or a path prefix")
-        raw_name, _, rest = block[:100].partition(b"\0")
-        if any(rest):
-            raise BundleError("archive member name is malformed")
-        try:
-            name = raw_name.decode("ascii")
-        except UnicodeDecodeError as error:
-            raise BundleError("archive member name is not ASCII") from error
+        if any(block[157:257]):
+            raise BundleError("archive member has a link target")
+        # ustar stores names longer than 100 bytes split at a slash: the part
+        # before it in the prefix field. Long wheel names (several platform
+        # tags) end up there as "payload" + "<wheel>".
+        name = _field(block[:100], "name")
+        prefix = _field(block[345:500], "path prefix")
+        if prefix:
+            name = f"{prefix}/{name}"
         return _Header(name, _octal(block[124:136], "size"))
 
     def _expect(self, name: str, *, max_size: int, exact: int | None = None) -> _Header:
