@@ -1,6 +1,6 @@
 # 0019: Send receipts to the printer over Bluetooth
 
-- Status: accepted
+- Status: accepted; power path superseded by 0021
 - Date: 2026-12-06
 
 ## Context

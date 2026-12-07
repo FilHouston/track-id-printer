@@ -110,5 +110,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Ethernet only) instead of only listening, and goes silent on a collision.
   The status page shows the number; the Ethernet firewall lets exactly these
   broadcasts out (ADR 0020, supersedes ADR 0005).
+- Hardware: the printer is no longer plugged into the Pi. Its USB cable, with
+  the USB-A plug cut off, is soldered with plus and minus directly to the
+  USB-C panel socket, so the printer charges whenever the device is powered
+  without loading the Pi's USB ports (ADR 0021). Wiring, bill of materials,
+  build guide and enclosure notes updated.
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main

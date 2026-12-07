@@ -49,7 +49,8 @@ flowchart LR
     PSU[USB-C power supply 5 V] --> SOCK[USB-C panel socket]
     SOCK --> PI[Raspberry Pi 4 Model B]
     SOCK --> LED[LED ring of the button]
-    PI -->|USB: data + charging| PRN[Battery receipt printer]
+    SOCK -->|5 V: charging| PRN[Battery receipt printer]
+    PI -.->|Bluetooth: receipts| PRN
     PI -->|GPIO| BTN[Button + LED ring]
     PI -->|I2C| RTC[DS3231 real-time clock]
     PI -->|Ethernet| SW[DJ network switch]
@@ -73,7 +74,7 @@ The full list with specifications and example prices (about 160 EUR) is in
 
 | # | Part | Note |
 | ---: | --- | --- |
-| 1 | Raspberry Pi 4 Model B | Any memory size; Ethernet for the DJ network, USB for the printer |
+| 1 | Raspberry Pi 4 Model B | Any memory size; Ethernet for the DJ network, Bluetooth for the printer |
 | 2 | Small passive heat sink for the Pi 4 | At most 6 mm high |
 | 3 | microSD card 16–32 GB | High-endurance type preferred |
 | 4 | Battery-powered 58 mm receipt printer with USB, ESC/POS | Reference model Netum NT-1809DD |
@@ -83,7 +84,7 @@ The full list with specifications and example prices (about 160 EUR) is in
 | 9 | USB-C panel socket with CC resistors | See [3.1](#31-usb-c-panel-socket) |
 | 10 | Logic-level N-channel MOSFET, 100 Ω and 100 kΩ resistors | Switches the LED ring |
 | 11 | USB-C power supply, 5 V ≥ 3 A | Ideally 5.1 V |
-| 12 | USB cable from USB-A to the printer | Short; often supplied with the printer |
+| 12 | USB cable from USB-A to the printer | Often supplied with the printer; the USB-A plug is cut off, see [4](#4-wire-the-power-supply) |
 | 13 | RJ45 panel feed-through | |
 | 14 | Enclosure | 3D printed, see [7](#7-enclosure) |
 | 15 | Wire, connectors, M2.5 screws, heat-set inserts, magnets | |
@@ -162,21 +163,38 @@ ring.
 
 ## 4. Wire the power supply
 
-All grounds are connected to **one common ground**: USB-C socket, Pi and the
-MOSFET source.
+All grounds are connected to **one common ground**: USB-C socket, Pi, printer
+cable and the MOSFET source.
 
 ```mermaid
 flowchart LR
     PSU[USB-C power supply<br/>5 V ≥ 3 A] -->|USB-C| SOCK[USB-C panel socket]
     SOCK -->|5 V| PI[Raspberry Pi<br/>pin 2 5 V, pin 6 GND]
     SOCK -->|5 V| LEDP[LED ring +]
+    SOCK -->|5 V, GND| PRN[Printer USB cable<br/>red +, black −]
 ```
 
 1. **LED ring plus:** to 5 V of the socket. The minus side of the ring is
    switched by the MOSFET (section 5).
-2. **Do not connect the Pi yet.** Its supply (pin 2 = 5 V, pin 6 = GND) comes
+2. **Printer charging cable:** the printer is **not** plugged into the Pi; a
+   USB port of the Pi cannot reliably supply its charging current
+   ([ADR 0021](adr/0021-charge-the-printer-from-the-power-socket.md)).
+   Instead its USB cable gets power directly from the socket:
+   1. Cut off the USB-A plug, leaving enough cable to reach from the printer
+      to the USB-C socket (about 30 cm). Strip the outer jacket for about
+      3 cm.
+   2. Inside are four wires: **red = plus (5 V)**, **black = minus (GND)**,
+      white and green = data. If the colours differ, find plus and minus with
+      the multimeter's continuity test against the cut-off plug: looking into
+      the USB-A plug with the contacts on top, plus is the outer contact on
+      the left, minus the outer contact on the right.
+   3. Solder red to 5 V (VBUS) and black to GND of the socket, in parallel to
+      the Pi's supply wires; insulate the joints with heat-shrink tubing.
+   4. Shorten white and green and insulate each one separately. They are not
+      connected.
+3. **Do not connect the Pi yet.** Its supply (pin 2 = 5 V, pin 6 = GND) comes
    last, after the check in section 6. Use wires of at least 0.5 mm²
-   (AWG 20); the printer's charging current flows through them as well.
+   (AWG 20) from the socket to the Pi.
 
 Never power the Pi through its own USB-C port while it is wired to the
 USB-C panel socket.
@@ -206,8 +224,9 @@ reference: [hardware/wiring.md](../hardware/wiring.md).
 
 ### 5.2 Printer
 
-Connect the printer's USB cable to one of the Pi's USB-A ports. It only
-charges the printer's battery; the receipts go over Bluetooth.
+Nothing to wire: the printer is charged from the USB-C socket (section 4) and
+receives the receipts over Bluetooth. Do not plug it into a USB port of the
+Pi.
 
 ### 5.3 Button
 
@@ -254,9 +273,12 @@ Unplug the power supply and go through this list with the multimeter:
 - [ ] 5 V from the socket on pin 2, GND on pin 6 – not swapped.
 - [ ] RTC on 3.3 V (pin 1), not on 5 V.
 - [ ] The USB-C power port of the Pi is free.
+- [ ] Printer cable: red on 5 V, black on GND of the socket – not swapped;
+      white and green insulated; no continuity between red and black.
+- [ ] The printer's cable is not plugged into a USB port of the Pi.
 
-Then plug in the power supply **without** the microSD card and measure about
-5 V between pin 2 and pin 6. Without a card the Pi does not boot; this step
+Then plug in the power supply **without** the microSD card and without the
+printer connected, and measure about 5 V between pin 2 and pin 6. Without a card the Pi does not boot; this step
 only checks the voltage. Unplug again.
 
 ## 7. Enclosure
@@ -279,9 +301,9 @@ base.
 4. Mount button, USB-C socket and RJ45 feed-through, then the Pi on the
    columns (USB and Ethernet ports to the right), RTC and MOSFET breakout with
    double-sided tape in their frames.
-5. Plug the printer's USB cable into the lower port of the Pi's front USB
-   socket and lead it forward through the channel on the right of the
-   printer.
+5. Lead the printer's charging cable from the USB-C socket forward through
+   the channel on the right of the printer. It is not plugged into the Pi; the
+   Pi's USB ports stay free.
 6. Lay the printer into its compartment, plug in its USB cable and fix the
    spare cable length with cable ties.
 
@@ -503,7 +525,8 @@ Details: [README – Safety promise](../README.md#safety-promise).
 | Problem | Likely cause and fix |
 | --- | --- |
 | Pi does not start, green LED stays off | No 5 V at pin 2: CC resistors missing in the USB-C socket, leads swapped, or power supply off. |
-| Pi restarts while printing or charging | Voltage drop: wires too thin, power supply below 3 A. |
+| Pi restarts while printing or charging | Voltage drop: wires too thin, power supply below 3 A, or the printer plugged into the Pi's USB port instead of the socket. |
+| Printer does not charge | Red and black of the printer cable not on 5 V / GND of the socket, or swapped; printer switched off (some models only charge when on). |
 | Long press prints nothing | Printer switched off or battery empty, wrong Bluetooth address, no paper. The status page shows whether the printer was reachable at the last check. |
 | LED never breathes, status page says "printer not reachable" | Printer switched off, battery empty or wrong Bluetooth address on the Printer page. |
 | Print too faint | Increase heating time on the Printer page; charge the printer. |

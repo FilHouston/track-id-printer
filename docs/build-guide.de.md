@@ -51,7 +51,8 @@ flowchart LR
     PSU[USB-C-Netzteil 5 V] --> SOCK[USB-C-Einbaubuchse]
     SOCK --> PI[Raspberry Pi 4 Model B]
     SOCK --> LED[LED-Ring des Tasters]
-    PI -->|USB: Daten + Laden| PRN[Akku-Bondrucker]
+    SOCK -->|5 V: Laden| PRN[Akku-Bondrucker]
+    PI -.->|Bluetooth: Bons| PRN
     PI -->|GPIO| BTN[Taster + LED-Ring]
     PI -->|I2C| RTC[DS3231 Echtzeituhr]
     PI -->|Ethernet| SW[Switch im DJ-Netzwerk]
@@ -75,7 +76,7 @@ Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 160 EUR) s
 
 | # | Teil | Hinweis |
 | ---: | --- | --- |
-| 1 | Raspberry Pi 4 Model B | Beliebige Speichergröße; Ethernet für das DJ-Netzwerk, USB für den Drucker |
+| 1 | Raspberry Pi 4 Model B | Beliebige Speichergröße; Ethernet für das DJ-Netzwerk, Bluetooth für den Drucker |
 | 2 | Kleiner passiver Kühlkörper für den Pi 4 | Höchstens 6 mm hoch |
 | 3 | microSD-Karte 16–32 GB | Typ mit hoher Haltbarkeit (High Endurance) bevorzugt |
 | 4 | Akkubetriebener 58-mm-Bondrucker mit USB, ESC/POS | Referenzmodell Netum NT-1809DD |
@@ -85,7 +86,7 @@ Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 160 EUR) s
 | 9 | USB-C-Einbaubuchse mit CC-Widerständen | Siehe [3.1](#31-usb-c-einbaubuchse) |
 | 10 | Logic-Level-N-Kanal-MOSFET, Widerstände 100 Ω und 100 kΩ | Schaltet den LED-Ring |
 | 11 | USB-C-Netzteil, 5 V ≥ 3 A | Am besten 5,1 V |
-| 12 | USB-Kabel von USB-A zum Drucker | Kurz; liegt dem Drucker oft bei |
+| 12 | USB-Kabel von USB-A zum Drucker | Liegt dem Drucker oft bei; der USB-A-Stecker wird abgeschnitten, siehe [4](#4-stromversorgung-verdrahten) |
 | 13 | RJ45-Einbaudurchführung | |
 | 14 | Gehäuse | 3D-gedruckt, siehe [7](#7-gehäuse) |
 | 15 | Draht, Steckverbinder, M2.5-Schrauben, Gewindeeinsätze zum Einschmelzen, Magnete | |
@@ -163,21 +164,37 @@ Ein beleuchteter Taster hat zwei getrennte Teile: die Schaltkontakte und den LED
 
 ## 4. Stromversorgung verdrahten
 
-Alle Massen werden zu **einer gemeinsamen Masse** verbunden: USB-C-Buchse, Pi und der
-Source-Anschluss des MOSFETs.
+Alle Massen werden zu **einer gemeinsamen Masse** verbunden: USB-C-Buchse, Pi,
+Druckerkabel und der Source-Anschluss des MOSFETs.
 
 ```mermaid
 flowchart LR
     PSU[USB-C-Netzteil<br/>5 V ≥ 3 A] -->|USB-C| SOCK[USB-C-Einbaubuchse]
     SOCK -->|5 V| PI[Raspberry Pi<br/>Pin 2 5 V, Pin 6 GND]
     SOCK -->|5 V| LEDP[LED-Ring +]
+    SOCK -->|5 V, GND| PRN[USB-Kabel des Druckers<br/>rot +, schwarz −]
 ```
 
 1. **LED-Ring Plus:** an 5 V der Buchse. Die Minusseite des Rings wird vom
    MOSFET geschaltet (Abschnitt 5).
-2. **Schließe den Pi noch nicht an.** Seine Versorgung (Pin 2 = 5 V, Pin 6 = GND) kommt
-   zuletzt, nach der Prüfung in Abschnitt 6. Verwende Leitungen von mindestens 0,5 mm²
-   (AWG 20); der Ladestrom des Druckers fließt ebenfalls darüber.
+2. **Ladekabel des Druckers:** Der Drucker wird **nicht** am Pi eingesteckt; ein
+   USB-Anschluss des Pi liefert seinen Ladestrom nicht zuverlässig
+   ([ADR 0021](adr/0021-charge-the-printer-from-the-power-socket.md)).
+   Stattdessen bekommt sein USB-Kabel den Strom direkt von der Buchse:
+   1. Schneide den USB-A-Stecker ab und lass so viel Kabel stehen, dass es vom
+      Drucker bis zur USB-C-Buchse reicht (etwa 30 cm). Entferne den
+      Außenmantel auf etwa 3 cm.
+   2. Darin liegen vier Adern: **rot = Plus (5 V)**, **schwarz = Minus (GND)**,
+      weiß und grün = Daten. Weichen die Farben ab, finde Plus und Minus mit
+      dem Durchgangsprüfer des Multimeters am abgeschnittenen Stecker: Blickst
+      du in den USB-A-Stecker mit den Kontakten oben, ist Plus der äußere
+      Kontakt links, Minus der äußere Kontakt rechts.
+   3. Löte Rot an 5 V (VBUS) und Schwarz an GND der Buchse, parallel zu den
+      Versorgungsleitungen des Pi; isoliere die Lötstellen mit Schrumpfschlauch.
+   4. Kürze Weiß und Grün und isoliere beide einzeln. Sie bleiben unbeschaltet.
+3. **Schließe den Pi noch nicht an.** Seine Versorgung (Pin 2 = 5 V, Pin 6 = GND) kommt
+   zuletzt, nach der Prüfung in Abschnitt 6. Verwende von der Buchse zum Pi
+   Leitungen von mindestens 0,5 mm² (AWG 20).
 
 Versorge den Pi nie über seinen eigenen USB-C-Anschluss, solange er mit der
 USB-C-Einbaubuchse verdrahtet ist.
@@ -207,8 +224,9 @@ Referenz: [hardware/wiring.md](../hardware/wiring.md).
 
 ### 5.2 Drucker
 
-Stecke das USB-Kabel des Druckers in einen der USB-A-Anschlüsse des Pi. Es lädt
-nur den Akku des Druckers; die Bons laufen über Bluetooth.
+Hier gibt es nichts zu verdrahten: Der Drucker wird über die USB-C-Buchse geladen
+(Abschnitt 4) und bekommt die Bons über Bluetooth. Stecke ihn nicht an einen
+USB-Anschluss des Pi.
 
 ### 5.3 Taster
 
@@ -255,9 +273,12 @@ Ziehe das Netzteil ab und gehe diese Liste mit dem Multimeter durch:
 - [ ] 5 V der Buchse an Pin 2, GND an Pin 6 – nicht vertauscht.
 - [ ] RTC an 3,3 V (Pin 1), nicht an 5 V.
 - [ ] Der USB-C-Stromanschluss des Pi ist frei.
+- [ ] Druckerkabel: Rot an 5 V, Schwarz an GND der Buchse – nicht vertauscht;
+      Weiß und Grün isoliert; kein Durchgang zwischen Rot und Schwarz.
+- [ ] Das Kabel des Druckers steckt in keinem USB-Anschluss des Pi.
 
-Stecke dann das Netzteil **ohne** microSD-Karte ein und miss etwa
-5 V zwischen Pin 2 und Pin 6. Ohne Karte bootet der Pi nicht;
+Stecke dann das Netzteil **ohne** microSD-Karte und ohne angeschlossenen Drucker
+ein und miss etwa 5 V zwischen Pin 2 und Pin 6. Ohne Karte bootet der Pi nicht;
 dieser Schritt prüft nur die Spannung. Ziehe das Netzteil wieder ab.
 
 ## 7. Gehäuse
@@ -280,9 +301,9 @@ Buchsen deines Pi vor dem Druck des ganzen Unterteils mit dem STEP-Modell.
 4. Baue Taster, USB-C-Einbaubuchse und RJ45-Einbaudurchführung ein, dann den
    Pi auf die Säulen (USB- und Ethernet-Buchsen nach rechts), Echtzeituhr und
    MOSFET-Platine mit doppelseitigem Klebeband in ihre Rahmen.
-5. Stecke das USB-Kabel des Druckers in den unteren Anschluss der vorderen
-   USB-Buchse des Pi und führe es durch den Kanal rechts neben dem Drucker
-   nach vorn.
+5. Führe das Ladekabel des Druckers von der USB-C-Buchse durch den Kanal rechts
+   neben dem Drucker nach vorn. Es wird nicht am Pi eingesteckt; die
+   USB-Anschlüsse des Pi bleiben frei.
 6. Lege den Drucker in sein Fach, stecke sein USB-Kabel ein und fixiere die
    Kabelreserve mit Kabelbindern.
 
@@ -504,7 +525,8 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
 | Problem | Wahrscheinliche Ursache und Abhilfe |
 | --- | --- |
 | Pi startet nicht, grüne LED bleibt aus | Keine 5 V an Pin 2: CC-Widerstände in der USB-C-Buchse fehlen, Leitungen vertauscht oder Netzteil aus. |
-| Pi startet beim Drucken oder Laden neu | Spannungseinbruch: Leitungen zu dünn, Netzteil unter 3 A. |
+| Pi startet beim Drucken oder Laden neu | Spannungseinbruch: Leitungen zu dünn, Netzteil unter 3 A, oder der Drucker steckt am USB-Anschluss des Pi statt an der Buchse. |
+| Drucker lädt nicht | Rot und Schwarz des Druckerkabels nicht an 5 V / GND der Buchse oder vertauscht; Drucker ausgeschaltet (manche Modelle laden nur eingeschaltet). |
 | Langer Druck druckt nichts | Drucker ausgeschaltet oder Akku leer, falsche Bluetooth-Adresse, kein Papier. Die Statusseite zeigt, ob der Drucker bei der letzten Prüfung erreichbar war. |
 | LED atmet nie, Statusseite meldet „printer not reachable“ | Drucker ausgeschaltet, Akku leer oder falsche Bluetooth-Adresse auf der Seite Printer. |
 | Druck zu blass | Erhöhe auf der Seite Printer die Heizzeit; lade den Drucker. |

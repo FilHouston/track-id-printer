@@ -9,13 +9,16 @@ flowchart LR
     PSU[USB-C power supply<br/>5 V ≥ 3 A] -->|USB-C| SOCK[USB-C panel socket<br/>with CC resistors]
     SOCK -->|5 V| PI[Raspberry Pi<br/>pin 2 5 V, pin 6 GND]
     SOCK -->|5 V| LEDP[LED ring +]
-    PI -->|USB-A: charging only| PRN[Battery receipt printer]
+    SOCK -->|5 V: charging only| PRN[Battery receipt printer]
     PI -.->|Bluetooth: receipts| PRN
 ```
 
 All grounds (USB-C socket, Pi, MOSFET source) are connected to one common
-ground. The printer is connected only through its USB cable, which charges
-its battery; the receipts go over Bluetooth
+ground. The printer is charged through its USB cable, whose USB-A plug is cut
+off: red (VBUS) to 5 V and black (GND) to GND of the USB-C socket, white and
+green insulated and not connected. The printer is **not** plugged into the
+Pi ([ADR 0021](../docs/adr/0021-charge-the-printer-from-the-power-socket.md));
+the receipts go over Bluetooth
 ([ADR 0019](../docs/adr/0019-print-over-bluetooth.md)).
 
 Feeding 5 V into header pin 2 bypasses the Pi's input protection. Never
@@ -56,7 +59,7 @@ flowchart LR
 
 | Connection | From | To |
 | --- | --- | --- |
-| Printer | Printer USB port | USB-A port of the Pi (charging only; data over Bluetooth) |
+| Printer | Printer USB cable, red / black | USB-C socket VBUS / GND (charging only; not to the Pi; data over Bluetooth) |
 | Network | Pi RJ45 socket | RJ45 panel feed-through |
 
 ## Raspberry Pi configuration (set by the image)

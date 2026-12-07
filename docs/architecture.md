@@ -357,8 +357,9 @@ Details: [hardware/](../hardware/).
 - Raspberry Pi 4 Model B with its built-in Ethernet port, Raspberry Pi OS Lite
   64-bit ([ADR 0018](adr/0018-platform-raspberry-pi-4.md)).
 - Battery-powered 58 mm receipt printer (ESC/POS), connected over Bluetooth
-  ([ADR 0019](adr/0019-print-over-bluetooth.md)); a USB port of the Pi only
-  charges it ([ADR 0017](adr/0017-battery-powered-usb-receipt-printer.md)).
+  ([ADR 0019](adr/0019-print-over-bluetooth.md)); it is charged directly from
+  the USB-C power socket, not from the Pi
+  ([ADR 0021](adr/0021-charge-the-printer-from-the-power-socket.md)).
 - Push button on a GPIO input; its LED ring is driven from the 5 V rail through
   a transistor and dimmed with PWM ("breathing").
 - DS3231 real-time clock on I2C.
