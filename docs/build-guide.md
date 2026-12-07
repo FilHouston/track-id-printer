@@ -318,7 +318,7 @@ later releases (see [12](#12-updates-and-backups)). Build the image yourself (8.
 if you want to change it or sign updates with your own key.
 
 The process is described in detail in [image/README.md](../image/README.md).
-The image has not been run on a device yet (**UNTESTED**, milestone M5).
+The image is built automatically for every release, but has not been run on a device yet (**UNTESTED**, milestone M5).
 
 The result is a Raspberry Pi OS Lite (Bookworm, 64-bit) with a read-only root
 file system, without SSH and without login. The application lives on its own

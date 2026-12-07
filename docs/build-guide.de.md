@@ -319,7 +319,7 @@ nimmt deshalb die signierten Update-Bundles späterer Releases an (siehe
 Updates mit eigenem Schlüssel signieren willst.
 
 Der Ablauf ist ausführlich in [image/README.md](../image/README.md)
-beschrieben. Das Image lief noch auf keinem Gerät (**UNGETESTET**, Meilenstein M5).
+beschrieben. Das Image wird für jedes Release automatisch gebaut, lief aber noch auf keinem Gerät (**UNGETESTET**, Meilenstein M5).
 
 Das Ergebnis ist ein Raspberry Pi OS Lite (Bookworm, 64 Bit) mit schreibgeschütztem Root-Dateisystem,
 ohne SSH und ohne Login. Die Anwendung liegt auf einer eigenen
