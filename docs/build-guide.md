@@ -309,9 +309,16 @@ base.
 
 ## 8. Build the image
 
-There is no downloadable image yet; you build it yourself. The process is
-described in detail in [image/README.md](../image/README.md). The whole
-section is **UNTESTED**: no image has been built so far.
+**Shortcut:** every [release](https://github.com/FilHouston/track-id-printer/releases)
+has a ready image `track-id-printer-<version>.img.xz` with the application
+already installed. Download it, check it against the `.sha256` file, unpack it
+(`unxz`) and continue with [9](#9-flash-the-microsd-card). The released image
+contains no update key: it accepts no update bundles, a new version is
+installed by flashing the new image. Build the image yourself (8.1–8.5) if you
+want signed updates with your own key.
+
+The process is described in detail in [image/README.md](../image/README.md).
+The image has not been run on a device yet (**UNTESTED**, milestone M5).
 
 The result is a Raspberry Pi OS Lite (Bookworm, 64-bit) with a read-only root
 file system, without SSH and without login. The application lives on its own

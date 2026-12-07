@@ -309,9 +309,17 @@ Buchsen deines Pi vor dem Druck des ganzen Unterteils mit dem STEP-Modell.
 
 ## 8. Image bauen
 
-Es gibt noch kein herunterladbares Image; du baust es selbst. Der Ablauf ist
-ausführlich in [image/README.md](../image/README.md) beschrieben. Der gesamte
-Abschnitt ist **UNGETESTET**: Bisher wurde kein Image gebaut.
+**Abkürzung:** Jedes [Release](https://github.com/FilHouston/track-id-printer/releases)
+enthält ein fertiges Image `track-id-printer-<version>.img.xz`, in dem die
+Anwendung schon installiert ist. Lade es herunter, prüfe es mit der Datei
+`.sha256`, entpacke es (`unxz`) und mach mit [9](#9-microsd-karte-flashen)
+weiter. Das veröffentlichte Image enthält keinen Update-Schlüssel: Es nimmt keine
+Update-Bundles an, eine neue Version wird durch Flashen des neuen Images
+installiert. Baue das Image selbst (8.1–8.5), wenn du signierte Updates mit
+eigenem Schlüssel willst.
+
+Der Ablauf ist ausführlich in [image/README.md](../image/README.md)
+beschrieben. Das Image lief noch auf keinem Gerät (**UNGETESTET**, Meilenstein M5).
 
 Das Ergebnis ist ein Raspberry Pi OS Lite (Bookworm, 64 Bit) mit schreibgeschütztem Root-Dateisystem,
 ohne SSH und ohne Login. Die Anwendung liegt auf einer eigenen

@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-07
+
+First pre-release. The software is complete for milestones M1 to M5; the
+device itself (image, wiring, enclosure) has not yet been verified on
+hardware.
+
 ### Added
+
+- Release workflow that builds the flashable SD card image (pi-gen, pinned
+  commit, data partition with the application installed) on a GitHub-hosted
+  ARM runner and attaches it to the GitHub release.
 
 - Project foundation: licensing (GPL-3.0-or-later for software,
   CERN-OHL-S-2.0 for hardware), REUSE compliance, contribution guidelines,
@@ -116,4 +126,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without loading the Pi's USB ports (ADR 0021). Wiring, bill of materials,
   build guide and enclosure notes updated.
 
-[Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
+[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.0
