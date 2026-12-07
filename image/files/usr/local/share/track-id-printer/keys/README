@@ -7,7 +7,7 @@ key here (at most eight) and then requires that the bundle's manifest names the
 key that verified. This directory is on the read-only root, so a bundle cannot
 change it; a key change reaches a device with a new image.
 
-No key is committed. The maintainer who signs releases puts the public key in
-this directory before the image is built (image/build.sh copies the directory
-named by TIP_UPDATE_KEYS if it is set). An image without a key accepts no
-update.
+tip-release-1.pem is the project's release key: the bundles attached to the
+GitHub releases are signed with it, offline (scripts/sign-release.sh). Anyone
+who builds an image can add their own keys: image/build.sh copies the
+directory named by TIP_UPDATE_KEYS next to this one.

@@ -259,8 +259,8 @@ list is in the architecture document.
 The System page accepts a `.tipbundle` (32 MiB at most) when the service runs
 with `--updates`. It is verified with the public keys in
 `/usr/local/share/track-id-printer/keys` (`--update-keys-dir`; the directory is
-on the read-only root, `image/build.sh` copies the keys from `TIP_UPDATE_KEYS`;
-no key is committed, and an image without one accepts no update), and installed
+on the read-only root; it holds the project's release key `tip-release-1.pem`,
+and `image/build.sh` adds the keys from `TIP_UPDATE_KEYS`), and installed
 by `update/apply.py` below `/data` (`--update-root`) with `/data` writable only
 while it runs. It is refused while any Pro DJ Link device was heard on Ethernet
 within the last 60 seconds. After success the service starts

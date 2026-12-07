@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Build the flashable SD card image (pi-gen, data partition with the
-# application installed) on a GitHub-hosted ARM runner. On a tag v* the image
-# is attached to a GitHub release; on a pull request that changes the build,
-# it is only built and kept as an artifact for a few days.
+# application installed) and the unsigned update bundle on a GitHub-hosted ARM
+# runner. On a tag v* both are attached to a GitHub release; on a pull request
+# that changes the build, they are only kept as an artifact for a few days.
 #
-# The published image carries no update key, so it accepts no update bundle;
-# a new version is installed by flashing the new image (see image/README.md).
+# The image trusts the project's release key (tip-release-1). The private key
+# never reaches CI (ADR 0015): the maintainer signs the bundle offline with
+# scripts/sign-release.sh, which replaces the unsigned bundle in the release.
 
 name: Release image
 
@@ -80,6 +81,18 @@ jobs:
             libarchive-tools libcap2-bin grep rsync xz-utils file git curl bc \
             gpg pigz xxd arch-test kmod
 
+      - name: Build the unsigned update bundle
+        run: |
+          python3.11 -m pip install --disable-pip-version-check --quiet .
+          mkdir -p "$RUNNER_TEMP/out"
+          track-id-printer-bundle build "$RUNNER_TEMP"/wheelhouse/*.whl \
+            --version "${{ steps.version.outputs.version }}" \
+            --python-tag cp311 --platform-tag manylinux_2_28_aarch64 --image-api 1 \
+            --key-id tip-release-1 \
+            --out "$RUNNER_TEMP/out/track-id-printer-${{ steps.version.outputs.version }}.tipbundle.unsigned"
+          track-id-printer-bundle inspect \
+            "$RUNNER_TEMP/out/track-id-printer-${{ steps.version.outputs.version }}.tipbundle.unsigned"
+
       - name: Build the operating system image
         run: image/build.sh "$RUNNER_TEMP/pi-gen"
 
@@ -103,6 +116,7 @@ jobs:
           sudo rm -rf "$RUNNER_TEMP/pi-gen/deploy" "$RUNNER_TEMP/pi-gen/work"
           xz --threads=0 -6 "$RUNNER_TEMP/out/${name}"
           (cd "$RUNNER_TEMP/out" && sha256sum "${name}.xz" > "${name}.xz.sha256")
+          test -f "$RUNNER_TEMP/out/track-id-printer-${{ steps.version.outputs.version }}.tipbundle.unsigned"
           ls -l "$RUNNER_TEMP/out"
 
       - name: Keep the image as an artifact

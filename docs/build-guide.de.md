@@ -313,10 +313,10 @@ Buchsen deines Pi vor dem Druck des ganzen Unterteils mit dem STEP-Modell.
 enthält ein fertiges Image `track-id-printer-<version>.img.xz`, in dem die
 Anwendung schon installiert ist. Lade es herunter, prüfe es mit der Datei
 `.sha256`, entpacke es (`unxz`) und mach mit [9](#9-microsd-karte-flashen)
-weiter. Das veröffentlichte Image enthält keinen Update-Schlüssel: Es nimmt keine
-Update-Bundles an, eine neue Version wird durch Flashen des neuen Images
-installiert. Baue das Image selbst (8.1–8.5), wenn du signierte Updates mit
-eigenem Schlüssel willst.
+weiter. Das veröffentlichte Image vertraut dem Release-Schlüssel des Projekts und
+nimmt deshalb die signierten Update-Bundles späterer Releases an (siehe
+[12](#12-updates-und-backups)). Baue das Image selbst (8.1–8.5), wenn du es ändern oder
+Updates mit eigenem Schlüssel signieren willst.
 
 Der Ablauf ist ausführlich in [image/README.md](../image/README.md)
 beschrieben. Das Image lief noch auf keinem Gerät (**UNGETESTET**, Meilenstein M5).
@@ -519,8 +519,12 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
 
 - **Backup der Einstellungen:** Seite System → Export. Die Datei enthält alles
   außer Passwörtern. Sie lässt sich auf einem anderen Gerät importieren, um ein Setup zu klonen.
-- **Software-Update:** Baue ein Bundle (`track-id-printer-bundle build`, danach
-  `sign` mit deinem privaten Schlüssel) und lade das `.tipbundle` auf der Seite System hoch.
+- **Software-Update:** Lade `track-id-printer-<version>.tipbundle` aus dem
+  [Release](https://github.com/FilHouston/track-id-printer/releases) herunter
+  und lade es auf der Seite System hoch (das Gerät hat keinen Internetzugang und
+  aktualisiert sich nie selbst). Mit selbst gebautem Image und eigenem Schlüssel
+  baust du stattdessen ein Bundle (`track-id-printer-bundle build`, danach
+  `sign` mit deinem privaten Schlüssel).
   Das Update wird abgelehnt, wenn in den letzten 60 Sekunden Player im DJ-Netzwerk gesehen wurden.
   Nach dem Hochladen startet das Gerät neu und testet die neue
   Version; läuft sie nicht fehlerfrei an, kehrt es automatisch zur vorherigen

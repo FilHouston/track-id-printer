@@ -17,7 +17,10 @@ hardware.
 
 - Release workflow that builds the flashable SD card image (pi-gen, pinned
   commit, data partition with the application installed) on a GitHub-hosted
-  ARM runner and attaches it to the GitHub release.
+  ARM runner and attaches it to the GitHub release, together with the update
+  bundle. The bundle is signed offline with the project's release key
+  (`scripts/sign-release.sh`); the image trusts that key, so later releases
+  can be installed from the web interface.
 
 - Project foundation: licensing (GPL-3.0-or-later for software,
   CERN-OHL-S-2.0 for hardware), REUSE compliance, contribution guidelines,
