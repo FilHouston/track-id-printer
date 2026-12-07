@@ -48,9 +48,12 @@ X = width, Y = depth (0 = front with the button), Z = height.
   3 mm clearance under the solder joints). Its USB and Ethernet ports point to
   the right, the GPIO header to the back. The Pi's USB-C, micro-HDMI and audio
   sockets face the printer and are not used.
-- **Connector zone on the right:** the printer's USB cable is plugged into the
-  lower port of the front USB socket, bends forward into a channel to the
-  right of the printer and runs in front of the printer to its USB socket.
+- **Connector zone on the right:** the channel to the right of the printer
+  was designed for a printer cable plugged into the Pi's front USB socket. The
+  printer is now charged directly from the USB-C panel socket
+  ([ADR 0021](../../docs/adr/0021-charge-the-printer-from-the-power-socket.md));
+  its cable (USB-A plug cut off) runs from the socket through this channel
+  and in front of the printer to its USB socket. The Pi's USB ports stay free.
   Behind it, the RJ45 panel cable is plugged into the Pi's Ethernet port; its
   spare length is tied to a loop between the plugs.
 - **microSD card:** on the left of the Pi, with 11 mm free to the wall; it is
@@ -131,8 +134,9 @@ they may need adjustment in the STEP files.
   official drawing; connector heights and overhangs measured on a third-party
   CAD model, the micro-HDMI sockets estimated. Check the socket positions of
   your Pi against the STEP model before printing.
-- **Printer cable:** a USB-A plug of at most 33 mm (grip included) and a cable
-  of about 30 cm are assumed for the route around the printer.
+- **Printer cable:** a cable of about 30 cm from the USB-C socket around the
+  printer is assumed; the route is not yet adapted to the new start point at
+  the socket.
 - **Heat sink:** at most 14 × 14 × 6 mm assumed.
 - **RJ45 panel feed-through (Adafruit 909 type):** screw spacing 25 mm
   according to the manufacturer (retailers also state 24 or 28.5 mm). Wall

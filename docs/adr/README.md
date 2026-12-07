@@ -20,7 +20,8 @@
 | [0016](0016-web-interface-stack.md) | Web interface stack: Flask with server-rendered templates, served by waitress | accepted |
 | [0017](0017-battery-powered-usb-receipt-printer.md) | Battery-powered 58 mm receipt printer on USB | data path superseded by 0019 |
 | [0018](0018-platform-raspberry-pi-4.md) | Platform Raspberry Pi 4 Model B | accepted |
-| [0019](0019-print-over-bluetooth.md) | Send receipts to the printer over Bluetooth | accepted |
+| [0019](0019-print-over-bluetooth.md) | Send receipts to the printer over Bluetooth | power path superseded by 0021 |
 | [0020](0020-announce-with-a-virtual-device-number.md) | Announce on Pro DJ Link with a virtual device number | accepted |
+| [0021](0021-charge-the-printer-from-the-power-socket.md) | Charge the printer directly from the power socket | accepted |
 
 New ADRs start from [0000-template.md](0000-template.md).

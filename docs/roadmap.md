@@ -49,7 +49,7 @@ mixer, track just started, no metadata.
 Milestone: [M2](https://github.com/FilHouston/track-id-printer/milestone/2) · first issue: [#2](https://github.com/FilHouston/track-id-printer/issues/2)
 
 - ESC/POS raster output to the printer over Bluetooth (ADR 0019).
-  The printer is charged from a USB port of the Pi.
+  The printer is charged directly from the USB-C socket (ADR 0021).
 - Button and breathing LED ring on GPIO; DS3231 time.
 - First wiring built and documented in `hardware/`.
 
