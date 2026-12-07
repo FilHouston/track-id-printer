@@ -64,9 +64,23 @@ if [[ $(sfdisk --json "${image}" | grep -c '"node"') -ne 2 ]]; then
     exit 1
 fi
 
+# The new partition starts behind the last one, aligned to 1 MiB. sfdisk's
+# default start is the first free gap, which on pi-gen images is the space in
+# front of the boot partition.
+last_end="$(sfdisk --dump "${image}" | awk '
+    function field(name,    value) {
+        if (!match($0, name "= *[0-9]+")) return -1
+        value = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", value); return value + 0
+    }
+    /start=/ { end = field("start") + field("size"); if (end > max) max = end }
+    END { print max + 0 }')"
+[[ ${last_end} =~ ^[0-9]+$ && ${last_end} -gt 0 ]] || { echo "cannot read the partition table of ${image}" >&2; exit 1; }
+data_start=$(( (last_end + 2047) / 2048 * 2048 ))
+
+truncate --size="$(( data_start * 512 ))" "${image}"
 truncate --size="+${data_size_mib}M" "${image}"
-# Start and size default to "first free aligned sector" and "rest of the image".
-echo ',,83' | sfdisk --append --no-reread "${image}"
+# Size defaults to "rest of the image".
+echo "${data_start},,83" | sfdisk --append --no-reread "${image}"
 
 loop_device="$(losetup --find --show --partscan "${image}")"
 boot_device="${loop_device}p1"
