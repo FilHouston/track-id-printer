@@ -39,7 +39,8 @@ _VERSION: Final = re.compile(
 _NAME: Final = re.compile(r"[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?")
 _TAG: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.]{0,63}")
 _KEY_ID: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
-_WHEEL_FILE: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}\.whl")
+# At most 100 characters: the name field of a ustar header (ADR 0015).
+_WHEEL_FILE: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,95}\.whl")
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 _PRE_RANK: Final = {"a": 0, "b": 1, "rc": 2}
 
