@@ -121,8 +121,15 @@ if [[ -n ${wheelhouse} ]]; then
     # (python3-gpiozero, python3-lgpio), exactly as for a release installed by
     # update/apply.py (ADR 0015). The wheelhouse must not contain them.
     chroot "${work_dir}/root" /usr/bin/python3 -m venv --system-site-packages "${release}/venv"
+    # The glob is expanded here on the host, so list the wheels by their path
+    # inside the chroot.
+    wheels=()
+    for wheel in "${wheelhouse}"/*.whl; do
+        [[ -f ${wheel} ]] && wheels+=("/mnt/wheelhouse/$(basename "${wheel}")")
+    done
+    [[ ${#wheels[@]} -gt 0 ]] || { echo "no wheels in ${wheelhouse}" >&2; exit 1; }
     chroot "${work_dir}/root" "${release}/venv/bin/python" -m pip install \
-        --no-index --no-deps --ignore-installed --find-links /mnt/wheelhouse /mnt/wheelhouse/*.whl
+        --no-index --no-deps --ignore-installed --find-links /mnt/wheelhouse "${wheels[@]}"
     touch "${data}/releases/${version}/COMPLETE"
     ln -s "releases/${version}" "${data}/current"
     chown -R "${tip_ids}" "${data}/releases"
