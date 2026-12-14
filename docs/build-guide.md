@@ -571,7 +571,7 @@ Details: [README – Safety promise](../README.md#safety-promise).
 | Button does nothing | Contact on NC instead of NO, or not connected to pin 11 / GND. |
 | Status page says "Clock not set", or wrong date and time on receipts | The RTC lost power or is not found: coin cell flat, missing or loose in its holder, charging circuit not removed (cell drained), SDA/SCL swapped. Fix the cause, then set the clock on the System page. If the warning returns after a reboot, the clock stopped again. |
 | Access point not visible | The 15-minute window has expired: hold the button for 5 seconds. |
-| Any problem you cannot place | On the Status or System page, use "Download log" and keep the file; it holds the messages of the device software, network, clock and boot checks since the last start (the log of the previous start only if the device was not rebooted). It is the first thing to attach to an issue. |
+| Any problem you cannot place | On the Status or System page, use "Download log" and keep the file; it holds the messages of the device software, network, clock and boot checks since the last start (for the previous start, the tail saved when the device last shut down or rebooted; after a power cut there is none, and a file from an earlier shutdown is marked with its save time). It is the first thing to attach to an issue. |
 | Web interface unreachable through the network cable | Intended: the web interface is only offered on Wi-Fi. |
 | LED never breathes during a set | Status page: are the players listed? Were the tracks exported with rekordbox? Is the device connected to the same switch as the players? |
 

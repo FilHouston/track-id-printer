@@ -39,7 +39,7 @@ systemctl mask serial-getty@ttyAMA0.service serial-getty@ttyS0.service
 systemctl enable nftables.service NetworkManager.service avahi-daemon.service \
 	bluetooth.service tip-bluetooth-on.service \
 	tip-boot-guard.service tip-boot-guard-watch.service tip-system-files.service \
-	tip-rtc-load.service tip-wifi-off.service track-id-printer.service
+	tip-rtc-load.service tip-wifi-off.service tip-log-save.service track-id-printer.service
 
 # --- mount point of the data partition (the partition is added after the build) ------
 install -d -m 755 /data

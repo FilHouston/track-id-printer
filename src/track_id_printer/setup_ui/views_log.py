@@ -6,10 +6,17 @@
 The service reads the system journal as member of the group ``systemd-journal``.
 The download needs a login like every other page: the guard of the application
 sends everybody else to the login or first-run page.
+
+The journal is volatile, so after a reboot the log of the previous start exists
+only as the file that ``tip-log-save.service`` wrote to the data partition at
+shutdown (``save-previous-log`` in the image). That file is preferred for the
+previous start; ``journalctl --boot=-1`` is the fallback when there is no file
+(or it cannot be read), e.g. on a device with a persistent journal.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Final
 
 from flask import Blueprint, Response
@@ -35,6 +42,10 @@ LOG_UNITS: Final = (
 )
 """Units whose messages are part of the download (journalctl accepts patterns)."""
 LOG_FILE_NAME: Final = "track-id-printer-log{suffix}.txt"
+PREVIOUS_START_FILE: Final = Path("/data/log/previous-start.txt")
+"""Written once at shutdown by the image; at most about 1 MiB."""
+MAX_SAVED_LOG_BYTES: Final = 2 * 1024 * 1024
+"""Upper limit for what is read from the file (the writer keeps it at 1 MiB)."""
 BOOTS: Final = {"current": ("0", ""), "previous": ("-1", "-previous-boot")}
 """Boot selector for journalctl and file name suffix, by URL part."""
 
@@ -61,6 +72,25 @@ def collect_log(runner: CommandRunner, boot: str) -> str:
     return "".join(f"===== {title} (boot {boot}) =====\n{text}\n" for title, text in sections)
 
 
+def read_saved_log(path: Path | None = None) -> str | None:
+    """Return the log saved at the last shutdown, or ``None`` if there is none.
+
+    Reads at most ``MAX_SAVED_LOG_BYTES`` (the end of the file wins, so the size
+    stays bounded even if the file is damaged).
+    """
+    try:
+        with (path or PREVIOUS_START_FILE).open("rb") as handle:
+            size = handle.seek(0, 2)
+            handle.seek(max(0, size - MAX_SAVED_LOG_BYTES))
+            data = handle.read(MAX_SAVED_LOG_BYTES)
+    except OSError:
+        return None
+    text = data.decode("utf-8", errors="replace")
+    if not text.strip():
+        return None
+    return text if text.endswith("\n") else text + "\n"
+
+
 @device_log.get("/log/<which>.txt")
 def download(which: str) -> ResponseReturnValue:
     """Send the log of the current or the previous boot as a text attachment."""
@@ -68,7 +98,9 @@ def download(which: str) -> ResponseReturnValue:
     if selected is None:
         return Response("This log does not exist.\n", status=404, mimetype="text/plain")
     boot, suffix = selected
-    text = collect_log(services().log_runner, boot)
+    text = read_saved_log() if which == "previous" else None
+    if text is None:
+        text = collect_log(services().log_runner, boot)
     return Response(
         text,
         mimetype="text/plain",

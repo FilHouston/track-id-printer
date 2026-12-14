@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The log of the previous start survives a reboot: at shutdown and reboot
+  (including the boot guard's), `tip-log-save.service` writes the tail of the
+  journal (at most 1 MiB) to `/data/log/previous-start.txt`, and the log
+  download of the previous start serves it. Nothing is written to the SD card
+  during normal operation; a power cut cannot be covered.
 - Update bundles carry the image's own system files (format 2, ADR 0022): the
   service's units and drop-ins, the polkit rule, the NetworkManager and
   firewall configuration, the privileged-action script and its wrappers, from

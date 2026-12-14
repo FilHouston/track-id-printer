@@ -8,8 +8,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
+import pytest
+
 from setup_ui_helpers import Env, make_env, make_logged_in
-from track_id_printer.setup_ui import FakeHooks, create_app
+from track_id_printer.setup_ui import FakeHooks, create_app, views_log
 from track_id_printer.update.commands import CommandResult
 
 
@@ -56,6 +58,11 @@ def test_log_is_an_attachment_with_the_selected_units(tmp_path: Path) -> None:
     assert "-k" in journal.calls[1][0]
 
 
+@pytest.fixture(autouse=True)
+def no_saved_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(views_log, "PREVIOUS_START_FILE", tmp_path / "none" / "previous-start.txt")
+
+
 def test_previous_boot_is_selected(tmp_path: Path) -> None:
     journal = FakeJournal()
     env = logged_in_with(tmp_path, journal)
@@ -94,3 +101,41 @@ def test_status_and_system_pages_link_the_log(tmp_path: Path) -> None:
         page = env.client.get(path).get_data(as_text=True)
         assert 'href="/log/current.txt"' in page
         assert 'href="/log/previous.txt"' in page
+
+
+def test_previous_start_prefers_the_saved_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved = tmp_path / "previous-start.txt"
+    saved.write_text("saved at shutdown\nlast line", encoding="utf-8")
+    monkeypatch.setattr(views_log, "PREVIOUS_START_FILE", saved)
+    journal = FakeJournal()
+    env = logged_in_with(tmp_path, journal)
+    response = env.client.get("/log/previous.txt")
+    assert response.get_data(as_text=True) == "saved at shutdown\nlast line\n"
+    assert "previous-boot" in response.headers["Content-Disposition"]
+    assert journal.calls == []
+    # the current start is never taken from the file
+    assert "tip: hello" in env.client.get("/log/current.txt").get_data(as_text=True)
+
+
+def test_previous_start_falls_back_to_the_journal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved = tmp_path / "previous-start.txt"
+    saved.write_text("  \n", encoding="utf-8")
+    monkeypatch.setattr(views_log, "PREVIOUS_START_FILE", saved)
+    journal = FakeJournal()
+    env = logged_in_with(tmp_path, journal)
+    assert "tip: hello" in env.client.get("/log/previous.txt").get_data(as_text=True)
+    assert "--boot=-1" in journal.calls[0][0]
+
+
+def test_saved_log_is_read_bounded(tmp_path: Path) -> None:
+    saved = tmp_path / "previous-start.txt"
+    saved.write_bytes(b"x" * (views_log.MAX_SAVED_LOG_BYTES + 100) + b"end\n")
+    text = views_log.read_saved_log(saved)
+    assert text is not None
+    assert len(text) == views_log.MAX_SAVED_LOG_BYTES
+    assert text.endswith("end\n")
+    assert views_log.read_saved_log(tmp_path / "missing") is None

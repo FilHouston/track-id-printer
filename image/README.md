@@ -218,9 +218,31 @@ system journal: the web interface's log download (Status and System page, for
 login users only) runs `journalctl` for the application's units, the boot
 checks, NetworkManager and the kernel messages. It is read access only; the
 journal is volatile (`Storage=volatile`), so the log of the previous start
-exists only if the device was not rebooted in between. Nothing else in the
+would be gone after a reboot; `tip-log-save.service` keeps it (next
+paragraph). Nothing else in the
 sandbox blocks it: `ProtectSystem=strict` only makes paths read-only, and
 `journalctl` needs no network and no capability.
+
+**Log of the previous start.** `tip-log-save.service` (oneshot,
+`RemainAfterExit=yes`, enabled, ordered `After=` the journal, `local-fs.target`
+and the service, `RequiresMountsFor=/data`) does nothing at boot; its
+`ExecStop` runs `save-previous-log` at shutdown, reboot and the boot guard's
+reboot, while the journal and `/data` are still there. The script writes the
+last 2000 lines of the journal for the units of the download plus 500 kernel
+lines to `/data/log/previous-start.txt` (root:tip, 0640, at most 1 MiB, the
+oldest lines are dropped; a header names the save time and boot id). It builds
+the text in `/run`, remounts `/data` through `privileged-action data-rw`,
+writes a temporary file, renames it and always calls `data-ro` afterwards
+(file system read-only, mount point writable). So the SD card is written once
+per shutdown, never in normal operation. The download of the previous start
+serves this file and falls back to `journalctl --boot=-1` only if there is no
+file. Not covered: a power cut or a kernel crash without a clean shutdown (no
+file is written, and the download then shows the file of an earlier shutdown,
+recognisable by the save time in its header), and a service that fails
+without a reboot (it restarts by itself, and its messages stay in the current
+log). An `OnFailure=` save was left out on purpose: the service restarts
+endlessly (`Restart=on-failure`, no start limit), so it would write to the SD
+card on every failure.
 
 Three things need more than that, and all three go through **polkit**, not
 sudo:

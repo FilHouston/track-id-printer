@@ -57,6 +57,8 @@ def _entry(path: str, data: bytes, mode: int = FILE_MODE) -> SystemFile:
         ("/etc/sysctl.d/90-track-id-printer.conf", FILE_MODE),
         (ACTION, EXEC_MODE),
         ("/usr/local/lib/track-id-printer/bin/iw", EXEC_MODE),
+        ("/usr/local/lib/track-id-printer/save-previous-log", EXEC_MODE),
+        ("/etc/systemd/system/tip-log-save.service", FILE_MODE),
         ("/usr/local/lib/track-id-printer/bin/hwclock", EXEC_MODE),
     ],
 )

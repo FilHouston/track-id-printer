@@ -342,6 +342,7 @@ def test_a_bundle_carries_exactly_the_allow_listed_files_of_the_assembled_image(
         "/etc/systemd/system/tip-action@.service": 0o644,
         "/etc/systemd/system/tip-action@data-ro.service.d/10-data-mount.conf": 0o644,
         "/etc/systemd/system/tip-bluetooth-on.service": 0o644,
+        "/etc/systemd/system/tip-log-save.service": 0o644,
         "/etc/systemd/system/tip-rtc-load.service": 0o644,
         "/etc/systemd/system/tip-wifi-off.service": 0o644,
         "/etc/systemd/system/track-id-printer.service": 0o644,
@@ -349,6 +350,7 @@ def test_a_bundle_carries_exactly_the_allow_listed_files_of_the_assembled_image(
         "/usr/local/lib/track-id-printer/bin/hwclock": 0o755,
         "/usr/local/lib/track-id-printer/bin/iw": 0o755,
         "/usr/local/lib/track-id-printer/privileged-action": 0o755,
+        "/usr/local/lib/track-id-printer/save-previous-log": 0o755,
     }
     # What recovers from a bad bundle is in the image and never in a bundle.
     for path in PROTECTED:

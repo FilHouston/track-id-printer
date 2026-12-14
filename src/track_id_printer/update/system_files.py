@@ -6,7 +6,8 @@
 A bundle of format 2 carries, besides the wheels, those files of the image
 that are on the allow-list below: the service's units and drop-ins, the polkit
 rule, the NetworkManager and firewall configuration, the privileged-action
-script and its wrappers. An update stores them with the release on the data
+script and its wrappers, the script that keeps the log of the previous
+start. An update stores them with the release on the data
 partition. At every boot, before the firewall, polkit, NetworkManager and the
 service start, the image's ``system-files.py`` verifies the release's signed
 manifest again and copies the files of the current release over the image's
@@ -79,6 +80,7 @@ _RULES: Final[tuple[tuple[re.Pattern[str], int], ...]] = (
     (re.compile(rf"/etc/track-id-printer/{_NAME}"), FILE_MODE),
     (re.compile(r"/etc/sysctl\.d/[0-9]{2}-track-id-printer\.conf"), FILE_MODE),
     (re.compile(r"/usr/local/lib/track-id-printer/privileged-action"), EXEC_MODE),
+    (re.compile(r"/usr/local/lib/track-id-printer/save-previous-log"), EXEC_MODE),
     (re.compile(r"/usr/local/lib/track-id-printer/bin/[a-z0-9][a-z0-9-]{0,63}"), EXEC_MODE),
 )
 """Target paths a bundle may carry, and the mode each gets."""
