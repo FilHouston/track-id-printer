@@ -65,6 +65,21 @@ UPDATE_ENDPOINT: Final = "pages.system_update"
 """The only endpoint that may receive a body as large as an update bundle."""
 UPLOAD_OVERHEAD_BYTES: Final = 64 * 1024
 
+PORTAL_PROBE_PATHS: Final = frozenset(
+    {
+        "/generate_204",  # Android, Chrome OS
+        "/gen_204",
+        "/hotspot-detect.html",  # iOS, macOS
+        "/library/test/success.html",
+        "/ncsi.txt",  # Windows
+        "/connecttest.txt",
+        "/canonical.html",  # Firefox
+        "/success.txt",
+    }
+)
+"""Paths that phones and laptops request to find out whether a captive portal blocks them."""
+_OWN_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
+
 # Endpoints reachable without a login (first-run page and login page).
 _PUBLIC_ENDPOINTS: Final = frozenset({"auth.login", "auth.login_submit"})
 _FIRST_RUN_ENDPOINTS: Final = frozenset({"auth.first_run", "auth.first_run_submit"})
@@ -217,11 +232,44 @@ def create_app(
     app.register_blueprint(pages)
     app.register_blueprint(designer)
     app.register_blueprint(status_page)
+    app.before_request(_portal_redirect)
     app.before_request(_guard)
     app.after_request(_add_headers)
     app.register_error_handler(HTTPException, _http_error)
     app.register_error_handler(SettingsUnavailableError, _settings_unavailable)
     return app
+
+
+def _request_host_name() -> str:
+    """Return the host name of the ``Host`` header without port, in lower case."""
+    host = request.host.lower()
+    if host.startswith("["):  # IPv6 literal
+        return host[1:].split("]", 1)[0]
+    return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+
+
+def _is_own_host(name: str) -> bool:
+    """Whether ``name`` is the address the interface is bound to or a name of the device."""
+    bound = str(current_app.config["SETUP_UI_HOST"]).lower()
+    return name == bound or name in _OWN_HOSTS or name.endswith(".local")
+
+
+def _portal_redirect() -> ResponseReturnValue | None:
+    """Send captive portal probes and requests for foreign names to the interface.
+
+    The access point's DNS answers every name with the device address, so a
+    phone that probes the internet lands here with a foreign ``Host`` header.
+    The redirect needs no login and goes to the address the interface is bound
+    to, which makes the phone offer to sign in.
+    """
+    if request.path not in PORTAL_PROBE_PATHS and _is_own_host(_request_host_name()):
+        return None
+    host = str(current_app.config["SETUP_UI_HOST"])
+    if ":" in host:
+        host = f"[{host}]"
+    port = request.environ.get("SERVER_PORT", "80")
+    suffix = "" if port == "80" else f":{port}"
+    return redirect(f"http://{host}{suffix}/", code=302)
 
 
 def _guard() -> ResponseReturnValue | None:
