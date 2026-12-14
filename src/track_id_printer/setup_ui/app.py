@@ -8,6 +8,7 @@ from __future__ import annotations
 import secrets
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -43,6 +44,7 @@ from track_id_printer.setup_ui.security import (
 )
 from track_id_printer.setup_ui.server import DEFAULT_HOST, check_bind_host
 from track_id_printer.setup_ui.updates import UpdateSupport
+from track_id_printer.update.commands import CommandRunner, run_command
 
 SESSION_TIMEOUT_S: Final = 30 * 60.0
 """A session ends after this many seconds without a request."""
@@ -78,6 +80,22 @@ PORTAL_PROBE_PATHS: Final = frozenset(
     }
 )
 """Paths that phones and laptops request to find out whether a captive portal blocks them."""
+_SUCCESS_PAGE: Final = "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"
+PORTAL_SUCCESS_ANSWERS: Final[dict[str, tuple[int, str]]] = {
+    "/generate_204": (204, ""),
+    "/gen_204": (204, ""),
+    "/hotspot-detect.html": (200, _SUCCESS_PAGE),
+    "/library/test/success.html": (200, _SUCCESS_PAGE),
+    "/ncsi.txt": (200, "Microsoft NCSI"),
+    "/connecttest.txt": (200, "Microsoft Connect Test"),
+    "/canonical.html": (
+        200,
+        '<meta http-equiv="refresh" content="0;url=https://support.mozilla.org/kb/captive-portal"/>',
+    ),
+    "/success.txt": (200, "success\n"),
+}
+"""What each probe expects when there is no captive portal (sent to released clients)."""
+MAX_RELEASED_CLIENTS: Final = 256
 _OWN_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 
 # Endpoints reachable without a login (first-run page and login page).
@@ -110,10 +128,30 @@ class Services:
     clock: Callable[[], float]
     throttle: LoginThrottle
     updates: UpdateSupport | None = None
+    log_runner: CommandRunner = run_command
+    """Runs journalctl for the log download; replaced in tests."""
+    released: OrderedDict[str, None] = field(default_factory=OrderedDict)
+    """Addresses of clients that logged in; their probes are answered as "internet ok"."""
+    released_lock: threading.Lock = field(default_factory=threading.Lock)
     lock: threading.Lock = field(default_factory=threading.Lock)
     """Serialises read-modify-write cycles of the settings file."""
     preview_lock: threading.Lock = field(default_factory=threading.Lock)
     """One receipt preview is rendered at a time, so the previews cannot starve the device."""
+
+    def release_client(self, address: str | None) -> None:
+        """Remember a client address that logged in (in memory, the oldest ones drop out)."""
+        if not address:
+            return
+        with self.released_lock:
+            self.released[address] = None
+            self.released.move_to_end(address)
+            while len(self.released) > MAX_RELEASED_CLIENTS:
+                self.released.popitem(last=False)
+
+    def is_released(self, address: str | None) -> bool:
+        """Whether the client at ``address`` has logged in since the service started."""
+        with self.released_lock:
+            return address in self.released
 
     def load(self) -> Settings:
         """Return the current settings, read once per request."""
@@ -181,6 +219,7 @@ def create_app(
     force_all_interfaces: bool = False,
     clock: Callable[[], float] = time.monotonic,
     updates: UpdateSupport | None = None,
+    log_runner: CommandRunner = run_command,
 ) -> Flask:
     """Build the web interface.
 
@@ -190,7 +229,8 @@ def create_app(
     timeout and login throttling and can be replaced in tests. ``updates`` adds
     the software update form to the System page; its upload is the only request
     that may be larger than a settings import (the server limit is raised to fit
-    it, every other endpoint keeps the small limit).
+    it, every other endpoint keeps the small limit). ``log_runner`` runs
+    ``journalctl`` for the log download.
     """
     check_bind_host(host, force=force_all_interfaces)
     app = Flask(__name__)
@@ -217,6 +257,7 @@ def create_app(
         clock=clock,
         throttle=LoginThrottle(clock),
         updates=updates,
+        log_runner=log_runner,
     )
     app.jinja_env.globals["csrf_token"] = csrf_token
     app.jinja_env.globals["hooks"] = hooks
@@ -224,12 +265,14 @@ def create_app(
 
     # Imported here because the views import this module.
     from track_id_printer.setup_ui.views_auth import auth
+    from track_id_printer.setup_ui.views_log import device_log
     from track_id_printer.setup_ui.views_pages import pages
     from track_id_printer.setup_ui.views_receipt import designer
     from track_id_printer.setup_ui.views_status import status_page
 
     app.register_blueprint(auth)
     app.register_blueprint(pages)
+    app.register_blueprint(device_log)
     app.register_blueprint(designer)
     app.register_blueprint(status_page)
     app.before_request(_portal_redirect)
@@ -261,7 +304,16 @@ def _portal_redirect() -> ResponseReturnValue | None:
     phone that probes the internet lands here with a foreign ``Host`` header.
     The redirect needs no login and goes to the address the interface is bound
     to, which makes the phone offer to sign in.
+
+    A client that has logged in is released: its probes get the answer of a
+    network with internet access, so the phone stops treating the network as
+    captive and sends normal app traffic (the browser) over it. Logging out
+    does not take the release back; it ends when the service restarts.
     """
+    answer = PORTAL_SUCCESS_ANSWERS.get(request.path)
+    if answer is not None and services().is_released(request.remote_addr):
+        status, body = answer
+        return Response(body, status=status, mimetype="text/html")
     if request.path not in PORTAL_PROBE_PATHS and _is_own_host(_request_host_name()):
         return None
     host = str(current_app.config["SETUP_UI_HOST"])

@@ -474,6 +474,12 @@ comes out, see [troubleshooting](#13-troubleshooting).
    - **Time zone**, chosen from a list (e.g. Europe/Berlin).
 4. "Save and continue" stores the settings, logs you in and opens the
    settings overview.
+5. If the page opened in the small "Sign in to network" window, it now tells
+   you to close that window and open `http://10.42.0.1` in your normal
+   browser. Do that for anything that needs a file picker, such as uploading a
+   logo or a font: the small window cannot open one. Once you are logged in,
+   the device treats your phone as online, so the network no longer counts as
+   captive. It remembers this until the next restart, also after you log out.
 
 ### 10.4 Recommended settings
 
@@ -558,6 +564,7 @@ Details: [README – Safety promise](../README.md#safety-promise).
 | Button does nothing | Contact on NC instead of NO, or not connected to pin 11 / GND. |
 | Status page says "Clock not set", or wrong date and time on receipts | The RTC lost power or is not found: coin cell flat, missing or loose in its holder, charging circuit not removed (cell drained), SDA/SCL swapped. Fix the cause, then set the clock on the System page. If the warning returns after a reboot, the clock stopped again. |
 | Access point not visible | The 15-minute window has expired: hold the button for 5 seconds. |
+| Any problem you cannot place | On the Status or System page, use "Download log" and keep the file; it holds the messages of the device software, network, clock and boot checks since the last start (the log of the previous start only if the device was not rebooted). It is the first thing to attach to an issue. |
 | Web interface unreachable through the network cable | Intended: the web interface is only offered on Wi-Fi. |
 | LED never breathes during a set | Status page: are the players listed? Were the tracks exported with rekordbox? Is the device connected to the same switch as the players? |
 

@@ -7,7 +7,7 @@
 # --- application user: no login, no home, only the groups it needs -------------------
 getent group tip > /dev/null || groupadd --system tip
 if ! id tip > /dev/null 2>&1; then
-	useradd --system --gid tip --groups gpio,i2c,bluetooth \
+	useradd --system --gid tip --groups gpio,i2c,bluetooth,systemd-journal \
 		--home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin tip
 fi
 

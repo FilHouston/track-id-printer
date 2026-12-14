@@ -475,6 +475,14 @@ heraus, siehe [Fehlersuche](#13-fehlersuche).
    - **Time zone**, aus einer Liste gewählt (z. B. Europe/Berlin).
 4. „Save and continue“ speichert, meldet dich an und öffnet die
    Einstellungsübersicht.
+5. Hat sich die Seite im kleinen Fenster „Im Netzwerk anmelden“ geöffnet,
+   weist sie dich jetzt darauf hin, dieses Fenster zu schließen und
+   `http://10.42.0.1` im normalen Browser zu öffnen. Tu das für alles, was eine
+   Dateiauswahl braucht, etwa das Hochladen eines Logos oder einer Schrift: Das
+   kleine Fenster kann keine öffnen. Sobald du angemeldet bist, behandelt das
+   Gerät dein Handy als online, das Netzwerk gilt dann nicht mehr als
+   Anmeldeportal. Es merkt sich das bis zum nächsten Neustart, auch nach dem
+   Abmelden.
 
 ### 10.4 Empfohlene Einstellungen
 
@@ -560,6 +568,7 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
 | Taster tut nichts | Kontakt an NC statt NO, oder nicht mit Pin 11 / GND verbunden. |
 | Statusseite meldet „Clock not set“, oder falsches Datum und falsche Uhrzeit auf den Bons | Die RTC hat den Strom verloren oder wird nicht gefunden: Knopfzelle leer, fehlt oder sitzt locker im Halter, Ladeschaltung nicht entfernt (Zelle entladen), SDA/SCL vertauscht. Behebe die Ursache und stelle dann die Uhr auf der Seite System. Kommt die Warnung nach einem Neustart wieder, ist die Uhr erneut stehen geblieben. |
 | Access Point nicht sichtbar | Das 15-Minuten-Fenster ist abgelaufen: Halte den Taster 5 Sekunden gedrückt. |
+| Ein Problem, das du nicht einordnen kannst | Nutze auf der Seite Status oder System „Download log“ und hebe die Datei auf; sie enthält die Meldungen von Gerätesoftware, Netzwerk, Uhr und Start-Prüfungen seit dem letzten Start (das Log des vorherigen Starts nur, wenn das Gerät nicht neu gestartet wurde). Hänge sie als Erstes an ein Issue. |
 | Weboberfläche über das Netzwerkkabel nicht erreichbar | Gewollt: Die Weboberfläche wird nur über WLAN angeboten. |
 | LED atmet während eines Sets nie | Statusseite: Sind die Player aufgelistet? Wurden die Tracks mit rekordbox exportiert? Hängt das Gerät am selben Switch wie die Player? |
 

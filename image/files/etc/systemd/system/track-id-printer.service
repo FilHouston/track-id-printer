@@ -29,7 +29,10 @@ Group=tip
 # bluetooth: bluetoothd's D-Bus policy admits this group (search and trust
 # the printer from the web interface). Printing itself is a plain RFCOMM
 # socket and needs neither the group nor bluetoothd.
-SupplementaryGroups=gpio i2c bluetooth
+# systemd-journal: lets the web interface read the system journal for the
+# log download (journalctl as tip, read only; the journal files are owned by
+# this group). It grants no write access to the journal and no capability.
+SupplementaryGroups=gpio i2c bluetooth systemd-journal
 # tip-action@data-ro runs before every start (also an automatic restart):
 # file system read-only, mount point writable, so that the service's copy of
 # the mount can be written after tip-action@data-rw (see privileged-action,

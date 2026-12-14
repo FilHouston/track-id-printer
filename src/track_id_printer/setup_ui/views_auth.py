@@ -5,12 +5,14 @@
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 from dataclasses import replace
 
-from flask import Blueprint, Response, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, flash, redirect, render_template, request, session, url_for
 from flask.typing import ResponseReturnValue
 
+from track_id_printer.network.credentials import ACCESS_POINT_ADDRESS, ACCESS_POINT_CIDR
 from track_id_printer.settings import (
     Settings,
     SettingsValidationError,
@@ -35,6 +37,26 @@ from track_id_printer.setup_ui.timezones import time_zone_names
 _LOGGER = logging.getLogger(__name__)
 
 auth = Blueprint("auth", __name__)
+
+
+ACCESS_POINT_HINT = (
+    f"You can now close the sign-in window and open http://{ACCESS_POINT_ADDRESS} "
+    "in your browser, for example to upload a logo."
+)
+
+
+def finish_login() -> None:
+    """Release the client from the captive portal and, on the access point, say how to go on."""
+    address = request.remote_addr
+    services().release_client(address)
+    try:
+        on_access_point = ipaddress.ip_address(address or "") in ipaddress.ip_network(
+            ACCESS_POINT_CIDR, strict=False
+        )
+    except ValueError:
+        on_access_point = False
+    if on_access_point:
+        flash(ACCESS_POINT_HINT, "info")
 
 
 class _AlreadyConfiguredError(Exception):
@@ -83,6 +105,7 @@ def login_submit() -> ResponseReturnValue:
     settings = shared.load()
     if check_current_password(shared, settings, request.form.get("password", "")):
         start_session(settings)
+        finish_login()
         return redirect(url_for("pages.home"))
     wait = shared.throttle.seconds_locked(client_key())
     if wait:
@@ -166,4 +189,5 @@ def first_run_submit() -> ResponseReturnValue:
         _LOGGER.exception("first-time setup could not be saved")
         return error_page(500, f"The settings could not be saved: {error}")
     start_session(saved)
+    finish_login()
     return redirect(url_for("pages.home"))
