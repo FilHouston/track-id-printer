@@ -461,7 +461,10 @@ comes out, see [troubleshooting](#13-troubleshooting).
 
 1. Connect your phone or laptop to the Wi-Fi network from the receipt: scan
    the QR code with the phone camera, or enter network name and password.
-2. Open `http://10.42.0.1`.
+2. Open `http://10.42.0.1`. Most phones and laptops notice that the access
+   point has no internet and offer "Sign in to network" by themselves;
+   tapping it opens the same page. If it does not appear, open the address
+   manually.
 3. The page "First-time setup" asks for:
    - **Admin password** (10 to 128 characters). It protects the web
      interface. There is no way to recover it: if it is lost, only

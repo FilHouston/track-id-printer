@@ -13,6 +13,10 @@ the first-time setup could not be saved on the device.
 
 ### Added
 
+- Captive portal on the setup access point: its DNS answers every name with the
+  device address and the web interface redirects probe requests and foreign
+  host names to itself, so phones and laptops offer "Sign in to network" and
+  open the web interface. The firewall also admits DNS over TCP on Wi-Fi.
 - Release workflow that builds the flashable SD card image (pi-gen, pinned
   commit, data partition with the application installed) on a GitHub-hosted
   ARM runner and attaches it to a draft GitHub release, together with the

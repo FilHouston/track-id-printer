@@ -261,6 +261,9 @@ def test_nftables_drops_forwarding_and_hides_web_interface_on_ethernet() -> None
     forward = rules.split("chain forward")[1].split("chain input")[0]
     assert "accept" not in forward
     assert 'iifname "wlan0" tcp dport 80 accept' in rules
+    # DNS of the access point (captive portal) on Wi-Fi only.
+    assert 'iifname "wlan0" tcp dport 53 accept' in rules
+    assert 'iifname "wlan0" udp dport { 53, 67 } accept' in rules
     ethernet_rules = [line for line in rules.splitlines() if 'iifname "eth0"' in line]
     assert ethernet_rules
     assert not any("tcp" in line for line in ethernet_rules)
