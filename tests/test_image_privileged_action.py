@@ -43,7 +43,12 @@ class Sandbox:
     def __init__(self, directory: Path) -> None:
         self.log = directory / "calls.log"
         stub = directory / "stub"
-        stub.write_text(f'#!/bin/sh\necho "$0 $*" >> "{self.log}"\n', encoding="utf-8")
+        # "iw reg get" reports the domain DE as already set.
+        stub.write_text(
+            f'#!/bin/sh\necho "$0 $*" >> "{self.log}"\n'
+            '[ "$1 $2" = "reg get" ] && echo "country DE: DFS-ETSI"\nexit 0\n',
+            encoding="utf-8",
+        )
         stub.chmod(0o755)
         text = SCRIPT.read_text(encoding="utf-8")
         for program in STUBBED:
@@ -153,6 +158,11 @@ def test_data_ro_protects_the_file_system_but_leaves_the_mount_point_writable(
         "mount --options-source=disable -o remount,ro /data",
         "mount --options-source=disable -o remount,bind,rw /data",
     ]
+
+
+def test_regdom_leaves_a_domain_that_is_already_set_alone(sandbox: Sandbox) -> None:
+    assert sandbox.run("regdom-DE").returncode == 0
+    assert sandbox.calls() == ["iw reg get", "rfkill unblock wifi"]
 
 
 def test_clock_sets_the_system_clock(sandbox: Sandbox) -> None:

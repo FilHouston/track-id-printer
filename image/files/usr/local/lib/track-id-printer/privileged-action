@@ -80,7 +80,22 @@ case "${action}" in
         exec /usr/bin/date --utc --set="@${action#clock-}"
         ;;
     regdom-[[:upper:]][[:upper:]])
-        /usr/sbin/iw reg set "${action#regdom-}"
+        country="${action#regdom-}"
+        # The kernel applies a new regulatory domain asynchronously, and the
+        # Wi-Fi driver reconfigures the radio when it does. An access point
+        # that comes up in that moment may not be joinable, so wait until the
+        # domain is in effect, plus a moment for the driver. Nothing to wait
+        # for if the domain is already set.
+        if ! /usr/sbin/iw reg get | grep -q "^country ${country}:"; then
+            /usr/sbin/iw reg set "${country}"
+            tries=0
+            while ! /usr/sbin/iw reg get | grep -q "^country ${country}:" \
+                && [ "${tries}" -lt 20 ]; do
+                tries=$((tries + 1))
+                sleep 0.25
+            done
+            sleep 2
+        fi
         # A new image may start with the Wi-Fi radio soft-blocked until a
         # country is set. NetworkManager's radio switch stays off until the
         # service turns it on.
