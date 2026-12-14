@@ -156,6 +156,9 @@ class ServiceStatus:
     """The last receipts, newest first."""
     announcer: AnnouncerStatus | None = None
     """The device on the DJ network; ``None`` if it does not take part (no interface)."""
+    clock_set: bool = True
+    """``False`` if the time could not be loaded from the real-time clock at start and has not
+    been set since; receipts show a wrong date and time."""
 
 
 def to_dict(value: object) -> Any:

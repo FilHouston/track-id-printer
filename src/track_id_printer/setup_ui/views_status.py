@@ -272,6 +272,7 @@ def build_view(data: Mapping[str, Any], time_zone: str) -> dict[str, object]:
     remaining = _number(wifi.get("access_point_remaining_s"))
     return {
         "has_data": bool(data),
+        "clock_set": data.get("clock_set") is not False,
         "version": _text(data.get("version")),
         "uptime": format_duration(_number(data.get("uptime_s"))),
         "healthy": _flag(data.get("healthy_reported")),

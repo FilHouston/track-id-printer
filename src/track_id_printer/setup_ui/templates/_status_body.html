@@ -5,6 +5,9 @@
 {% if not view.has_data %}
 <p class="notice">The device service has not reported a status yet.</p>
 {% else %}
+{% if not view.clock_set %}
+<p class="notice error" role="alert">Clock not set: the real-time clock lost the time (check its coin cell). Set the clock on the <a href="{{ url_for('pages.system') }}">System page</a>.</p>
+{% endif %}
 <section aria-labelledby="st-press">
   <h2 id="st-press">Would a press print?</h2>
   <p class="notice {% if view.would_print %}success{% else %}error{% endif %}">{{ view.verdict }}</p>

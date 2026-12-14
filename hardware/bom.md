@@ -21,7 +21,8 @@ any supplier work.
 | 13 | RJ45 panel feed-through | Panel-mount RJ45 extension, short cable, Cat 5e or better | Electronics retailers | 1 | 5.90 |
 | 14 | Enclosure | 3D printed, PETG, base and lid about 230 g, optional mounting bracket about 110 g, see [enclosure/](enclosure/) | Own print | 1 | 7.50 |
 | 15 | Wiring and mechanics | Stranded wire, JST-XH or Dupont connectors, 4 × M2.5 × 6 screws, heat-set inserts (4 × M2.5, 4 × M3), 12 × 6 × 3 mm disc magnets, cable ties; full list in [enclosure/](enclosure/README.md#hardware) | Electronics retailers | 1 set | 7.00 |
-| | **Total** | | | | **159.40** |
+| 16 | Ceramic capacitor | 100 nF, 50 V, X7R (ceramic, leaded or SMD on breakout); soldered between button input and GND | Electronics retailers | 1 | 0.10 |
+| | **Total** | | | | **159.50** |
 
 Not included: network cable to the DJ switch, tools, solder.
 

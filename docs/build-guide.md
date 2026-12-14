@@ -88,6 +88,7 @@ The full list with specifications and example prices (about 160 EUR) is in
 | 13 | RJ45 panel feed-through | |
 | 14 | Enclosure | 3D printed, see [7](#7-enclosure) |
 | 15 | Wire, connectors, M2.5 screws, heat-set inserts, magnets | |
+| 16 | 100 nF ceramic capacitor, 50 V X7R | Button input filter, see [5.3](#53-button) |
 
 You also need a network cable to the DJ switch.
 
@@ -208,7 +209,7 @@ reference: [hardware/wiring.md](../hardware/wiring.md).
 
 | What | Pi pin | GPIO | To |
 | --- | ---: | --- | --- |
-| Button | 11 | GPIO17 | Button contact; other contact to GND |
+| Button | 11 | GPIO17 | Button contact; other contact to GND; 100 nF capacitor to GND (section 5.3) |
 | LED ring | 12 | GPIO18 | 100 Ω → MOSFET gate |
 | RTC data | 3 | GPIO2 (SDA) | DS3231 SDA |
 | RTC clock | 5 | GPIO3 (SCL) | DS3231 SCL |
@@ -232,8 +233,13 @@ Pi.
 
 1. One switch contact → Pi pin 11 (GPIO17).
 2. The other switch contact → GND (for example pin 9).
+3. Solder a 100 nF ceramic capacitor (50 V, X7R) between pin 11 and GND. Keep
+   the leads short and solder it close to the Pi end of the button wire.
 
 No resistor is needed: the software switches on the Pi's internal pull-up.
+The capacitor keeps the input quiet, because the weak pull-up picks up
+interference on an unshielded wire. The software also filters the input, but
+the capacitor is the actual fix.
 
 ### 5.4 LED ring with MOSFET
 
@@ -544,7 +550,7 @@ Details: [README – Safety promise](../README.md#safety-promise).
 | LED ring never lights | MOSFET pins swapped, gate resistor missing, ring plus not on 5 V, 12 V ring at 5 V. |
 | LED ring always on | MOSFET drain and source swapped, or the MOSFET is defective. |
 | Button does nothing | Contact on NC instead of NO, or not connected to pin 11 / GND. |
-| Wrong time after power-up | RTC battery empty or missing, charging diode not removed (battery drained), SDA/SCL swapped. Set the clock on the System page. |
+| Status page says "Clock not set", or wrong date and time on receipts | The RTC lost power or is not found: coin cell flat, missing or loose in its holder, charging circuit not removed (cell drained), SDA/SCL swapped. Fix the cause, then set the clock on the System page. If the warning returns after a reboot, the clock stopped again. |
 | Access point not visible | The 15-minute window has expired: hold the button for 5 seconds. |
 | Web interface unreachable through the network cable | Intended: the web interface is only offered on Wi-Fi. |
 | LED never breathes during a set | Status page: are the players listed? Were the tracks exported with rekordbox? Is the device connected to the same switch as the players? |

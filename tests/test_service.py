@@ -594,6 +594,22 @@ def test_set_clock_reports_a_failing_rtc_but_keeps_the_system_clock(
     assert len(set_to) == 1
 
 
+def test_the_clock_is_known_after_a_successful_load(
+    build_harness: Callable[..., Harness],
+) -> None:
+    assert build_harness().service.status().clock_set is True
+
+
+def test_a_lost_rtc_time_is_reported_until_the_clock_is_set(
+    build_harness: Callable[..., Harness],
+) -> None:
+    lost = FakeRtc(WALL, WALL, fail_on_load=True)
+    harness = build_harness(rtc=lost, set_system_clock=lambda _moment: None)
+    assert harness.service.status().clock_set is False
+    harness.service.set_clock(datetime(2026, 7, 8, 9, 10, tzinfo=UTC))
+    assert harness.service.status().clock_set is True
+
+
 # --- Status, test print, first start -----------------------------------------------------
 
 

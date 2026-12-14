@@ -667,6 +667,8 @@ class DeviceService:
         self._started = False
         self._shut_down = False
         self._healthy_reported = False
+        self._clock_set = True
+        self._clock_lock = threading.Lock()
         self._started_at = 0.0
         self._gestures: queue.SimpleQueue[Gesture] = queue.SimpleQueue()
         self._tick_errors: set[str] = set()
@@ -859,6 +861,13 @@ class DeviceService:
             _LOGGER.info("system time loaded from the real-time clock")
         except RtcError as error:
             _LOGGER.warning("cannot load the time from the real-time clock: %s", error)
+            self._set_clock_known(False)
+        else:
+            self._set_clock_known(True)
+
+    def _set_clock_known(self, known: bool) -> None:
+        with self._clock_lock:
+            self._clock_set = known
 
     def _build_printer(self, settings: Settings) -> ReceiptPrinter:
         if self._printer_override is not None:
@@ -1494,7 +1503,12 @@ class DeviceService:
             players=self._players(now),
             recent_prints=self._print_worker.recent,
             announcer=self._announcer_status(),
+            clock_set=self._clock_known(),
         )
+
+    def _clock_known(self) -> bool:
+        with self._clock_lock:
+            return self._clock_set
 
     def _announcer_status(self) -> AnnouncerStatus | None:
         if self._announcer is None:
@@ -1580,6 +1594,7 @@ class DeviceService:
             raise ValueError("the time must carry a time zone")
         self._set_system_clock(moment)
         _LOGGER.info("system clock set")
+        self._set_clock_known(True)
         return self.store_clock_to_rtc()
 
     def store_clock_to_rtc(self) -> bool:

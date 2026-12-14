@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 from track_id_printer.selection import Reason
 from track_id_printer.setup_ui.hooks import sample_status
@@ -35,6 +36,11 @@ def minimal_status() -> ServiceStatus:
         wifi=WifiStatus(enabled=False, state="disabled"),
         healthy_reported=False,
     )
+
+
+def test_clock_set_defaults_to_true_and_is_in_the_dict() -> None:
+    assert to_dict(minimal_status())["clock_set"] is True
+    assert to_dict(replace(minimal_status(), clock_set=False))["clock_set"] is False
 
 
 def test_to_dict_is_json_safe_and_keeps_the_structure() -> None:

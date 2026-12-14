@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The status page warns when the clock is not set: the time could not be
+  loaded from the real-time clock at start (for example because the DS3231
+  stopped while its coin cell was flat), so receipts would show a wrong date
+  and time. Setting the clock on the System page clears the warning.
+- A 100 nF capacitor between the button input and GND in the wiring, the
+  bill of materials and the build guide.
+
+### Changed
+
+- The button is polled every 10 ms in its own thread, and a level change
+  needs three equal samples in a row, instead of using edge callbacks.
+  Interference on an unshielded button line can otherwise flood the edge
+  detection and swallow real presses.
+
 ## [0.1.0] - 2026-12-07
 
 First pre-release. The software is complete for milestones M1 to M5; the
