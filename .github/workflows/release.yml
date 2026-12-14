@@ -21,6 +21,7 @@ on:
       - "image/build.sh"
       - "image/pi-gen/**"
       - "image/scripts/add-data-partition.sh"
+      - "scripts/boot-image-in-container.sh"
   workflow_dispatch:
 
 permissions:
@@ -118,6 +119,20 @@ jobs:
           (cd "$RUNNER_TEMP/out" && sha256sum "${name}.xz" > "${name}.xz.sha256")
           test -f "$RUNNER_TEMP/out/track-id-printer-${{ steps.version.outputs.version }}.tipbundle.unsigned"
           ls -l "$RUNNER_TEMP/out"
+
+      # Boot the root file system in a container and run the first-time setup
+      # through the web interface. Runs before anything is uploaded, so a broken
+      # image never reaches a release (the runner is arm64: no emulation).
+      - name: Smoke test the image in a container
+        run: |
+          sudo apt-get install --yes --no-install-recommends systemd-container
+          mkdir -p "$RUNNER_TEMP/smoke"
+          xz --decompress --stdout --threads=0 \
+            "$RUNNER_TEMP/out/track-id-printer-${{ steps.version.outputs.version }}.img.xz" \
+            > "$RUNNER_TEMP/smoke/image.img"
+          sudo TIP_SMOKE_TMP="$RUNNER_TEMP/smoke" \
+            scripts/boot-image-in-container.sh "$RUNNER_TEMP/smoke/image.img"
+          rm -rf "$RUNNER_TEMP/smoke"
 
       - name: Keep the image as an artifact
         if: github.ref_type != 'tag'

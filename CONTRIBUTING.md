@@ -123,6 +123,9 @@ reuse lint
   hardware. Use synthetic packets, synthetic `export.pdb` fixtures built in
   code, and the fake hardware back ends.
 - Type hints are required; `mypy` runs in strict mode.
+- A change to the image can be checked with a built image:
+  `sudo scripts/boot-image-in-container.sh IMAGE.img` boots it in a container
+  and runs the first-time setup (see `image/README.md`).
 
 ## Licensing of contributions
 
