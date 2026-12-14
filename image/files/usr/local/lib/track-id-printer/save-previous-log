@@ -1,0 +1,76 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Keep the tail of this start's journal on the data partition, so that the log
+# download can still offer it after the next start (the journal itself is
+# volatile). Run by tip-log-save.service when the device shuts down or
+# reboots; never during normal operation, so the SD card is written once per
+# shutdown. The file is replaced atomically (temporary file, then rename) and
+# is at most MAX_BYTES large. A power cut cannot be covered.
+#
+# The unit list is the one of src/track_id_printer/setup_ui/views_log.py
+# (a test keeps them equal).
+
+set -eu
+# The units are patterns; keep the shell from expanding them as file names.
+set -f
+export LC_ALL=C
+
+LOG_DIR=/data/log
+TARGET="${LOG_DIR}/previous-start.txt"
+ACTION=/usr/local/lib/track-id-printer/privileged-action
+JOURNALCTL=/usr/bin/journalctl
+MAX_BYTES=1048576
+LOG_LINES=2000
+KERNEL_LOG_LINES=500
+UNITS="track-id-printer.service tip-action@*.service tip-boot-guard*.service tip-rtc-load.service tip-wifi-off.service tip-bluetooth-on.service NetworkManager.service"
+
+work="$(mktemp -d /run/tip-log-save.XXXXXX)"
+rw=no
+cleanup() {
+    rm -rf "${work}"
+    # File system read-only again, mount point writable (see data-ro there).
+    if [ "${rw}" = yes ]; then
+        "${ACTION}" data-ro
+    fi
+}
+trap cleanup EXIT
+
+selection=""
+for unit in ${UNITS}; do
+    selection="${selection} -u ${unit}"
+done
+
+journal() {
+    # The selection is split into words on purpose.
+    # shellcheck disable=SC2086
+    "${JOURNALCTL}" --no-pager -o short-iso --boot=0 -n "$1" ${2} || true
+}
+
+{
+    echo "Saved at shutdown: $(date --utc +%Y-%m-%dT%H:%M:%SZ), boot $(cat /proc/sys/kernel/random/boot_id)"
+    echo "(Messages after this moment, and everything after a power cut, are not part of it.)"
+    echo
+    echo "===== Services (previous start) ====="
+    journal "${LOG_LINES}" "${selection}"
+    echo
+    echo "===== Kernel (previous start) ====="
+    journal "${KERNEL_LOG_LINES}" "-k"
+} > "${work}/full"
+
+# At most MAX_BYTES: keep the end, and drop the line that was cut in two.
+if [ "$(wc -c < "${work}/full")" -gt "${MAX_BYTES}" ]; then
+    tail -c "${MAX_BYTES}" "${work}/full" | sed 1d > "${work}/log"
+else
+    mv "${work}/full" "${work}/log"
+fi
+
+rw=yes
+"${ACTION}" data-rw
+mkdir -p "${LOG_DIR}"
+chmod 755 "${LOG_DIR}"
+# Readable for the service (group tip), which serves it to login users only.
+install -m 640 -o root -g tip "${work}/log" "${TARGET}.tmp"
+mv -f "${TARGET}.tmp" "${TARGET}"
+sync
