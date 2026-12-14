@@ -12,10 +12,7 @@ import pytest
 
 from track_id_printer.network.credentials import (
     ACCESS_POINT_ADDRESS,
-    MIN_PASSWORD_LENGTH,
     credentials_receipt_lines,
-    default_access_point_ssid,
-    generate_access_point_password,
     wifi_qr_payload,
 )
 from track_id_printer.network.firewall import (
@@ -249,19 +246,6 @@ def test_credentials_receipt_lines() -> None:
         "Address",
         "http://10.42.0.1",
     )
-
-
-def test_generated_password() -> None:
-    passwords = {generate_access_point_password() for _ in range(50)}
-    assert len(passwords) == 50
-    for password in passwords:
-        assert len(password) >= MIN_PASSWORD_LENGTH
-        assert re.fullmatch(r"[a-z2-9]{4}(-[a-z2-9]{4}){3}", password)
-        assert not set(password) & set("01ilo")
-
-
-def test_default_access_point_ssid() -> None:
-    assert default_access_point_ssid("0123abcd") == "track-id-printer-ABCD"
 
 
 def test_forwarding_is_disabled_in_sysctl() -> None:

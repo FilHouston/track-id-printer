@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-14
+
+### Added
+
+- A software update can be installed from the first-time setup page, before
+  an admin password exists. Only signed bundles are accepted, as before, and
+  the web interface is only reachable over the device's own Wi-Fi.
+
+### Changed
+
+- If the first-time setup cannot be saved, the error page shows the reason
+  and the service logs it. Before the first save nobody can log in to the
+  status page, so this is the only place to see it on the device.
+
 ## [0.1.4] - 2026-12-14
 
 ### Fixed
@@ -177,7 +191,8 @@ hardware.
   without loading the Pi's USB ports (ADR 0021). Wiring, bill of materials,
   build guide and enclosure notes updated.
 
-[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/FilHouston/track-id-printer/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/FilHouston/track-id-printer/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/FilHouston/track-id-printer/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/FilHouston/track-id-printer/compare/v0.1.1...v0.1.2

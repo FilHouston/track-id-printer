@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 
 from flask import Blueprint, Response, redirect, render_template, request, session, url_for
@@ -30,6 +31,8 @@ from track_id_printer.setup_ui.app import (
 )
 from track_id_printer.setup_ui.forms import Errors, field_name
 from track_id_printer.setup_ui.timezones import time_zone_names
+
+_LOGGER = logging.getLogger(__name__)
 
 auth = Blueprint("auth", __name__)
 
@@ -97,12 +100,26 @@ def logout() -> ResponseReturnValue:
 @auth.get("/first-run")
 def first_run() -> ResponseReturnValue:
     """Show the first-run form: admin password, Wi-Fi country and time zone."""
-    return render_template(
+    return render_first_run({"time_zone": services().load().system.time_zone}, {})
+
+
+def render_first_run(
+    values: dict[str, str],
+    errors: Errors,
+    *,
+    status: int = 200,
+    update_errors: tuple[str, ...] = (),
+) -> Response:
+    """Render the first-run form, with the software update form below it."""
+    page = render_template(
         "first_run.html",
-        values={"time_zone": services().load().system.time_zone},
-        errors={},
+        values=values,
+        errors=errors,
         time_zones=time_zone_names(),
+        update_support=services().updates,
+        update_errors=update_errors,
     )
+    return Response(page, status=status)
 
 
 @auth.post("/first-run")
@@ -141,16 +158,12 @@ def first_run_submit() -> ResponseReturnValue:
     except _AlreadyConfiguredError:
         return redirect(url_for("pages.home"))
     except SettingsValidationError:
-        return Response(
-            render_template(
-                "first_run.html",
-                values={"wifi_country": country, "time_zone": time_zone},
-                errors=errors,
-                time_zones=time_zone_names(),
-            ),
-            status=422,
+        return render_first_run(
+            {"wifi_country": country, "time_zone": time_zone}, errors, status=422
         )
-    except OSError:
-        return error_page(500, "The settings could not be saved.")
+    except OSError as error:
+        # Shown as well: before the first save nobody can log in to read the status page.
+        _LOGGER.exception("first-time setup could not be saved")
+        return error_page(500, f"The settings could not be saved: {error}")
     start_session(saved)
     return redirect(url_for("pages.home"))

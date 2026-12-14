@@ -110,8 +110,8 @@ logged and ignored, and the file may be at most 4 KiB.
 | --- | --- | --- |
 | Known Wi-Fi networks | Several SSIDs with passwords and priority | none |
 | Wi-Fi country | Regulatory domain (required for correct channels and power) | must be set on first use |
-| Access point name | Text | `track-id-printer-XXXX` |
-| Access point password | Text, at least 12 characters | random, generated at first start |
+| Access point name | Text, up to 32 characters | `track-id-printer-` plus 4 random lower-case letters or digits, e.g. `track-id-printer-k3mq`, generated at first start |
+| Access point password | Text, at least 12 characters | random, 16 characters of letters and digits without look-alikes (no 0 O 1 l I), generated at first start |
 | Access point window | 5–60 min | 15 min |
 | Host name | Name on the Wi-Fi network (`<name>.local`); one lower-case label of letters, digits and hyphens (RFC 1123), applied to the system when saved | `track-id-printer` |
 
