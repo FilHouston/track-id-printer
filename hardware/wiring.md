@@ -38,6 +38,8 @@ flowchart LR
     end
     SW[Button contact] --> BTN
     SW --> GND
+    CAP[100 nF ceramic] --> BTN
+    CAP --> GND
     PWM --> RG[100 Ω] --> G[MOSFET gate]
     G --> RPD[100 kΩ to GND]
     LEDN[LED ring −] --> D[MOSFET drain]
@@ -49,13 +51,18 @@ flowchart LR
 
 | Function | Pi pin | GPIO | Connects to | Notes |
 | --- | ---: | --- | --- | --- |
-| Button | 11 | GPIO17 | Button contact, other side to GND | Internal pull-up, active low |
+| Button | 11 | GPIO17 | Button contact, other side to GND; 100 nF ceramic capacitor from pin 11 to GND | Internal pull-up, active low; capacitor soldered close to the Pi end of the wire |
 | LED ring | 12 | GPIO18 (PWM0) | 100 Ω → MOSFET gate; 100 kΩ gate → GND | MOSFET switches the ring's minus side; ring plus at 5 V |
 | RTC data | 3 | GPIO2 (SDA) | DS3231 SDA | |
 | RTC clock | 5 | GPIO3 (SCL) | DS3231 SCL | |
 | RTC supply | 1 | 3.3 V | DS3231 VCC | |
 | Ground | 6, 9, 14 | GND | Common ground | |
 | Pi supply | 2 | 5 V | USB-C panel socket VBUS | |
+
+The button input has only the Pi's weak internal pull-up, so an unshielded
+wire picks up interference. The 100 nF ceramic capacitor between pin 11 and
+GND keeps the input quiet; solder it close to the Pi end of the button wire.
+The software also filters the input, but the capacitor is the actual fix.
 
 | Connection | From | To |
 | --- | --- | --- |

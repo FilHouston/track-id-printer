@@ -210,6 +210,18 @@ def test_nothing_qualifies(tmp_path: Path) -> None:
     assert "title, artist or duration is not known yet" in page
 
 
+def test_a_lost_clock_is_a_warning_with_a_link_to_the_system_page(tmp_path: Path) -> None:
+    lost = status_with(deck(1, Reason.SELECTED), clock_set=False)
+    page = html_of(env_with(tmp_path, lost).client.get("/status"))
+    assert "Clock not set: the real-time clock lost the time (check its coin cell)." in page
+    assert 'href="/system"' in page
+
+
+def test_a_known_clock_shows_no_warning(tmp_path: Path) -> None:
+    page = html_of(env_with(tmp_path, status_with(deck(1, Reason.SELECTED))).client.get("/status"))
+    assert "Clock not set" not in page
+
+
 def test_cooldown_and_rate_limit_explain_why_a_press_prints_nothing(tmp_path: Path) -> None:
     both = status_with(deck(1, Reason.SELECTED), cooldown_running=True, rate_limited=True)
     page = html_of(env_with(tmp_path, both).client.get("/status"))

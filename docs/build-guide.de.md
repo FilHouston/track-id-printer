@@ -90,6 +90,7 @@ Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 160 EUR) s
 | 13 | RJ45-Einbaudurchführung | |
 | 14 | Gehäuse | 3D-gedruckt, siehe [7](#7-gehäuse) |
 | 15 | Draht, Steckverbinder, M2.5-Schrauben, Gewindeeinsätze zum Einschmelzen, Magnete | |
+| 16 | Keramikkondensator 100 nF, 50 V X7R | Entstörung des Tastereingangs, siehe [5.3](#53-taster) |
 
 Dazu brauchst du ein Netzwerkkabel zum DJ-Switch.
 
@@ -208,7 +209,7 @@ Referenz: [hardware/wiring.md](../hardware/wiring.md).
 
 | Was | Pi-Pin | GPIO | Wohin |
 | --- | ---: | --- | --- |
-| Taster | 11 | GPIO17 | Tasterkontakt; anderer Kontakt an GND |
+| Taster | 11 | GPIO17 | Tasterkontakt; anderer Kontakt an GND; 100-nF-Kondensator an GND (Abschnitt 5.3) |
 | LED-Ring | 12 | GPIO18 | 100 Ω → MOSFET-Gate |
 | RTC-Daten | 3 | GPIO2 (SDA) | DS3231 SDA |
 | RTC-Takt | 5 | GPIO3 (SCL) | DS3231 SCL |
@@ -232,8 +233,13 @@ USB-Anschluss des Pi.
 
 1. Ein Schaltkontakt → Pi-Pin 11 (GPIO17).
 2. Der andere Schaltkontakt → GND (zum Beispiel Pin 9).
+3. Löte einen Keramikkondensator 100 nF (50 V, X7R) zwischen Pin 11 und GND. Halte
+   die Anschlussdrähte kurz und löte ihn nah am Pi-Ende des Tasterkabels an.
 
 Ein Widerstand ist nicht nötig: Die Software schaltet den internen Pull-up des Pi ein.
+Der Kondensator hält den Eingang ruhig, weil der schwache Pull-up auf einem
+ungeschirmten Kabel Störungen aufnimmt. Die Software filtert den Eingang zwar
+ebenfalls, der Kondensator ist aber die eigentliche Abhilfe.
 
 ### 5.4 LED-Ring mit MOSFET
 
@@ -545,7 +551,7 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
 | LED-Ring leuchtet nie | MOSFET-Pins vertauscht, Gate-Widerstand fehlt, Ring-Plus nicht an 5 V, 12-V-Ring an 5 V. |
 | LED-Ring immer an | MOSFET-Drain und -Source vertauscht, oder der MOSFET ist defekt. |
 | Taster tut nichts | Kontakt an NC statt NO, oder nicht mit Pin 11 / GND verbunden. |
-| Falsche Uhrzeit nach dem Einschalten | RTC-Batterie leer oder fehlt, Ladediode nicht entfernt (Batterie entladen), SDA/SCL vertauscht. Stelle die Uhr auf der Seite System. |
+| Statusseite meldet „Clock not set“, oder falsches Datum und falsche Uhrzeit auf den Bons | Die RTC hat den Strom verloren oder wird nicht gefunden: Knopfzelle leer, fehlt oder sitzt locker im Halter, Ladeschaltung nicht entfernt (Zelle entladen), SDA/SCL vertauscht. Behebe die Ursache und stelle dann die Uhr auf der Seite System. Kommt die Warnung nach einem Neustart wieder, ist die Uhr erneut stehen geblieben. |
 | Access Point nicht sichtbar | Das 15-Minuten-Fenster ist abgelaufen: Halte den Taster 5 Sekunden gedrückt. |
 | Weboberfläche über das Netzwerkkabel nicht erreichbar | Gewollt: Die Weboberfläche wird nur über WLAN angeboten. |
 | LED atmet während eines Sets nie | Statusseite: Sind die Player aufgelistet? Wurden die Tracks mit rekordbox exportiert? Hängt das Gerät am selben Switch wie die Player? |

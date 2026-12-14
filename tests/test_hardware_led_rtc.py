@@ -6,7 +6,8 @@
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from datetime import datetime
 
 import pytest
@@ -183,6 +184,38 @@ def test_fake_rtc_moves_time_in_both_directions() -> None:
     assert rtc.calls == ["load_system_time", "store_system_time"]
 
 
+def _wait_until(condition: Callable[[], bool], timeout: float = 2.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, "condition not reached"
+        time.sleep(0.001)
+
+
+def test_level_filter_ignores_needles() -> None:
+    level_filter = gpio.LevelFilter(3)
+    assert [level_filter.sample(v) for v in (True, False, True, True, False)] == [None] * 5
+    assert not level_filter.level
+
+
+def test_level_filter_accepts_press_and_release_after_stable_samples() -> None:
+    level_filter = gpio.LevelFilter(3)
+    assert [level_filter.sample(v) for v in (True, True, True, True)] == [None, None, True, None]
+    assert level_filter.level
+    assert [level_filter.sample(v) for v in (False, False, True, False, False, False)] == [
+        None,
+        None,
+        None,
+        None,
+        None,
+        False,
+    ]
+
+
+def test_level_filter_rejects_invalid_count() -> None:
+    with pytest.raises(ValueError, match="stable_samples"):
+        gpio.LevelFilter(0)
+
+
 def test_gpio_devices_need_the_pi_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(__import__("sys").modules, "gpiozero", None)
     with pytest.raises(gpio.GpioUnavailableError, match=r"track-id-printer\[pi\]"):
@@ -192,11 +225,10 @@ def test_gpio_devices_need_the_pi_extra(monkeypatch: pytest.MonkeyPatch) -> None
 class FakeGpiozero:
     """Stands in for the gpiozero module; records the devices created."""
 
-    class Button:
-        def __init__(self, pin: int, *, pull_up: bool, bounce_time: float | None) -> None:
-            self.args = (pin, pull_up, bounce_time)
-            self.when_pressed = lambda: None
-            self.when_released = lambda: None
+    class InputDevice:
+        def __init__(self, pin: int, *, pull_up: bool) -> None:
+            self.args = (pin, pull_up)
+            self.value = False
             self.closed = False
 
         def close(self) -> None:
@@ -208,27 +240,37 @@ class FakeGpiozero:
             self.value = 0.0
 
 
-def test_gpio_back_ends_translate_pin_events(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_gpio_back_ends_translate_pin_levels(monkeypatch: pytest.MonkeyPatch) -> None:
     import sys
 
     from track_id_printer.hardware.button import Gesture, GestureRecogniser
 
     monkeypatch.setitem(sys.modules, "gpiozero", FakeGpiozero)
     now = [10.0]
-    button = gpio.GpioButton(GestureRecogniser(double_press_enabled=False), clock=lambda: now[0])
+    button = gpio.GpioButton(
+        GestureRecogniser(double_press_enabled=False),
+        clock=lambda: now[0],
+        poll_s=0.001,
+    )
     raw = button._button
-    assert raw.args == (17, True, None)
-    raw.when_pressed()
+    assert raw.args == (17, True)
+    raw.value = True
+    _wait_until(lambda: button._recogniser.pressed)
     now[0] = 10.1
-    raw.when_released()
+    raw.value = False
+    _wait_until(lambda: not button._recogniser.pressed)
     assert button.poll() == (Gesture.SINGLE,)
     assert button.poll() == ()
     now[0] = 11.0
-    raw.when_pressed()
+    raw.value = True
+    _wait_until(lambda: button._recogniser.pressed)
     now[0] = 16.0
     assert button.poll() == (Gesture.LONG,)
+    thread = button._thread
+    assert thread.is_alive()
     button.close()
     assert raw.closed
+    assert not thread.is_alive()
 
     led = gpio.GpioLed()
     led.set_brightness(1.5)

@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from datetime import datetime
 
 from track_id_printer.hardware.button import Gesture, GestureRecogniser
+from track_id_printer.hardware.rtc import RtcError
 
 
 class FakeButton:
@@ -75,8 +76,11 @@ class FakeLed:
 class FakeRtc:
     """Fake hardware clock that keeps both times in memory; implements ``RealTimeClock``."""
 
-    def __init__(self, rtc_time: datetime, system_time: datetime) -> None:
-        """Create a clock pair with the given times."""
+    def __init__(
+        self, rtc_time: datetime, system_time: datetime, *, fail_on_load: bool = False
+    ) -> None:
+        """Create a clock pair with the given times; ``fail_on_load`` simulates a lost time."""
+        self.fail_on_load = fail_on_load
         self.rtc_time = rtc_time
         self.system_time = system_time
         self.calls: list[str] = []  # Names of the methods called, in order.
@@ -84,6 +88,8 @@ class FakeRtc:
     def load_system_time(self) -> None:
         """Copy the hardware time to the system time."""
         self.calls.append("load_system_time")
+        if self.fail_on_load:
+            raise RtcError("oscillator stopped, time lost")
         self.system_time = self.rtc_time
 
     def store_system_time(self) -> None:

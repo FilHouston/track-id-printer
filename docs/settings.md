@@ -121,7 +121,7 @@ logged and ignored, and the file may be at most 4 KiB.
 | --- | --- | --- |
 | Admin password | Text, at least 10 characters | must be set on first use |
 | Time zone | IANA time zone | `UTC` |
-| Clock | Set from the browser's time; automatic via NTP when the Wi-Fi has internet | — |
+| Clock | Set from the browser's time; automatic via NTP when the Wi-Fi has internet; the status page warns while the time was lost and not yet set | — |
 
 Tools:
 
