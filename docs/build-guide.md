@@ -498,9 +498,9 @@ All settings are described in [docs/settings.md](settings.md).
 
 1. Plug the network cable into a free port of the DJ network switch, or into a
    LAN port of a link-capable mixer that has a built-in hub.
-2. Plug in the power supply. The device takes an address by DHCP if a server
-   exists and in any case a link-local address (169.254.x.x), like the
-   players. Nothing has to be configured on the DJ side.
+2. Plug in the power supply. The device always has a fixed link-local address
+   (169.254.x.x, derived from the board's serial number), like the players, and
+   takes an additional DHCP address where a DHCP server answers. Nothing has to be configured on the DJ side.
 
 Tracks must be played from a USB stick or SD card that was exported with
 rekordbox. Tracks from a laptop (Link Export), CDs and unanalysed files are

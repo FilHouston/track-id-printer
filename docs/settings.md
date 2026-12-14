@@ -206,8 +206,9 @@ deliberately not exposed as settings:
 
 - Device number and whether the device announces itself on Pro DJ Link.
 - Read rate and pauses for media access over NFS.
-- Network configuration of the Ethernet side (always DHCP client with
-  link-local fallback; no static address on the DJ network).
+- Network configuration of the Ethernet side (always a fixed link-local
+  address derived from the board's serial number plus DHCP where a server
+  answers; no configurable address on the DJ network).
 - Printing a receipt without a recognised track.
 - Serving the web interface on Ethernet, routing or bridging between Wi-Fi and
   Ethernet.

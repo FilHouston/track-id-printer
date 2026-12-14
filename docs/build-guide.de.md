@@ -501,9 +501,9 @@ Alle Einstellungen sind in [docs/settings.md](settings.md) beschrieben.
 
 1. Stecke das Netzwerkkabel in einen freien Port des Switches im DJ-Netzwerk oder in einen
    LAN-Port eines Link-fähigen Mixers mit eingebautem Hub.
-2. Stecke das Netzteil ein. Das Gerät bezieht eine Adresse per DHCP, falls ein Server
-   existiert, und in jedem Fall eine Link-Local-Adresse (169.254.x.x), wie die
-   Player. Auf der DJ-Seite muss nichts konfiguriert werden.
+2. Stecke das Netzteil ein. Das Gerät hat immer eine feste Link-Local-Adresse
+   (169.254.x.x, abgeleitet aus der Seriennummer der Platine), wie die Player,
+   und bezieht zusätzlich eine DHCP-Adresse, wo ein DHCP-Server antwortet. Auf der DJ-Seite muss nichts konfiguriert werden.
 
 Die Tracks müssen von einem USB-Stick oder einer SD-Karte gespielt werden, der oder die mit
 rekordbox exportiert wurde. Tracks von einem Laptop (Link Export), CDs und nicht analysierte Dateien werden

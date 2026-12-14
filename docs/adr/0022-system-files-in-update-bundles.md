@@ -45,7 +45,7 @@ allow-list. Each path has a prescribed mode; owner is always `root:root`.
 | `/etc/NetworkManager/dnsmasq-shared.d/NN-track-id-printer.conf` | 0644 |
 | `/etc/nftables.conf`, `/etc/track-id-printer/<name>` | 0644 |
 | `/etc/sysctl.d/NN-track-id-printer.conf` | 0644 |
-| `/usr/local/lib/track-id-printer/privileged-action`, `/usr/local/lib/track-id-printer/save-previous-log`, `/usr/local/lib/track-id-printer/bin/<name>` | 0755 |
+| `/usr/local/lib/track-id-printer/privileged-action`, `/usr/local/lib/track-id-printer/save-previous-log`, `/usr/local/lib/track-id-printer/ethernet-profile`, `/usr/local/lib/track-id-printer/bin/<name>` | 0755 |
 
 Names are lower-case letters, digits, `.`, `_` and `-`; paths are absolute,
 ASCII, without empty, `.` or `..` components; regular files only, at most

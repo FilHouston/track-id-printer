@@ -76,3 +76,13 @@ read-only and rate-limited media access, no DHCP server) stay.
   (the fallback in ADR 0005):** simpler, but not the behaviour that has been
   proven on real players, and it cannot resolve a collision with a second
   device.
+
+## Amendment (2026-12-15): fixed link-local address
+
+The "DHCP client with link-local fallback" of ADR 0005 and invariant 6 is
+implemented as a fixed link-local address (169.254.x.y/16, derived from the
+board's serial number) next to a DHCP client that never times out: NetworkManager
+1.42 tore the connection down every 45 seconds on a network without a DHCP
+server. The device is still never a DHCP server and sends no more than before;
+see `image/README.md`, "Ethernet and link-local". This does not change a decision
+of this ADR.
