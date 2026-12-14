@@ -15,7 +15,12 @@ Everything in this directory is licensed under the
 Step-by-step assembly, image build and first setup: [build guide](../docs/build-guide.md)
 ([Deutsch](../docs/build-guide.de.md)).
 
-Status: planned, not yet built. The first build happens in milestone M2.
+Status: the electronics (Raspberry Pi 4, Bluetooth printer Netum NT-1809DD,
+button, DS3231 clock and the power supply of
+[ADR 0021](../docs/adr/0021-charge-the-printer-from-the-power-socket.md)) have
+run on a device with a 0.1.7 image. The enclosure, the LED ring and the rest
+of the reference build's wiring and parts list are designed but not built or
+tested: not verified on a reference build.
 
 Building and operating the device is at your own risk. Use a proper power
 supply, and keep the printer's battery and the paper away from heat sources.

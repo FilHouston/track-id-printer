@@ -1,8 +1,7 @@
 # Settings
 
-This is the planned catalogue of settings that the web interface offers
+This is the catalogue of settings that the web interface offers
 ([ADR 0014](adr/0014-wifi-client-and-timed-access-point.md), milestone M4).
-Defaults are proposals and may change during implementation.
 
 Settings are stored on the settings partition and written only when the user
 saves ([ADR 0008](adr/0008-read-only-root-and-rtc.md)).
@@ -115,13 +114,18 @@ logged and ignored, and the file may be at most 4 KiB.
 | Access point window | 5–60 min | 15 min |
 | Host name | Name on the Wi-Fi network (`<name>.local`); one lower-case label of letters, digits and hyphens (RFC 1123), applied to the system when saved | `track-id-printer` |
 
+The access point is a captive portal: phones and laptops that join it offer
+"Sign in to network" and open the web interface. After a login or the
+first-time setup the device treats that client as online until the service
+restarts, so the interface also works in the normal browser.
+
 ## System
 
 | Setting | Values | Default |
 | --- | --- | --- |
 | Admin password | Text, at least 10 characters | must be set on first use |
 | Time zone | IANA time zone | `UTC` |
-| Clock | Set from the browser's time; automatic via NTP when the Wi-Fi has internet; the status page warns while the time was lost and not yet set | — |
+| Clock | Set from the browser's time (applied through a privileged action); automatic via NTP when the Wi-Fi has internet; the status page warns while the time was lost and not yet set | — |
 
 Tools:
 
@@ -132,6 +136,11 @@ Tools:
   within the last 60 seconds. Version information.
 - Export and import of all settings as a file (backup, cloning a second
   device). Passwords are not exported.
+- Log download (login required, also on the Status page): the messages of the
+  device software, the boot checks, NetworkManager and the kernel, for the
+  current start or for the previous start. The previous start is the tail the
+  device saved at its last clean shutdown or reboot; after a power cut there is
+  none, and an older file is marked with its save time.
 - Restart (the service process, a few seconds), factory reset (deletes all
   settings and assets, then restarts).
 

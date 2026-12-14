@@ -10,14 +10,21 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Diese Anleitung führt dich von einem Haufen Teile zu einem funktionierenden Track ID Printer: Teile,
 Werkzeug, Verdrahtung, Image-Build, Flashen, Ersteinrichtung und Einsatz am DJ-Pult.
 
-> **Status: Es wurde noch kein Gerät gebaut.** Die Schritte unten folgen der
-> [Stückliste](../hardware/bom.md), dem [Verdrahtungsplan](../hardware/wiring.md)
-> und der [Image-Konfiguration](../image/README.md), wurden aber noch nicht auf
-> echter Hardware durchgeführt (Meilensteine M2–M5, siehe die
-> [Roadmap](roadmap.md)). Bei Schritten mit der Markierung **UNGETESTET** sind
-> Korrekturen zu erwarten. Wenn du ein Gerät baust, melde bitte, was funktioniert hat und was
-> nicht, in einem [Issue](https://github.com/FilHouston/track-id-printer/issues) – genau diese
-> Informationen brauchen die offenen Meilensteine.
+> **Status: teilweise auf einem Gerät getestet.** Ein Raspberry Pi 4 mit dem
+> Bluetooth-Drucker Netum NT-1809DD, dem Taster und einer DS3231-Uhr lief mit
+> einem 0.1.7-Image: Boot, schreibgeschütztes Root, Datenpartition,
+> Ersteinrichtung, Weboberfläche, Bluetooth-Druck, Einrichtungs-Access-Point
+> mit Captive Portal, Tastergesten, Setzen der Uhr und Stromausfälle
+> funktionieren, ebenso die Stromversorgung aus Abschnitt 4 (USB-C-Einbaubuchse
+> mit dem angelöteten Ladekabel des Druckers). Schritte mit der Markierung
+> **UNGETESTET** sind noch mit dem 0.1.8-Image zu prüfen (siehe die
+> [Testliste](../image/README.md#to-be-tested-with-the-018-image), englisch)
+> und brauchen voraussichtlich Korrekturen. Schritte mit der Markierung
+> **an keinem Referenzaufbau verifiziert** sind entworfen, aber nicht gebaut
+> oder getestet: das Gehäuse, der LED-Ring und die Verdrahtung des übrigen
+> Referenzaufbaus. Wenn du ein Gerät baust, melde bitte, was funktioniert hat
+> und was nicht, in einem [Issue](https://github.com/FilHouston/track-id-printer/issues) –
+> genau diese Informationen brauchen die offenen Meilensteine.
 
 Die englische Fassung ist maßgeblich; bei Abweichungen gilt sie.
 
@@ -295,9 +302,10 @@ Druckeinstellungen, die nötigen Schrauben, Einschmelzmuttern und Magnete sowie
 die Maße, die noch geschätzt sind, stehen in
 [hardware/enclosure/](../hardware/enclosure/README.md) (englisch).
 
-**UNGETESTET:** Das Elektronikfach folgt der offiziellen Maßzeichnung des
-Raspberry Pi 4, wurde aber noch nicht gedruckt. Vergleiche die Lage der
-Buchsen deines Pi vor dem Druck des ganzen Unterteils mit dem STEP-Modell.
+**An keinem Referenzaufbau verifiziert:** Das Gehäuse folgt der offiziellen
+Maßzeichnung des Raspberry Pi 4, wurde aber weder gedruckt noch aufgebaut.
+Vergleiche die Lage der Buchsen deines Pi vor dem Druck des ganzen
+Unterteils mit dem STEP-Modell.
 
 1. Drucke Unterteil und Deckel (und bei Bedarf den Halter).
 2. Drücke die Einschmelzmuttern mit dem Lötkolben ein: vier M2,5 in die Säulen
@@ -325,7 +333,9 @@ nimmt deshalb die signierten Update-Bundles späterer Releases an (siehe
 Updates mit eigenem Schlüssel signieren willst.
 
 Der Ablauf ist ausführlich in [image/README.md](../image/README.md)
-beschrieben. Das Image wird für jedes Release automatisch gebaut, lief aber noch auf keinem Gerät (**UNGETESTET**, Meilenstein M5).
+beschrieben. Das Image wird für jedes Release automatisch gebaut. Ein 0.1.7-Image lief auf
+einem Gerät; was mit dem 0.1.8-Image noch zu prüfen ist, steht in
+[image/README.md](../image/README.md#to-be-tested-with-the-018-image) (englisch).
 
 Das Ergebnis ist ein Raspberry Pi OS Lite (Bookworm, 64 Bit) mit schreibgeschütztem Root-Dateisystem,
 ohne SSH und ohne Login. Die Anwendung liegt auf einer eigenen
@@ -504,6 +514,9 @@ Alle Einstellungen sind in [docs/settings.md](settings.md) beschrieben.
 2. Stecke das Netzteil ein. Das Gerät hat immer eine feste Link-Local-Adresse
    (169.254.x.x, abgeleitet aus der Seriennummer der Platine), wie die Player,
    und bezieht zusätzlich eine DHCP-Adresse, wo ein DHCP-Server antwortet. Auf der DJ-Seite muss nichts konfiguriert werden.
+   **UNGETESTET:** die feste Adresse und das DHCP-Verhalten an einem echten
+   Switch sowie der ganze Datenweg mit echten Playern sind noch mit dem
+   0.1.8-Image zu prüfen.
 
 Die Tracks müssen von einem USB-Stick oder einer SD-Karte gespielt werden, der oder die mit
 rekordbox exportiert wurde. Tracks von einem Laptop (Link Export), CDs und nicht analysierte Dateien werden

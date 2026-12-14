@@ -10,13 +10,20 @@ SPDX-License-Identifier: GPL-3.0-or-later
 This guide takes you from a pile of parts to a working Track ID Printer: parts,
 tools, wiring, image build, flashing, first setup and use at the DJ booth.
 
-> **Status: no device has been built yet.** The steps below follow the
-> [bill of materials](../hardware/bom.md), the [wiring plan](../hardware/wiring.md)
-> and the [image configuration](../image/README.md), but they have not been
-> carried out on real hardware (milestones M2–M5, see the
-> [roadmap](roadmap.md)). Steps marked **UNTESTED** are expected to need
-> corrections. If you build one, please report what worked and what did not in
-> an [issue](https://github.com/FilHouston/track-id-printer/issues) – that is
+> **Status: partly tested on a device.** A Raspberry Pi 4 with the Bluetooth
+> printer Netum NT-1809DD, the button and a DS3231 clock has run with a 0.1.7
+> image: boot, read-only root, data partition, first-time setup, web
+> interface, Bluetooth printing, setup access point with captive portal,
+> button gestures, setting the clock and power cuts work, and so does the
+> power supply of section 4 (USB-C panel socket with the printer's soldered
+> charging cable). Steps marked **UNTESTED** are still to be checked with the
+> 0.1.8 image (see the
+> [test list](../image/README.md#to-be-tested-with-the-018-image)) and are
+> expected to need corrections. Steps marked **not verified on a reference
+> build** are designed but not built or tested: the enclosure, the LED ring
+> and the wiring of the rest of the reference build. If you build one, please
+> report what worked and what did not in an
+> [issue](https://github.com/FilHouston/track-id-printer/issues) – that is
 > exactly the information the open milestones need.
 
 Building and operating the device is at your own risk. A wiring mistake on the
@@ -294,10 +301,10 @@ an optional clamp bracket for a DJ booth wall. STL and STEP files, print
 settings, the screws, inserts and magnets you need, and the dimensions that are
 still estimates are in [hardware/enclosure/](../hardware/enclosure/README.md).
 
-**UNTESTED:** the electronics compartment is designed around the official
-drawing of the Raspberry Pi 4, but has not been printed yet. Check the
-positions of the Pi's sockets against the STEP model before printing the whole
-base.
+**Not verified on a reference build:** the enclosure is designed around the
+official drawing of the Raspberry Pi 4, but has not been printed or built.
+Check the positions of the Pi's sockets against the STEP model before printing
+the whole base.
 
 1. Print base and lid (and the bracket if you need it).
 2. Press the heat-set inserts in with the soldering iron: four M2.5 in the
@@ -324,7 +331,9 @@ later releases (see [12](#12-updates-and-backups)). Build the image yourself (8.
 if you want to change it or sign updates with your own key.
 
 The process is described in detail in [image/README.md](../image/README.md).
-The image is built automatically for every release, but has not been run on a device yet (**UNTESTED**, milestone M5).
+The image is built automatically for every release. A 0.1.7 image has run on
+a device; what is still to be checked with the 0.1.8 image is listed in
+[image/README.md](../image/README.md#to-be-tested-with-the-018-image).
 
 The result is a Raspberry Pi OS Lite (Bookworm, 64-bit) with a read-only root
 file system, without SSH and without login. The application lives on its own
@@ -501,6 +510,9 @@ All settings are described in [docs/settings.md](settings.md).
 2. Plug in the power supply. The device always has a fixed link-local address
    (169.254.x.x, derived from the board's serial number), like the players, and
    takes an additional DHCP address where a DHCP server answers. Nothing has to be configured on the DJ side.
+   **UNTESTED:** the fixed address and the DHCP behaviour on a real switch,
+   and the whole data path with real players, are still to be checked with
+   the 0.1.8 image.
 
 Tracks must be played from a USB stick or SD card that was exported with
 rekordbox. Tracks from a laptop (Link Export), CDs and unanalysed files are

@@ -49,8 +49,8 @@ Not included: network cable to the DJ switch, tools, solder.
   ([ADR 0021](../docs/adr/0021-charge-the-printer-from-the-power-socket.md)).
   A 3 A supply is the minimum;
   a supply with 5.1 V, such as the official Raspberry Pi 4 supply, leaves
-  margin for the voltage drop under load. The actual currents are measured in
-  milestone M2.
+  margin for the voltage drop under load. The actual currents have not been
+  measured.
 - **LED ring:** a ring rated for 5 V or 6 V with built-in resistor runs
   directly on the 5 V rail. A 12 V ring stays very dim at 5 V; a ring without
   built-in resistor needs a series resistor.

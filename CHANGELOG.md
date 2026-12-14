@@ -7,59 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+## [0.1.8] - 2026-12-15
 
-- On a DJ network without a DHCP server, Ethernet never got an address: the
-  DHCP attempt timed out after 45 seconds, NetworkManager tore the connection
-  down and the link-local address never stayed. The device now has a fixed
-  link-local address (169.254.x.y/16, derived from the board's serial number,
-  written at every boot by `tip-ethernet-profile.service`), the DHCP attempt
-  never times out and a lease is taken whenever a server answers. Needs a new
-  SD card image or an update bundle; the fixed address is untested on a real
-  switch (M5).
-
-### Added
-
-- The log of the previous start survives a reboot: at shutdown and reboot
-  (including the boot guard's), `tip-log-save.service` writes the tail of the
-  journal (at most 1 MiB) to `/data/log/previous-start.txt`, and the log
-  download of the previous start serves it. Nothing is written to the SD card
-  during normal operation; a power cut cannot be covered.
-- Update bundles carry the image's own system files (format 2, ADR 0022): the
-  service's units and drop-ins, the polkit rule, the NetworkManager and
-  firewall configuration, the privileged-action script and its wrappers, from
-  a fixed allow-list. The new boot step `tip-system-files.service` verifies the
-  signed manifest of the current release again at every boot and installs its
-  files into the RAM overlay before the firewall, polkit, NetworkManager and
-  the service start, so fixes to these files no longer need a new SD card
-  image and a rollback restores the previous release's files. The boot guard,
-  the boot step and the update keys stay in the image, and so does a floor
-  version (by default the image's own) below which a release's system files
-  are never installed. Devices with 0.1.7 or older need one flash of a newer
-  image before they accept these bundles.
-
-### Changed
-
-- The status page says that track data is read when a track from a USB stick or
-  SD card is loaded on a player, not when the medium is inserted (ADR 0006
-  and the architecture document are worded the same way).
-- The log now names the players (first status packet, lost and back), each
-  track data download (start, progress in steps of 25 %, size and duration,
-  failures with the error) and the address the announcer uses or lacks.
-
-### Fixed
-
-- An interrupted `export.pdb` download continues at the byte offset reached
-  instead of starting over, if size and modification time of the file are
-  unchanged (at most two partial downloads are kept in memory).
-- The ONC RPC credentials sent to players carry the machine name
-  `track-id-printer` instead of an empty one.
-
-## [0.1.7] - 2026-12-14
-
-First release. Versions 0.1.0 to 0.1.6 were withdrawn before publication
+First release. Versions 0.1.0 to 0.1.7 were withdrawn before publication
 because they failed on the device (the first-time setup could not be saved,
-setting the clock stopped the service).
+setting the clock stopped the service, and 0.1.7 could not reach players on a
+DJ network without a DHCP server).
 
 ### Added
 
@@ -129,7 +82,7 @@ setting the clock stopped the service).
   dependencies: Flask, waitress.
 - Image configuration (`image/`): pi-gen stage, read-only root, data partition,
   networking, generated firewall, hardened systemd units and the update boot
-  guard; untested on hardware until M5.
+  guard.
 - Receipt designer with profiles, logo and font uploads and live preview, and a
   status page for troubleshooting on site.
 - The service hosts the web interface on the Wi-Fi address, reloads saved
@@ -171,6 +124,23 @@ setting the clock stopped the service).
   mobile data and the web interface works in the normal browser (file pickers
   for logo and font upload). The page after the login shows a hint. The
   release lasts until the service restarts and is not undone by logging out.
+- The log of the previous start survives a reboot: at shutdown and reboot
+  (including the boot guard's), `tip-log-save.service` writes the tail of the
+  journal (at most 1 MiB) to `/data/log/previous-start.txt`, and the log
+  download of the previous start serves it. Nothing is written to the SD card
+  during normal operation; a power cut cannot be covered.
+- Update bundles carry the image's own system files (format 2, ADR 0022): the
+  service's units and drop-ins, the polkit rule, the NetworkManager and
+  firewall configuration, the privileged-action script and its wrappers, from
+  a fixed allow-list. The new boot step `tip-system-files.service` verifies the
+  signed manifest of the current release again at every boot and installs its
+  files into the RAM overlay before the firewall, polkit, NetworkManager and
+  the service start, so fixes to these files no longer need a new SD card
+  image and a rollback restores the previous release's files. The boot guard,
+  the boot step and the update keys stay in the image, and so does a floor
+  version (by default the image's own) below which a release's system files
+  are never installed. Devices with 0.1.7 or older need one flash of a newer
+  image before they accept these bundles.
 
 ### Changed
 
@@ -211,6 +181,28 @@ setting the clock stopped the service).
 - The time zone is chosen from a select instead of a suggestion list, which
   does not open on many phones. Without a time zone database the field falls
   back to text input.
+- The status page says that track data is read when a track from a USB stick or
+  SD card is loaded on a player, not when the medium is inserted (ADR 0006
+  and the architecture document are worded the same way).
+- The log now names the players (first status packet, lost and back), each
+  track data download (start, progress in steps of 25 %, size and duration,
+  failures with the error) and the address the announcer uses or lacks.
 
-[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.7...HEAD
-[0.1.7]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.7
+### Fixed
+
+- On a DJ network without a DHCP server, Ethernet never got an address: the
+  DHCP attempt timed out after 45 seconds, NetworkManager tore the connection
+  down and the link-local address never stayed. The device now has a fixed
+  link-local address (169.254.x.y/16, derived from the board's serial number,
+  written at every boot by `tip-ethernet-profile.service`), the DHCP attempt
+  never times out and a lease is taken whenever a server answers. Needs a new
+  SD card image or an update bundle; the fixed address is not yet tested on a real
+  switch.
+- An interrupted `export.pdb` download continues at the byte offset reached
+  instead of starting over, if size and modification time of the file are
+  unchanged (at most two partial downloads are kept in memory).
+- The ONC RPC credentials sent to players carry the machine name
+  `track-id-printer` instead of an empty one.
+
+[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.8
