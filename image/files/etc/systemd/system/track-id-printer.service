@@ -14,8 +14,8 @@ ConditionPathExists=/data/current/venv/bin/python
 # switch and Bluetooth (the printer) are best effort: without them the service
 # runs and the status page shows the printer as not reachable.
 Requires=nftables.service
-Wants=tip-boot-guard.service tip-rtc-load.service tip-wifi-off.service NetworkManager.service bluetooth.service tip-bluetooth-on.service
-After=nftables.service tip-boot-guard.service tip-rtc-load.service tip-wifi-off.service NetworkManager.service bluetooth.service tip-bluetooth-on.service
+Wants=tip-action@data-ro.service tip-boot-guard.service tip-rtc-load.service tip-wifi-off.service NetworkManager.service bluetooth.service tip-bluetooth-on.service
+After=nftables.service tip-action@data-ro.service tip-boot-guard.service tip-rtc-load.service tip-wifi-off.service NetworkManager.service bluetooth.service tip-bluetooth-on.service
 # Keep restarting; a version that never works is rolled back by the boot guard.
 StartLimitIntervalSec=0
 
@@ -30,10 +30,11 @@ Group=tip
 # the printer from the web interface). Printing itself is a plain RFCOMM
 # socket and needs neither the group nor bluetoothd.
 SupplementaryGroups=gpio i2c bluetooth
-# Before every start, outside the sandbox ("+"): file system read-only, mount
-# point writable, so that the service's copy of the mount can be written after
-# tip-action@data-rw (see privileged-action, data-ro).
-ExecStartPre=+/usr/local/lib/track-id-printer/privileged-action data-ro
+# tip-action@data-ro runs before every start (also an automatic restart):
+# file system read-only, mount point writable, so that the service's copy of
+# the mount can be written after tip-action@data-rw (see privileged-action,
+# data-ro). It is a unit of its own, not an ExecStartPre=+: such a command
+# does not see the system's mounts, so its remount never reached /data.
 ExecStart=/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets --boot-file /boot/firmware/track-id-printer.txt
 Restart=on-failure
 # The web interface's "restart" ends the process with exit code 75

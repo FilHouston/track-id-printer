@@ -68,8 +68,8 @@ case "${action}" in
         # of the mount point itself does not. So the file system is made
         # read-only, which protects it everywhere, and the mount point is left
         # writable, so the service's copy can write once data-rw has remounted
-        # the file system read-write. track-id-printer.service runs this
-        # action before every start for the same reason.
+        # the file system read-write. track-id-printer.service pulls in
+        # tip-action@data-ro.service before every start for the same reason.
         sync
         /usr/bin/mount --options-source=disable -o remount,ro /data
         exec /usr/bin/mount --options-source=disable -o remount,bind,rw /data

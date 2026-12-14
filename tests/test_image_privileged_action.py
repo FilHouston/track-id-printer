@@ -155,10 +155,16 @@ def test_data_ro_protects_the_file_system_but_leaves_the_mount_point_writable(
 
 
 def test_the_service_resets_the_data_mount_before_every_start() -> None:
-    unit = IMAGE_DIR / "files" / "etc" / "systemd" / "system" / "track-id-printer.service"
-    lines = unit.read_text(encoding="utf-8").splitlines()
-    pre = [line for line in lines if line.startswith("ExecStartPre=")]
-    assert pre == ["ExecStartPre=+/usr/local/lib/track-id-printer/privileged-action data-ro"]
+    # A unit of its own: an ExecStartPre=+ command does not reach the system's
+    # mount of /data.
+    systemd = IMAGE_DIR / "files" / "etc" / "systemd" / "system"
+    lines = (systemd / "track-id-printer.service").read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if line.startswith("ExecStartPre=")] == []
+    for key in ("Wants=", "After="):
+        (line,) = [line for line in lines if line.startswith(key)]
+        assert "tip-action@data-ro.service" in line.split("=", 1)[1].split()
+    drop_in = systemd / "tip-action@data-ro.service.d" / "10-data-mount.conf"
+    assert "RequiresMountsFor=/data" in drop_in.read_text(encoding="utf-8").splitlines()
 
 
 # --- The same rule in three places: Python, shell and polkit -----------------------------------

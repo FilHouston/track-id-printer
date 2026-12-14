@@ -8,7 +8,8 @@
 #
 # Usage: sudo scripts/boot-image-in-container.sh [--keep] IMAGE.img
 #
-#   --keep   leave the container running for manual inspection (machinectl
+#   --keep   leave the container running, also after a failure, for
+#            manual inspection (machinectl
 #            shell <name>); the work directory and loop device stay as well.
 #            Stop it with: machinectl poweroff <name>
 #
@@ -48,7 +49,7 @@ port=8080
 cleanup() {
     local status=$?
     set +e
-    if [[ ${keep} -eq 1 && ${status} -eq 0 ]]; then
+    if [[ ${keep} -eq 1 ]]; then
         echo "kept: machine ${machine}, work directory ${work}, loop device ${loop}"
         echo "stop with: machinectl poweroff ${machine}; umount ${work}/data ${work}/root; losetup -d ${loop}; rm -rf ${work}"
         return
@@ -113,12 +114,9 @@ cp --sparse=always "${source_image}" "${work}/image.img"
 loop="$(losetup -fP --show "${work}/image.img")"
 mkdir "${work}/root" "${work}/data"
 mount "${loop}p2" "${work}/root"
-# As on the device after data-ro: the file system is read-only, the mount point
-# is writable. A mount that is read-only on the host cannot be remounted
-# read-write from inside the container.
-mount "${loop}p3" "${work}/data"
-mount -o remount,ro "${work}/data"
-mount -o remount,bind,rw "${work}/data"
+# Read-only as on the device. The service makes it writable for every save
+# from inside its own mount namespace (privileged-action data-rw).
+mount -o ro "${loop}p3" "${work}/data"
 pass "image mounted (root: ${loop}p2, data: ${loop}p3)"
 
 unit_file="${work}/root/etc/systemd/system/track-id-printer.service"

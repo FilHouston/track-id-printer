@@ -481,7 +481,12 @@ above; none of these behaviours has been observed.
   (now `--options-source=disable`); and the service's copy of the mount keeps
   the mount point flag it was created with (now `data-ro` leaves the mount
   point writable and the file system read-only, and runs before every start).
-  Not yet run on a device.
+  In 0.1.4 and 0.1.5 `data-ro` ran as `ExecStartPre=+`, which reports success
+  but does not reach the system's mount, so the first start after boot kept a
+  read-only copy; the container test missed it because it mounted the
+  partition with a writable mount point. Now the service pulls in
+  `tip-action@data-ro.service`, and the container test mounts `/data`
+  read-only as the device does. Not yet run on a device.
 - The web interface on the device: waitress binding the client address of `wlan0`
   and `10.42.0.1` (with `CAP_NET_BIND_SERVICE`, IPv4 only), the rebind after a DHCP
   renewal, and reachability from a phone on both networks.
