@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Reading, building and signing ``.tipbundle`` files (ADR 0015).
+"""Reading, building and signing ``.tipbundle`` files (ADR 0015, ADR 0022).
 
 A bundle is an uncompressed ustar archive with the members ``manifest.json``,
-``manifest.sig`` and then ``payload/<name>.whl`` in the order of the manifest,
-nothing else. The reader is a small ustar parser of its own instead of
+``manifest.sig``, then ``payload/<name>.whl`` in the order of the manifest's
+``files`` and, in format 2, ``system/<target path>`` in the order of its
+``system`` list, nothing else. The reader is a small ustar parser of its own instead of
 :mod:`tarfile`: it accepts exactly this shape (regular files only, plain
 ustar headers, no long names, no links, no extensions) and streams every
 payload file through SHA-256 without holding it in memory.
@@ -34,6 +35,7 @@ from track_id_printer.update.manifest import (
     MAX_FILES,
     MAX_MANIFEST_BYTES,
     PAYLOAD_PREFIX,
+    SYSTEM_FORMAT_VERSION,
     FileEntry,
     Manifest,
     Target,
@@ -42,6 +44,11 @@ from track_id_printer.update.manifest import (
     is_valid_name,
     is_valid_payload_name,
     parse_manifest,
+)
+from track_id_printer.update.system_files import (
+    SYSTEM_DIR,
+    SystemFilesError,
+    collect_system_files,
 )
 
 BUNDLE_SUFFIX: Final = ".tipbundle"
@@ -182,12 +189,23 @@ class BundleReader:
     def read_payload(self, manifest: Manifest, destination: Path | None) -> None:
         """Read the remaining members, check them against ``manifest`` and end of archive.
 
-        Files are written to ``destination`` (which must exist) under their flat
-        names, or only hashed if it is ``None``.
+        Wheels are written to ``destination`` (which must exist) under their flat
+        names, system files below ``destination/system/`` under their target
+        paths (allow-listed by the manifest parser); with ``None`` they are only
+        hashed.
         """
         for entry in manifest.files:
             header = self._expect(entry.path, max_size=entry.size, exact=entry.size)
-            self._copy(header, entry, destination)
+            sink = None if destination is None else destination / entry.name
+            self._copy(header, entry.path, entry.sha256, sink)
+            self._padding(header.size)
+        for item in manifest.system:
+            header = self._expect(item.member, max_size=item.size, exact=item.size)
+            sink = None
+            if destination is not None:
+                sink = destination / SYSTEM_DIR / item.relative
+                sink.parent.mkdir(parents=True, exist_ok=True)
+            self._copy(header, item.member, item.sha256, sink)
             self._padding(header.size)
         if self._header() is not None:
             raise BundleError("archive contains an extra member")
@@ -197,9 +215,9 @@ class BundleReader:
             if any(self._read(min(_CHUNK, self._remaining))):
                 raise BundleError("archive has data after its end marker")
 
-    def _copy(self, header: _Header, entry: FileEntry, destination: Path | None) -> None:
+    def _copy(self, header: _Header, name: str, sha256: str, target: Path | None) -> None:
         digest = hashlib.sha256()
-        sink = None if destination is None else (destination / entry.name).open("xb")
+        sink = None if target is None else target.open("xb")
         try:
             left = header.size
             while left:
@@ -211,8 +229,8 @@ class BundleReader:
         finally:
             if sink is not None:
                 sink.close()
-        if digest.hexdigest() != entry.sha256:
-            raise BundleError(f"SHA-256 mismatch for {entry.path}")
+        if digest.hexdigest() != sha256:
+            raise BundleError(f"SHA-256 mismatch for {name}")
 
 
 # --- Signatures ------------------------------------------------------------------------------
@@ -301,9 +319,16 @@ def verify_with_keys(
 
 
 def _write_archive(
-    out: Path, manifest_bytes: bytes, signature: bytes, payload: Sequence[Path]
+    out: Path,
+    manifest_bytes: bytes,
+    signature: bytes,
+    payload: Sequence[Path],
+    system: Sequence[tuple[str, Path]] = (),
 ) -> None:
-    """Write the archive atomically with reproducible headers."""
+    """Write the archive atomically with reproducible headers.
+
+    ``system`` lists the system file members as archive name and source file.
+    """
     temp = out.with_name(f".{out.name}.tmp")
     try:
         with tarfile.open(temp, "w", format=tarfile.USTAR_FORMAT) as archive:
@@ -313,10 +338,11 @@ def _write_archive(
             ]
             for name, data in members:
                 _add_member(archive, name, len(data), _BytesSource(data))
-            for path in payload:
+            sources = [(PAYLOAD_PREFIX + path.name, path) for path in payload]
+            for member, path in [*sources, *system]:
                 with path.open("rb") as handle:
                     size = os.fstat(handle.fileno()).st_size
-                    _add_member(archive, PAYLOAD_PREFIX + path.name, size, handle)
+                    _add_member(archive, member, size, handle)
         temp.replace(out)
     finally:
         temp.unlink(missing_ok=True)
@@ -363,12 +389,15 @@ def build_bundle(
     *,
     name: str = APPLICATION_NAME,
     min_version: str = "0",
+    system_root: Path | None = None,
 ) -> Manifest:
     """Build the unsigned bundle ``out`` from wheel files (the release tooling calls this).
 
     The signature member holds 64 zero bytes as a placeholder until
     :func:`sign_bundle` replaces it. Payload files are sorted by name so the
-    result is reproducible.
+    result is reproducible. With ``system_root`` (the assembled image tree)
+    the bundle has format 2 and carries the tree's allow-listed system files
+    (ADR 0022); without it, format 1.
     """
     if not wheels or len(wheels) > MAX_FILES:
         raise BundleError(f"a bundle needs 1 to {MAX_FILES} wheels")
@@ -385,18 +414,26 @@ def build_bundle(
         entries.append(FileEntry(PAYLOAD_PREFIX + path.name, size, sha256))
     if len({entry.path for entry in entries}) != len(entries):
         raise BundleError("two wheels have the same file name")
+    system = []
+    if system_root is not None:
+        try:
+            system = collect_system_files(system_root)
+        except (SystemFilesError, OSError) as error:
+            raise BundleError(f"system files: {error}") from error
     manifest = Manifest(
-        format=FORMAT_VERSION,
+        format=FORMAT_VERSION if system_root is None else SYSTEM_FORMAT_VERSION,
         name=name,
         version=Version.parse(version),
         target=target,
         key_id=key_id,
         files=tuple(entries),
         min_version=Version.parse(min_version),
+        system=tuple(entry for entry, _ in system),
     )
     manifest_bytes = manifest.to_json()
     parse_manifest(manifest_bytes)  # never write what the reader would refuse
-    _write_archive(out, manifest_bytes, bytes(SIGNATURE_BYTES), ordered)
+    members = [(entry.member, source) for entry, source in system]
+    _write_archive(out, manifest_bytes, bytes(SIGNATURE_BYTES), ordered, members)
     return manifest
 
 
@@ -416,5 +453,8 @@ def sign_bundle(
             reader.read_payload(manifest, payload_dir)
             signature = sign_manifest(manifest_bytes, private_key, runner=runner)
             payload = [payload_dir / entry.name for entry in manifest.files]
-            _write_archive(bundle, manifest_bytes, signature, payload)
+            system = [
+                (item.member, payload_dir / SYSTEM_DIR / item.relative) for item in manifest.system
+            ]
+            _write_archive(bundle, manifest_bytes, signature, payload, system)
     return manifest

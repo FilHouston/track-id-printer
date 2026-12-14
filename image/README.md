@@ -11,7 +11,8 @@ that applies it. Decisions: [ADR 0018](../docs/adr/0018-platform-raspberry-pi-4.
 [0020](../docs/adr/0020-announce-with-a-virtual-device-number.md),
 [0008](../docs/adr/0008-read-only-root-and-rtc.md),
 [0014](../docs/adr/0014-wifi-client-and-timed-access-point.md),
-[0015](../docs/adr/0015-update-bundles.md). Pins: [hardware/wiring.md](../hardware/wiring.md).
+[0015](../docs/adr/0015-update-bundles.md),
+[0022](../docs/adr/0022-system-files-in-update-bundles.md). Pins: [hardware/wiring.md](../hardware/wiring.md).
 
 **Status: nothing here has been run on a device.** The image is built by the
 release workflow (`.github/workflows/release.yml`) on a GitHub-hosted ARM
@@ -28,6 +29,7 @@ hardware.
 | `config/cmdline.txt` | Replaces `cmdline.txt`: no serial console, overlay root, `eth0`/`wlan0` names |
 | `config/fstab` | Appended to `/etc/fstab`: the data partition |
 | `files/` | Copied to `/` in the image (units, NetworkManager, polkit, nftables, guard, wrappers) |
+| `scripts/assemble-rootfs.sh` | Assembles `files/`, the generated firewall files and the vendored update modules into the tree the image and the update bundle are built from |
 | `scripts/generate-firewall.py` | Writes the nftables ruleset and the sysctl file from `network/firewall.py` |
 | `scripts/add-data-partition.sh` | Appends the `tipdata` partition to the built image, optionally installs a first release |
 | `scripts/build-wheelhouse.sh` | Builds the wheelhouse (application and dependencies as aarch64 wheels for CPython 3.11) |
@@ -170,6 +172,10 @@ hardware.
   read-only root, with the units `tip-boot-guard.service` (decides before the
   application starts) and `tip-boot-guard-watch.service` (waits for
   `/run/track-id-printer/healthy`). Tests: `tests/test_image_boot_guard.py`.
+- **System files from updates** (ADR 0022). `system-files.py` with
+  `tip-system-files.service` installs the system files the current release
+  carries over the image's files at every boot (see "System files from
+  updates"). Tests: `tests/test_image_system_files.py`.
 - **Removed or off:** SSH, first-boot root resize, swap, `nfs-common`,
   `triggerhappy`, apt and fstrim timers. The build user is
   locked; there is no login at all.
@@ -357,6 +363,59 @@ The health flag path matches on all sides: the service is started with
 If there is no complete previous release, `update/state.py` stops the trial
 instead of rolling back; the wrapper adds no state of its own.
 
+## System files from updates
+
+An update bundle of format 2 carries the allow-listed system files of the
+image ([ADR 0022](../docs/adr/0022-system-files-in-update-bundles.md)): the
+units of the service and the other `tip-*` units with their drop-ins, the
+polkit rule, the NetworkManager and dnsmasq configuration, `nftables.conf`,
+`/etc/track-id-printer/`, the sysctl file, `privileged-action`,
+`save-previous-log` and the wrappers in `bin/`. Never: the boot guard, the
+system files step, the modules next to them, their units, the update keys and
+the floor. The allow-list, the modes and
+the checks are in `src/track_id_printer/update/system_files.py`; the build
+copies that file verbatim to
+`/usr/local/lib/track-id-printer/tip_system_files.py`, and `system-files.py`
+imports it from there, never from `/data`.
+
+The update stores the files with the release, below
+`/data/releases/<version>/system/`, next to `manifest.json` and
+`manifest.sig`. At every boot `tip-system-files.service` (no default
+dependencies, after `/data` is mounted, before `sysinit.target` and
+`nftables.service`) runs `system-files.py apply`:
+
+- It takes the release `current` points to, or `previous` if the boot guard
+  is going to roll back at this boot.
+- It skips a release older than the image's floor,
+  `/usr/local/share/track-id-printer/system-files-floor` (written by
+  `scripts/assemble-rootfs.sh`, by default the image's own version,
+  `TIP_SYSTEM_FILES_FLOOR` overrides it; not on the allow-list), so an old
+  signed release that code running as `tip` puts on `/data` cannot bring its
+  system files back. Without a valid floor nothing is installed.
+- It verifies `manifest.json` against `manifest.sig` with the keys in
+  `/usr/local/share/track-id-printer/keys`, checks every file against the
+  manifest and installs them `root:root` with mode 0644 or 0755 into the RAM
+  overlay (temporary files first, then renames). The data partition belongs to
+  `tip`, so the check is repeated at every boot.
+- After a change to a unit file it runs `systemctl daemon-reload` and
+  `systemctl start --no-block default.target`; after a change to a sysctl
+  file, `systemd-sysctl` with that file.
+- The journal shows each installed file (`journalctl -u tip-system-files`).
+  A release without system files (the first release of an image, format 1)
+  leaves the image's files. Any failure leaves them as well, and the boot goes
+  on.
+
+Nothing is written to the read-only root: the files are gone at the next boot
+and installed again from the release that is current then, so a rollback
+restores the previous release's files. A bundle cannot delete a file (ship an
+empty drop-in instead) or enable a unit (start it through `Wants=` of the
+service).
+
+`scripts/assemble-rootfs.sh` lists the files a bundle carries from a tree and
+fails on a wrong executable bit or a symbolic link; the release workflow
+builds the bundle with `track-id-printer-bundle build --system-root` from the
+same tree as the image.
+
 ## How the image is built
 
 On a Linux host with Docker, git and Python 3.11 or newer:
@@ -367,8 +426,9 @@ image/build.sh                  # pi-gen checkout in build/pi-gen, result in bui
 
 pi-gen is taken from the branch `bookworm-arm64` (`PI_GEN_REF` overrides it;
 pin a commit for releases). pi-gen's `master` builds Trixie, for which none of
-this has been checked. The script copies `pi-gen/stage-tip`, the generated
-firewall files, `files/` and `config/` into the checkout and runs
+this has been checked. The script copies `pi-gen/stage-tip`, the tree from
+`scripts/assemble-rootfs.sh` (`files/`, the generated firewall files, the
+vendored update modules) and `config/` into the checkout and runs
 `build-docker.sh`. The stage then:
 
 1. installs the packages (`stage-tip/00-packages/00-packages`),
@@ -429,7 +489,8 @@ Write the `.img` to a microSD card with Raspberry Pi Imager ("Use custom") or
 `dd`, e.g. `sudo dd if=<image>.img of=/dev/<card> bs=4M conv=fsync status=progress`
 (check the device name first). There is no first-boot step: the card boots into
 the application directly. Updating the operating system means flashing again
-(ADR 0015); the application is updated by bundle.
+(ADR 0015); the application and the allow-listed system files are updated by
+bundle (ADR 0022).
 
 ## Checks
 
@@ -438,8 +499,10 @@ CI (`.github/workflows/image-config.yml`, not a required check) runs
 `nft -c -f` on the ruleset (with the same preamble as `/etc/nftables.conf`), and
 `systemd-analyze verify` on the units (missing programs and `/data` are expected
 on the runner and ignored). The test suite covers the generator
-(`tests/test_image_firewall.py`) and the decision logic and file handling of the
-boot guard (`tests/test_image_boot_guard.py`).
+(`tests/test_image_firewall.py`), the decision logic and file handling of the
+boot guard (`tests/test_image_boot_guard.py`) and the system files step, its
+unit ordering and the allow-list of the assembled tree
+(`tests/test_image_system_files.py`).
 
 ## Smoke test in a container
 
@@ -451,7 +514,10 @@ writable). Drop-ins start the service with `--fake-hardware` (web interface on
 since the container has no netlink access to nftables. The script then runs the
 first-time setup and a time-zone change through the real web interface, restarts
 the service, checks that the values are in `settings.json` and that `/data` is
-read-only again. The image is copied first; `--keep` leaves the container
+read-only again. Before the boot it gives the installed release a drop-in for
+the service as a signed system file (with a throw-away key that only the
+copy of the image trusts) and checks that `tip-system-files.service`
+installed it, `root:root` 0644, before the service started with it. The image is copied first; `--keep` leaves the container
 running for inspection. Requires `systemd-container`; on a host that is not
 arm64, `qemu-user-static` with the binfmt `F` flag (the boot then takes a few
 minutes).
@@ -460,7 +526,8 @@ CI runs it in `release.yml` on the arm64 runner after the image is built and
 before anything is uploaded to a release.
 
 It covers: the units and their ordering, the sandbox of the service, the
-privileged actions, saving settings to `/data` and the web interface. It does
+privileged actions, saving settings to `/data`, the web interface and applying
+a release's system files at boot, including the reload of systemd. It does
 not cover: GPIO and I2C hardware, Wi-Fi and the access point, Bluetooth and the
 printer, the firewall rules, the real network and the boot loader. The host name
 action, NetworkManager, Bluetooth, the real-time clock and the EEPROM update
@@ -534,6 +601,13 @@ above; none of these behaviours has been observed.
   `avahi-daemon` announcing the new name after the restart), `systemctl reboot`
   from `tip-action@reboot.service`, `nmcli connection add/delete` for the
   `tip-wifi-` profiles, and the `RestartForceExitStatus=75` restart.
+- System files from an update (ADR 0022) on real boots: `tip-system-files.service`
+  runs after `/data` is mounted and before `nftables.service` and
+  `sysinit.target` without an ordering cycle; a changed unit, drop-in, polkit
+  rule, NetworkManager file, firewall file and wrapper take effect in the same
+  boot (in particular a `Wants=` added to the service, through the reload and
+  the queued `default.target`); the boot takes no noticeably longer; after a
+  rollback the previous release's files (or the image's) are in place.
 - An update from the web interface end to end: upload, verification with the real
   key, `pip install` into a `--system-site-packages` environment on `/data`,
   `gpiozero` and `lgpio` found from the system packages, reboot and trial boot.

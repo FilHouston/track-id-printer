@@ -25,7 +25,14 @@ from track_id_printer.update.bundle import (
 )
 from track_id_printer.update.commands import CommandResult
 from track_id_printer.update.manifest import MAX_MANIFEST_BYTES, Manifest, parse_manifest
-from update_builders import TARGET, make_wheel, manifest_document, raw_archive, raw_bundle
+from update_builders import (
+    TARGET,
+    make_wheel,
+    manifest_document,
+    raw_archive,
+    raw_bundle,
+    system_entry,
+)
 
 WHEEL = "payload/app-1.0-py3-none-any.whl"
 FILES = {WHEEL: b"wheel bytes" * 100}
@@ -340,3 +347,106 @@ def test_openssl_is_started_as_documented_without_shell(tmp_path: Path) -> None:
 def test_runner_failures_count_as_bad_signature(tmp_path: Path, result: CommandResult) -> None:
     with pytest.raises(SignatureError):
         verify_signature(b"m", bytes(64), tmp_path / "k.pem", runner=lambda _a, _t: result)
+
+
+# --- System files (format 2, ADR 0022) -------------------------------------------------------
+
+UNIT = "/etc/systemd/system/track-id-printer.service"
+DROP_IN = "/etc/systemd/system/tip-action@data-ro.service.d/10-data-mount.conf"
+ACTION = "/usr/local/lib/track-id-printer/privileged-action"
+
+
+def _system_tree(root: Path) -> Path:
+    for path, data, mode in (
+        (UNIT, b"[Unit]\n", 0o644),
+        (DROP_IN, b"[Unit]\nRequiresMountsFor=/data\n", 0o644),
+        (ACTION, b"#!/bin/sh\n", 0o755),
+        ("/usr/local/lib/track-id-printer/boot-guard.py", b"guard\n", 0o755),
+        ("/etc/adjtime", b"UTC\n", 0o644),
+    ):
+        target = root / path.lstrip("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        target.chmod(mode)
+    return root
+
+
+def test_build_with_a_system_root_carries_its_allow_listed_files(
+    tmp_path: Path, signing_keys: KeyPair
+) -> None:
+    wheels = tmp_path / "wheels"
+    wheels.mkdir()
+    out = tmp_path / "x.tipbundle"
+    tree = _system_tree(tmp_path / "rootfs")
+    built = build_bundle([make_wheel(wheels)], "1.0", TARGET, "test", out, system_root=tree)
+    assert built.format == 2
+    assert [item.path for item in built.system] == [DROP_IN, UNIT, ACTION]
+    sign_bundle(out, signing_keys.private)
+    destination = tmp_path / "staging"
+    destination.mkdir()
+    with BundleReader.open(out) as reader:
+        manifest_bytes, signature = reader.read_signed_part()
+        assert verify_with_keys(manifest_bytes, signature, signing_keys.keys_dir) == "test"
+        manifest = parse_manifest(manifest_bytes)
+        reader.read_payload(manifest, destination)
+    assert manifest == built
+    for item in manifest.system:
+        written = destination / "system" / item.relative
+        assert written.read_bytes() == (tree / item.relative).read_bytes()
+    assert not (destination / "system" / "usr/local/lib/track-id-printer/boot-guard.py").exists()
+
+
+def test_build_with_an_unusable_system_root_fails(tmp_path: Path) -> None:
+    wheels = tmp_path / "wheels"
+    wheels.mkdir()
+    tree = _system_tree(tmp_path / "rootfs")
+    (tree / "etc" / "nftables.conf").symlink_to("/etc/passwd")
+    out = tmp_path / "x.tipbundle"
+    with pytest.raises(BundleError, match=r"system files: .*symbolic link"):
+        build_bundle([make_wheel(wheels)], "1.0", TARGET, "test", out, system_root=tree)
+    assert not out.exists()
+
+
+def _system_bundle(
+    system: dict[str, bytes], members: Sequence[tuple[str, bytes]] | None = None
+) -> bytes:
+    document = {
+        **manifest_document(FILES),
+        "format": 2,
+        "system": [system_entry(path, data) for path, data in system.items()],
+    }
+    if members is None:
+        members = [("system" + path, data) for path, data in system.items()]
+    return raw_archive(
+        [
+            ("manifest.json", json.dumps(document).encode()),
+            ("manifest.sig", bytes(64)),
+            *FILES.items(),
+            *members,
+        ]
+    )
+
+
+def test_system_members_are_written_below_system(tmp_path: Path) -> None:
+    _read(tmp_path, _system_bundle({UNIT: b"[Unit]\n"}))
+    written = tmp_path / "out" / "system" / UNIT.lstrip("/")
+    assert written.read_bytes() == b"[Unit]\n"
+
+
+@pytest.mark.parametrize(
+    ("members", "message"),
+    [
+        ([("system" + UNIT, b"[Unix]\n")], "SHA-256 mismatch for system/etc"),
+        ([("system/etc/nftables.conf", b"[Unit]\n")], "expected member system/etc/systemd"),
+        ([], "archive ends before member system/"),
+        (
+            [("system" + UNIT, b"[Unit]\n"), ("system/etc/nftables.conf", b"x")],
+            "extra member",
+        ),
+    ],
+)
+def test_system_members_must_match_the_manifest(
+    tmp_path: Path, members: list[tuple[str, bytes]], message: str
+) -> None:
+    with pytest.raises(BundleError, match=message):
+        _read(tmp_path, _system_bundle({UNIT: b"[Unit]\n"}, members))

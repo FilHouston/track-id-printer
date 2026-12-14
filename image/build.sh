@@ -10,12 +10,14 @@
 # holds the pi-gen checkout. The script
 #   1. clones pi-gen (branch PI_GEN_REF, default bookworm-arm64) if needed,
 #   2. copies the custom stage image/pi-gen/stage-tip into it,
-#   3. generates the firewall rules and sysctl file from the Python source and
-#      copies src/track_id_printer/update/state.py for the boot guard,
-#   4. copies image/files and image/config into the stage,
-#   5. writes the pi-gen config with a throw-away password for the build user
+#   3. assembles the root file system tree with image/scripts/assemble-rootfs.sh
+#      (image/files, the firewall rules and sysctl file generated from the
+#      Python source, the update modules for the boot guard and the system
+#      files step; the update bundle takes its system files from the same
+#      tree) and copies image/config into the stage,
+#   4. writes the pi-gen config with a throw-away password for the build user
 #      (the stage locks that account), and
-#   6. runs pi-gen's build-docker.sh.
+#   5. runs pi-gen's build-docker.sh.
 # TIP_UPDATE_KEYS (optional) names a directory with the public keys <key_id>.pem
 # that verify update bundles; without it the image accepts no update.
 # The image ends up in WORK_DIR/deploy. Add the data partition afterwards with
@@ -38,23 +40,11 @@ stage="${work_dir}/stage-tip"
 rm -rf "${stage}"
 cp -a "${repo_root}/image/pi-gen/stage-tip" "${stage}"
 mkdir -p "${stage}/01-files/rootfs" "${stage}/01-files/config"
-cp -a "${repo_root}/image/files/." "${stage}/01-files/rootfs/"
+# image/files, the generated firewall files and the vendored update modules.
+# The release workflow takes the update bundle's system files from the same
+# tree (ADR 0022).
+"${repo_root}/image/scripts/assemble-rootfs.sh" "${stage}/01-files/rootfs"
 cp -a "${repo_root}/image/config/." "${stage}/01-files/config/"
-
-# Generated at build time from src/track_id_printer/network/firewall.py.
-generated="$(mktemp -d)"
-trap 'rm -rf "${generated}"' EXIT
-python3 "${repo_root}/image/scripts/generate-firewall.py" "${generated}" > /dev/null
-install -D -m 644 "${generated}/firewall.nft" \
-    "${stage}/01-files/rootfs/etc/track-id-printer/firewall.nft"
-install -D -m 644 "${generated}/90-track-id-printer.conf" \
-    "${stage}/01-files/rootfs/etc/sysctl.d/90-track-id-printer.conf"
-
-# The boot guard's state logic is the application's own module, copied verbatim
-# (the file imports nothing from the package). It is installed on the read-only
-# root next to boot-guard.py and imported from there, never from /data.
-install -D -m 644 "${repo_root}/src/track_id_printer/update/state.py" \
-    "${stage}/01-files/rootfs/usr/local/lib/track-id-printer/tip_update_state.py"
 
 # Public keys that verify update bundles (ADR 0015): the directory named by
 # TIP_UPDATE_KEYS holds <key_id>.pem files and is copied to the read-only root.

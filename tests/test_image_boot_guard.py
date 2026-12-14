@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from image_scripts import IMAGE_DIR, REPOSITORY_ROOT, load_script
+from image_scripts import IMAGE_DIR, REPOSITORY_ROOT, load_script, vendored_copies
 from track_id_printer.update import state as app_state
 
 STATE_SOURCE = REPOSITORY_ROOT / "src" / "track_id_printer" / "update" / "state.py"
@@ -281,15 +281,13 @@ def test_main_reports_errors_with_exit_status_one(
 
 
 def test_build_copies_exactly_update_state_py_under_the_name_the_guard_imports() -> None:
+    copies = vendored_copies()
+    source = copies["usr/local/lib/track-id-printer/tip_update_state.py"]
+    assert source == "src/track_id_printer/update/state.py"
+    assert (REPOSITORY_ROOT / source) == STATE_SOURCE
+    # image/build.sh fills the stage's root file system with exactly that tree.
     build = (IMAGE_DIR / "build.sh").read_text(encoding="utf-8")
-    match = re.search(
-        r'install -D -m 644 "\$\{repo_root\}/(\S+)" \\\n\s+"\$\{stage\}/01-files/rootfs/(\S+)"',
-        build,
-    )
-    assert match is not None
-    assert match.group(1) == "src/track_id_printer/update/state.py"
-    assert match.group(2) == "usr/local/lib/track-id-printer/tip_update_state.py"
-    assert (REPOSITORY_ROOT / match.group(1)) == STATE_SOURCE
+    assert '"${repo_root}/image/scripts/assemble-rootfs.sh" "${stage}/01-files/rootfs"' in build
 
 
 def test_there_is_no_second_copy_of_the_state_logic_in_the_image_files() -> None:
