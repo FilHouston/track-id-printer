@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Saving settings on the device still failed with error 500 in 0.1.2 and
+  0.1.3. `mount` added the `ro` option of the `/data` entry in `/etc/fstab` to
+  every remount, so remounting read-write silently left the partition
+  read-only. All remounts of `/data` (privileged actions and boot guard) now
+  ignore the fstab options.
+
 ## [0.1.3] - 2026-12-14
 
 ### Added

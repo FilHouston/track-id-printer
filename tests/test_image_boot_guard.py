@@ -203,6 +203,11 @@ def _set_mounts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> N
     monkeypatch.setattr(guard, "MOUNTS_FILE", mounts_file)
 
 
+def test_remounts_ignore_the_fstab_options() -> None:
+    # With the fstab entry's "ro" merged in, a remount to read-write stays read-only.
+    assert guard.REMOUNT == (guard.MOUNT, "--options-source=disable", "-o")
+
+
 def test_data_writable_remounts_and_restores(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -214,8 +219,8 @@ def test_data_writable_remounts_and_restores(
         return 0
 
     with guard.data_writable(tmp_path, run, remount=True):
-        assert commands == [[guard.MOUNT, "-o", "remount,rw", str(tmp_path)]]
-    assert commands[-1] == [guard.MOUNT, "-o", "remount,ro", str(tmp_path)]
+        assert commands == [[*guard.REMOUNT, "remount,rw", str(tmp_path)]]
+    assert commands[-1] == [*guard.REMOUNT, "remount,ro", str(tmp_path)]
 
 
 def test_data_writable_leaves_a_writable_partition_alone(
@@ -245,7 +250,7 @@ def test_data_writable_restores_read_only_after_an_error(
 
     with pytest.raises(RuntimeError), guard.data_writable(tmp_path, run, remount=True):
         raise RuntimeError("boom")
-    assert commands[-1][2] == "remount,ro"
+    assert commands[-1][-2] == "remount,ro"
 
 
 def test_data_writable_fails_if_remount_fails(
