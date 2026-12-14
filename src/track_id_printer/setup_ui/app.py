@@ -241,7 +241,10 @@ def _guard() -> ResponseReturnValue | None:
             return error_page(403)
         shared.hooks.note_activity()
     if settings.system.admin_password_hash is None:
-        if endpoint in _FIRST_RUN_ENDPOINTS:
+        # An update may be installed before the first-time setup: a device whose
+        # software cannot save the setup can still be updated without reflashing.
+        # Only signed bundles are accepted, and only over the device's own Wi-Fi.
+        if endpoint in _FIRST_RUN_ENDPOINTS or endpoint == UPDATE_ENDPOINT:
             return None
         return redirect(url_for("auth.first_run"))
     if endpoint in _FIRST_RUN_ENDPOINTS:

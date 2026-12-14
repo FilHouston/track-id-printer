@@ -68,6 +68,7 @@ from track_id_printer.setup_ui.updates import (
 from track_id_printer.setup_ui.views_auth import (
     check_current_password,
     client_key,
+    render_first_run,
     throttled_response,
 )
 from track_id_printer.update.apply import UpdateFailed, UpdateRejected
@@ -539,7 +540,12 @@ def _apply_update(shared: Services, path: Path) -> ResponseReturnValue:
         _LOGGER.error("rebooting after the update failed: %s", error)
         text += " The reboot could not be started; switch the device off and on to start it."
     else:
-        text += " The device reboots now. This takes about a minute; then log in again."
+        text += " The device reboots now. This takes about a minute"
+        text += (
+            "; then open this page again to continue with the first-time setup."
+            if shared.load().system.admin_password_hash is None
+            else "; then log in again."
+        )
     if result.trial:
         text += (
             " The new version is confirmed after it has run for 30 seconds; "
@@ -550,7 +556,11 @@ def _apply_update(shared: Services, path: Path) -> ResponseReturnValue:
 
 
 def _update_failed(shared: Services, problem: str, status: int = 422) -> Response:
-    return _render_system(shared.load(), form="update", status=status, update_errors=(problem,))
+    settings = shared.load()
+    if settings.system.admin_password_hash is None:
+        values = {"time_zone": settings.system.time_zone}
+        return render_first_run(values, {}, status=status, update_errors=(problem,))
+    return _render_system(settings, form="update", status=status, update_errors=(problem,))
 
 
 @pages.post("/system/restart")

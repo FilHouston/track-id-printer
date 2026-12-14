@@ -530,7 +530,9 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
 - **Software-Update:** Lade `track-id-printer-<version>.tipbundle` aus dem
   [Release](https://github.com/FilHouston/track-id-printer/releases) herunter
   und lade es auf der Seite System hoch (das Gerät hat keinen Internetzugang und
-  aktualisiert sich nie selbst). Mit selbst gebautem Image und eigenem Schlüssel
+  aktualisiert sich nie selbst). Vor der Ersteinrichtung bietet die
+  Einrichtungsseite denselben Upload an, so bringst du ein neues Gerät zuerst
+  auf den neuesten Stand. Mit selbst gebautem Image und eigenem Schlüssel
   baust du stattdessen ein Bundle (`track-id-printer-bundle build`, danach
   `sign` mit deinem privaten Schlüssel).
   Das Update wird abgelehnt, wenn in den letzten 60 Sekunden Player im DJ-Netzwerk gesehen wurden.

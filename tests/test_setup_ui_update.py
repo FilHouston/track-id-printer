@@ -36,6 +36,7 @@ class Rig:
     dj_link_seen: bool = False
     reboot_error: OSError | None = None
     support: UpdateSupport | None = None
+    form_page: str = "/system"
 
     def upload(
         self,
@@ -43,7 +44,8 @@ class Rig:
         name: str = "track-id-printer-2.0.tipbundle",
         field_name: str = "bundle_file",
     ) -> TestResponse:
-        body = {"csrf_token": self.env.token("/system"), field_name: (io.BytesIO(data), name)}
+        token = self.env.token(self.form_page)
+        body = {"csrf_token": token, field_name: (io.BytesIO(data), name)}
         return self.env.client.post("/system/update", data=body, content_type="multipart/form-data")
 
 
@@ -53,9 +55,11 @@ def make_rig(
     *,
     apply: Callable[[Path, Rig], ApplyResult] | None = None,
     max_bytes: int = 32 * 1024 * 1024,
+    configured: bool = True,
 ) -> Rig:
     store = SettingsStore(tmp_path / "settings.json", assets_dir=tmp_path / "assets")
-    store.save(configured_settings())
+    if configured:
+        store.save(configured_settings())
     root = tmp_path / "data"
     clock = FakeClock()
     hooks = FakeHooks(version="1.0")
@@ -93,8 +97,9 @@ def make_rig(
     )
     app = create_app(store, assets_dir=store.assets_dir, hooks=hooks, clock=clock, updates=support)
     env = Env(app, app.test_client(), store, hooks, clock, tmp_path / "settings.json")
-    assert env.login().status_code == 302
-    rig = Rig(env, root, keys, support=support)
+    if configured:
+        assert env.login().status_code == 302
+    rig = Rig(env, root, keys, support=support, form_page="/system" if configured else "/first-run")
     holder.append(rig)
     return rig
 
@@ -321,4 +326,48 @@ def test_the_update_needs_a_login_and_a_csrf_token(tmp_path: Path, signing_keys:
         "/system/update", data=body(), content_type="multipart/form-data"
     )
     assert anonymous.status_code in (302, 403)
+    assert rig.applied == []
+
+
+def test_an_update_can_be_installed_before_the_first_time_setup(
+    tmp_path: Path, signing_keys: KeyPair
+) -> None:
+    # Saves the reflashing when the installed version cannot complete the setup.
+    rig = make_rig(tmp_path, signing_keys, configured=False)
+    page = text(rig.env.client.get("/first-run"))
+    assert "First-time setup" in page
+    assert 'name="bundle_file"' in page
+    bundle = signed_bundle(tmp_path, signing_keys.private, "2.0")
+    response = rig.upload(bundle.read_bytes())
+    assert response.status_code == 200
+    assert "Version 2.0 is installed" in text(response)
+    assert "continue with the first-time setup" in text(response)
+    assert link_version(rig.root, "current") == "2.0"
+    assert rig.reboots == ["reboot"]
+
+
+def test_a_rejected_update_before_the_setup_returns_to_the_setup_page(
+    tmp_path: Path, signing_keys: KeyPair
+) -> None:
+    rig = make_rig(tmp_path, signing_keys, configured=False)
+    response = rig.upload(b"not a bundle")
+    assert response.status_code == 422
+    page = text(response)
+    assert "First-time setup" in page
+    assert "Nothing was installed." in page
+    assert rig.reboots == []
+
+
+def test_before_the_setup_only_the_update_is_opened_and_it_needs_a_csrf_token(
+    tmp_path: Path, signing_keys: KeyPair
+) -> None:
+    rig = make_rig(tmp_path, signing_keys, configured=False)
+    client = rig.env.client
+    assert client.get("/system").status_code == 302  # still the first-time setup
+    response = client.post(
+        "/system/update",
+        data={"bundle_file": (io.BytesIO(b"x"), "u.tipbundle"), "csrf_token": "wrong"},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 403
     assert rig.applied == []
