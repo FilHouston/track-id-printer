@@ -16,8 +16,10 @@ from track_id_printer.library.nfs import (
     MAX_FILE_SIZE,
     FileTooLargeError,
     MountRefusedError,
+    NfsError,
     NfsFileNotFoundError,
     RatePacer,
+    ResumeState,
     StaleHandleError,
     UnsupportedSlotError,
     fetch_export_pdb,
@@ -117,7 +119,12 @@ def test_xdr_reader_rejects_truncated_or_oversized(data: bytes) -> None:
 
 def test_auth_unix_credentials_layout() -> None:
     assert AUTH_UNIX_CREDENTIALS.flavor == 1
-    assert AUTH_UNIX_CREDENTIALS.body == bytes(20)
+    reader = XdrReader(AUTH_UNIX_CREDENTIALS.body)
+    assert reader.u32() == 0  # stamp
+    assert reader.opaque(255) == b"track-id-printer"
+    assert [reader.u32() for _ in range(3)] == [0, 0, 0]  # uid, gid, no groups
+    assert reader.remaining == 0
+    assert len(AUTH_UNIX_CREDENTIALS.body) % 4 == 0
 
 
 def test_build_call_layout() -> None:
@@ -125,7 +132,7 @@ def test_build_call_layout() -> None:
     reader = XdrReader(call)
     assert [reader.u32() for _ in range(6)] == [0x11223344, 0, 2, 100003, 2, 6]
     assert reader.u32() == 1
-    assert reader.opaque(400) == bytes(20)
+    assert reader.opaque(400) == AUTH_UNIX_CREDENTIALS.body
     assert reader.u32() == 0
     assert reader.opaque(400) == b""
     assert call.endswith(b"ARGS")
@@ -259,7 +266,7 @@ def test_names_are_utf16le_and_credentials_are_auth_unix(server: FakeNfsServer) 
     fetch(server)
     assert server.violations == []
     nfs_credentials = {c for c in server.credentials if c[0] == 1}
-    assert nfs_credentials == {(1, bytes(20))}
+    assert nfs_credentials == {(1, AUTH_UNIX_CREDENTIALS.body)}
 
 
 def test_ports_come_from_portmapper(server: FakeNfsServer) -> None:
@@ -432,3 +439,95 @@ def test_getattr_matches_lookup_size() -> None:
         client.unmount("/C/")
         assert (MOUNT, 3) in fake.calls
         assert (NFS, 1) in fake.calls
+
+
+# --- resuming ---------------------------------------------------------------------
+
+
+def test_file_identity_comes_from_size_and_mtime() -> None:
+    with FakeNfsServer(exports={"/C/": make_tree(make_data(123))}) as fake:
+        fake.mtime = 1_700_000_000
+        client = nfs.NfsClient("127.0.0.1", rpc_options=FAST, portmapper_port=fake.portmap_port)
+        handle = client.mount("/C/")
+        for name in nfs.EXPORT_PDB_PATH:
+            handle, identity = client.lookup_identity(handle, name)
+        assert identity == nfs.FileIdentity(123, 1_700_000_000, 0)
+
+
+def test_failed_download_continues_at_the_offset() -> None:
+    data = make_data(10 * 8192)
+    state = ResumeState()
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        fake.mtime = 5
+        fake.drop_reads_after = 4
+        with pytest.raises(RpcTimeoutError):
+            fetch_with(fake, state)
+        assert len(state) == 4 * 8192
+        fake.drop_reads_after = None
+        fake.read_offsets.clear()
+        assert fetch_with(fake, state) == data
+        assert fake.read_offsets == [i * 8192 for i in range(4, 10)]
+
+
+def test_changed_file_restarts_the_download() -> None:
+    data = make_data(6 * 8192)
+    state = ResumeState()
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        fake.mtime = 5
+        fake.drop_reads_after = 3
+        with pytest.raises(RpcTimeoutError):
+            fetch_with(fake, state)
+        fake.drop_reads_after = None
+        fake.mtime = 6  # The stick was changed.
+        fake.read_offsets.clear()
+        assert fetch_with(fake, state) == data
+        assert fake.read_offsets == [i * 8192 for i in range(6)]
+
+
+def test_change_during_a_download_fails_and_clears_the_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = ResumeState()
+    real_lookup = nfs.NfsClient.lookup_identity
+    lookups = 0
+
+    def lookup(self: nfs.NfsClient, directory: bytes, name: str) -> tuple[bytes, nfs.FileIdentity]:
+        nonlocal lookups
+        handle, identity = real_lookup(self, directory, name)
+        lookups += 1
+        if lookups > 3:  # After the stale handle: the file looks different.
+            identity = nfs.FileIdentity(identity.size, identity.mtime_seconds + 1, 0)
+        return handle, identity
+
+    monkeypatch.setattr(nfs.NfsClient, "lookup_identity", lookup)
+    with FakeNfsServer(exports={"/C/": make_tree(make_data(4 * 8192))}) as fake:
+        fake.stale_every = 3
+        with pytest.raises(NfsError, match="changed during"):
+            fetch_with(fake, state)
+    assert len(state) == 0
+
+
+def test_progress_is_reported_after_every_read() -> None:
+    data = make_data(3 * 8192 + 5)
+    seen: list[tuple[int, int]] = []
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        fetch_export_pdb(
+            "127.0.0.1",
+            TrackSlot.USB,
+            rpc_options=FAST,
+            portmapper_port=fake.portmap_port,
+            progress=lambda done, total: seen.append((done, total)),
+        )
+    assert seen[-1] == (len(data), len(data))
+    assert len(seen) == 4
+
+
+def fetch_with(server: FakeNfsServer, state: ResumeState) -> bytes:
+    return fetch_export_pdb(
+        "127.0.0.1",
+        TrackSlot.USB,
+        pacer=CountingPacer(),
+        rpc_options=FAST,
+        portmapper_port=server.portmap_port,
+        resume=state,
+    )

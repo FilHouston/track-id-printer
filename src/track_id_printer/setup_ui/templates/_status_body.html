@@ -51,6 +51,7 @@
   {% else %}
   <p class="muted">No players or mixers detected.</p>
   {% endif %}
+  <p class="muted">Players appear here once they are heard on the network. Track data of a USB stick or SD card is read only when a track from it is loaded on a player.</p>
   {% if view.presence %}
   <p>{{ view.presence.text }}{% if view.presence.address %} <span class="muted">Address: {{ view.presence.address }}.</span>{% endif %}</p>
   {% if view.presence.error %}<p class="muted">{{ view.presence.error }}</p>{% endif %}
@@ -75,6 +76,7 @@
   {% else %}
   <p class="muted">No medium with track data yet.</p>
   {% endif %}
+  <p class="muted">Track data is read from the USB stick or SD card when a track from it is loaded on a player, not when the medium is inserted. This list stays empty until then.</p>
   {% if view.media_paused %}<p class="muted">Reading is paused while a deck loads a track.</p>{% endif %}
 </section>
 

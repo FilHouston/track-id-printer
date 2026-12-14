@@ -159,10 +159,14 @@ class Credentials:
 
 AUTH_NULL_CREDENTIALS: Final = Credentials(AUTH_NULL)
 
+AUTH_UNIX_MACHINE_NAME: Final = b"track-id-printer"
+"""Machine name in the AUTH_UNIX credentials; players were seen to work with a non-empty one."""
+
 AUTH_UNIX_CREDENTIALS: Final = Credentials(
     AUTH_UNIX,
-    # Stamp 0, empty machine name, uid 0, gid 0, no supplementary groups.
-    pack_u32(0) + pack_opaque(b"") + pack_u32(0) + pack_u32(0) + pack_u32(0),
+    # Stamp 0, machine name (padded to a multiple of four bytes by XDR), uid 0,
+    # gid 0, no supplementary groups.
+    pack_u32(0) + pack_opaque(AUTH_UNIX_MACHINE_NAME) + pack_u32(0) + pack_u32(0) + pack_u32(0),
 )
 """Credentials players accept for NFS and MOUNT."""
 

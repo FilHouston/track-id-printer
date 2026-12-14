@@ -221,6 +221,17 @@ def test_nothing_is_sent_without_an_address_in_the_players_network(
     assert len(warnings) == 1
 
 
+def test_an_interface_without_ipv4_address_is_logged_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    rig = player_rig(addresses=[])
+    with caplog.at_level(logging.INFO):
+        rig.drive(60.0)
+    assert rig.sent == []
+    messages = [r.getMessage() for r in caplog.records if "no IPv4 address" in r.getMessage()]
+    assert len(messages) == 1
+
+
 def test_nothing_is_sent_without_a_mac_address() -> None:
     rig = player_rig(mac=OSError("no such device"))
     rig.drive(30.0)

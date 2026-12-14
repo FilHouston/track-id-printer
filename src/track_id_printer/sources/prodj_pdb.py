@@ -16,19 +16,29 @@ track from another player's medium, so the database of that medium is used.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Final, Protocol
 
-from track_id_printer.library.nfs import PORTMAPPER_PORT, RatePacer, fetch_export_pdb
+from track_id_printer.library.nfs import PORTMAPPER_PORT, RatePacer, ResumeState, fetch_export_pdb
 from track_id_printer.library.onc_rpc import RpcOptions
 from track_id_printer.library.pdb import ExportDatabase, TrackInfo, parse_export
 from track_id_printer.prodj.packets import KeepAlive, Packet, PlayerStatus
 from track_id_printer.prodj.state import DeckSnapshot, DeckState, DeckTracker
 from track_id_printer.sources.base import EnrichedDeck, SourceSnapshot
+
+_LOGGER = logging.getLogger(__name__)
+
+PROGRESS_LOG_STEP: Final = 25
+"""A running download is logged at every this many percent."""
+
+MAX_RESUME_STATES: Final = 2
+"""Partial downloads kept for continuing; the oldest is dropped beyond this (memory bound)."""
 
 FETCH_RETRY_INITIAL_S: Final = 30.0
 """Wait before the first retry of a failed fetch; doubles with every failure."""
@@ -125,7 +135,15 @@ class ProDjLinkPdbSource:
             medium.fetching = False
             if isinstance(result, Exception):
                 medium.failures += 1
-                medium.next_fetch_at = now + retry_delay_s(medium.failures)
+                delay = retry_delay_s(medium.failures)
+                medium.next_fetch_at = now + delay
+                _LOGGER.warning(
+                    "track data of player %d slot %d not read (failure %d), next try in %.0f s",
+                    key[0],
+                    key[1],
+                    medium.failures,
+                    delay,
+                )
             else:
                 medium.database = result
                 medium.failures = 0
@@ -181,6 +199,13 @@ class ProDjLinkPdbSource:
                 return
         medium.fetching = True
         medium.last_request_at = now
+        _LOGGER.info(
+            "reading track data of player %d slot %d from %s (requested by deck %d)",
+            key[0],
+            key[1],
+            host,
+            deck.device_number,
+        )
         self._fetcher.request(host, status.track_slot, key)
 
     def _lookup(self, deck: DeckState) -> TrackInfo | None:
@@ -216,6 +241,8 @@ class ExportPdbFetcher:
         self._clock = clock
         self._deliver: DeliverFunction | None = None
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="export-pdb")
+        # Partial downloads of failed fetches, by medium; only the worker thread uses it.
+        self._resume: OrderedDict[MediumKey, tuple[str, ResumeState]] = OrderedDict()
 
     @property
     def pacer(self) -> RatePacer:
@@ -241,8 +268,44 @@ class ExportPdbFetcher:
         """Drop queued fetches; one that is already running ends on its own."""
         self._executor.shutdown(wait=False, cancel_futures=True)
 
+    def _resume_state(self, host: str, key: MediumKey) -> ResumeState:
+        entry = self._resume.pop(key, None)
+        state = entry[1] if entry is not None and entry[0] == host else ResumeState()
+        self._resume[key] = (host, state)
+        while len(self._resume) > MAX_RESUME_STATES:
+            self._resume.popitem(last=False)
+        return state
+
     def _run(self, host: str, slot: int, key: MediumKey) -> None:
         result: FetchResult
+        started = self._clock()
+        state = self._resume_state(host, key)
+        resumed_at = len(state)
+        if resumed_at:
+            _LOGGER.info(
+                "player %d slot %d: continuing track data download at byte %d",
+                key[0],
+                key[1],
+                resumed_at,
+            )
+        else:
+            _LOGGER.info("player %d slot %d: starting track data download", key[0], key[1])
+        next_percent = PROGRESS_LOG_STEP
+
+        def report(done: int, total: int) -> None:
+            nonlocal next_percent
+            percent = 100 * done // total if total else 100
+            if percent >= next_percent and done < total:
+                _LOGGER.info(
+                    "player %d slot %d: %d of %d bytes read (%d %%)",
+                    key[0],
+                    key[1],
+                    done,
+                    total,
+                    percent,
+                )
+                next_percent = percent // PROGRESS_LOG_STEP * PROGRESS_LOG_STEP + PROGRESS_LOG_STEP
+
         try:
             data = fetch_export_pdb(
                 host,
@@ -250,9 +313,28 @@ class ExportPdbFetcher:
                 pacer=self._pacer,
                 rpc_options=self._rpc_options,
                 portmapper_port=self._portmapper_port,
+                resume=state,
+                progress=report,
             )
+            self._resume.pop(key, None)
             result = parse_export(data)
+            _LOGGER.info(
+                "player %d slot %d: track data read, %d bytes in %.0f s",
+                key[0],
+                key[1],
+                len(data),
+                self._clock() - started,
+            )
         except Exception as error:  # Any failure must reach the source and be retried later.
             result = error
+            _LOGGER.warning(
+                "player %d slot %d: reading track data failed after %.0f s, %d bytes kept: %s: %s",
+                key[0],
+                key[1],
+                self._clock() - started,
+                len(state),
+                type(error).__name__,
+                error,
+            )
         if self._deliver is not None:
             self._deliver(key, result, self._clock())
