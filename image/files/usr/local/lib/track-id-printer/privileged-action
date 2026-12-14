@@ -10,7 +10,8 @@
 #   rtc-load      system clock <- DS3231
 #   rtc-store     system clock -> DS3231
 #   data-rw       remount /data read-write
-#   data-ro       remount /data read-only
+#   data-ro       remount /data read-only (file system read-only, mount
+#                 point writable, see below)
 #   regdom-XX     set the Wi-Fi regulatory domain to the country XX
 #   hostname-NAME set the host name to NAME (a lower-case RFC 1123 label) and
 #                 let avahi announce it
@@ -58,8 +59,17 @@ case "${action}" in
         exec /usr/bin/mount -o remount,rw /data
         ;;
     data-ro)
+        # The service sees /data through a copy of this mount in its own mount
+        # namespace (ProtectSystem=strict), made when it starts. Remounting the
+        # file system read-write here reaches that copy, but the read-only flag
+        # of the mount point itself does not. So the file system is made
+        # read-only, which protects it everywhere, and the mount point is left
+        # writable, so the service's copy can write once data-rw has remounted
+        # the file system read-write. track-id-printer.service runs this
+        # action before every start for the same reason.
         sync
-        exec /usr/bin/mount -o remount,ro /data
+        /usr/bin/mount -o remount,ro /data
+        exec /usr/bin/mount -o remount,bind,rw /data
         ;;
     regdom-[[:upper:]][[:upper:]])
         /usr/sbin/iw reg set "${action#regdom-}"

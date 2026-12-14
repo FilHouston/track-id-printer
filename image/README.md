@@ -442,7 +442,11 @@ above; none of these behaviours has been observed.
   `lgpio` working directory, `ProtectClock`; `RestrictAddressFamilies` without
   `AF_INET6` (the web server must bind IPv4 only).
 - Remounting `/data` read-write from the host namespace while the service runs
-  with `ReadWritePaths=/data`.
+  with `ReadWritePaths=/data`. Observed on a device with 0.1.1: the service's
+  copy of the mount kept the read-only flag of the mount point, so saving the
+  first-time setup failed. Since 0.1.2, `data-ro` leaves the file system
+  read-only but the mount point writable, and the service runs it before every
+  start; reproduced and checked with systemd outside the device, not yet on it.
 - The web interface on the device: waitress binding the client address of `wlan0`
   and `10.42.0.1` (with `CAP_NET_BIND_SERVICE`, IPv4 only), the rebind after a DHCP
   renewal, and reachability from a phone on both networks.

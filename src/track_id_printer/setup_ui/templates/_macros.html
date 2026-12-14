@@ -41,6 +41,34 @@
   </div>
 {% endmacro %}
 
+{# A plain select, because a datalist does not open on many phones. Without a
+   time zone database on the system there is nothing to choose from, so it falls
+   back to a text field. #}
+{% macro time_zone_field(values, errors, time_zones, required=False) %}
+  {% if time_zones %}
+  {% set current = values.get("time_zone", "") %}
+  <div class="field{% if errors.get("time_zone") %} invalid{% endif %}">
+    <label for="time_zone">Time zone</label>
+    <select id="time_zone" name="time_zone"{% if required %} required{% endif %}
+      {% if errors.get("time_zone") %}aria-invalid="true" aria-describedby="time_zone-error"{% endif %}>
+      {% if not current %}<option value="">Choose a time zone</option>{% endif %}
+      {% if current and current not in time_zones %}<option value="{{ current }}" selected>{{ current }}</option>{% endif %}
+      {% for name in time_zones %}
+      <option value="{{ name }}"{% if name == current %} selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+    <small>For example Europe/Berlin.</small>
+    {{ errors_for(errors, "time_zone") }}
+  </div>
+  {% else %}
+  {% if required %}
+  {{ field("time_zone", "Time zone", values, errors, hint="For example Europe/Berlin.", required="required", autocomplete="off") }}
+  {% else %}
+  {{ field("time_zone", "Time zone", values, errors, hint="For example Europe/Berlin.", autocomplete="off") }}
+  {% endif %}
+  {% endif %}
+{% endmacro %}
+
 {% macro checkbox(name, label, values, errors, hint="") %}
   <div class="field check{% if errors.get(name) %} invalid{% endif %}">
     <label><input type="checkbox" name="{{ name }}" value="on"{% if values.get(name) %} checked{% endif %}> {{ label }}</label>

@@ -395,3 +395,23 @@ def test_web_command_refuses_the_wildcard_address(
     code = main(["web", "--settings", str(tmp_path / "s.json"), "--host", "0.0.0.0"])  # noqa: S104
     assert code == 2
     assert "refusing to listen" in capsys.readouterr().err
+
+
+def test_first_run_offers_the_time_zones_as_a_select(tmp_path: Path) -> None:
+    # A datalist does not open on many phones; a select does.
+    env = make_env(tmp_path, configured=False)
+    html = env.client.get("/first-run").get_data(as_text=True)
+    assert '<select id="time_zone" name="time_zone" required' in html
+    assert '<option value="UTC" selected>UTC</option>' in html  # the current setting
+    assert '<option value="Europe/Berlin">Europe/Berlin</option>' in html
+    assert "<datalist" not in html
+
+
+def test_first_run_falls_back_to_a_text_field_without_time_zones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("track_id_printer.setup_ui.views_auth.time_zone_names", lambda: ())
+    env = make_env(tmp_path, configured=False)
+    html = env.client.get("/first-run").get_data(as_text=True)
+    assert '<input id="time_zone" name="time_zone"' in html
+    assert "<select" not in html

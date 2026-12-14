@@ -641,7 +641,8 @@ def test_system_page_shows_version_and_time_zone_suggestions(tmp_path: Path) -> 
     env = make_logged_in(tmp_path)
     html = html_of(env.client.get("/system"))
     assert "Software version 1.2.3" in html
-    assert '<option value="Europe/Berlin">' in html
+    assert '<select id="time_zone" name="time_zone"' in html
+    assert '<option value="Europe/Berlin">Europe/Berlin</option>' in html
     assert "data-fill-time-zone" in html
     assert "data-clock-form" in html
 
