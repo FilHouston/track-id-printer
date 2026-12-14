@@ -7,9 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing is released yet. The first release is published once its image
-has been verified on a device; versions 0.1.0 to 0.1.4 were withdrawn because
-the first-time setup could not be saved on the device.
+## [0.1.6] - 2026-12-14
+
+First release. Versions 0.1.0 to 0.1.5 were withdrawn before publication
+because the first-time setup could not be saved on the device.
 
 ### Added
 
@@ -151,4 +152,5 @@ the first-time setup could not be saved on the device.
   does not open on many phones. Without a time zone database the field falls
   back to text input.
 
-[Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
+[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.6
