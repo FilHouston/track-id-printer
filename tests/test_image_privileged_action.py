@@ -30,6 +30,7 @@ STUBBED = (
     "/usr/sbin/rfkill",
     "/usr/bin/bluetoothctl",
     "/usr/bin/timeout",
+    "/usr/bin/date",
 )
 SYS_BLUETOOTH = "/sys/class/bluetooth"
 
@@ -152,6 +153,29 @@ def test_data_ro_protects_the_file_system_but_leaves_the_mount_point_writable(
         "mount --options-source=disable -o remount,ro /data",
         "mount --options-source=disable -o remount,bind,rw /data",
     ]
+
+
+def test_clock_sets_the_system_clock(sandbox: Sandbox) -> None:
+    assert sandbox.run("clock-1765700000").returncode == 0
+    assert sandbox.calls() == ["date --utc --set=@1765700000"]
+
+
+@pytest.mark.parametrize(
+    "action", ["clock-", "clock-176570000", "clock-17657000000", "clock-17657x0000"]
+)
+def test_clock_refuses_anything_but_ten_digits(sandbox: Sandbox, action: str) -> None:
+    assert sandbox.run(action).returncode == 2
+    assert sandbox.calls() == []
+
+
+def test_polkit_python_and_shell_agree_on_the_clock_action(sandbox: Sandbox) -> None:
+    pattern = _polkit_unit_pattern()
+    unit = action_unit("clock-1765700000")
+    assert pattern.fullmatch(unit)
+    for action in ("clock-176570000", "clock-17657000000", "clock-now"):
+        assert not pattern.fullmatch(f"tip-action@{action}.service"), action
+        with pytest.raises(ValueError, match="not a privileged action"):
+            action_unit(action)
 
 
 def test_the_service_resets_the_data_mount_before_every_start() -> None:

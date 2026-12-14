@@ -13,6 +13,8 @@
 #   data-ro       remount /data read-only (file system read-only, mount
 #                 point writable, see below)
 #   regdom-XX     set the Wi-Fi regulatory domain to the country XX
+#   clock-SECONDS set the system clock to SECONDS since the epoch (ten
+#                 digits); the service's sandbox forbids it to do that itself
 #   hostname-NAME set the host name to NAME (a lower-case RFC 1123 label) and
 #                 let avahi announce it
 #   reboot        reboot the device (after an update)
@@ -73,6 +75,9 @@ case "${action}" in
         sync
         /usr/bin/mount --options-source=disable -o remount,ro /data
         exec /usr/bin/mount --options-source=disable -o remount,bind,rw /data
+        ;;
+    clock-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9])
+        exec /usr/bin/date --utc --set="@${action#clock-}"
         ;;
     regdom-[[:upper:]][[:upper:]])
         /usr/sbin/iw reg set "${action#regdom-}"

@@ -602,10 +602,6 @@ def _create_announcer(interface: str, clock: Callable[[], float]) -> Announcer:
     return Announcer(interface, clock=clock)
 
 
-def _set_realtime_clock(moment: datetime) -> None:
-    time.clock_settime(time.CLOCK_REALTIME, moment.timestamp())
-
-
 def _zone(name: str) -> ZoneInfo | None:
     try:
         return ZoneInfo(name)
@@ -641,7 +637,7 @@ class DeviceService:
         listener_ports: ListenerPorts | None = None,
         report_healthy: Callable[[], None] = _noop,
         healthy_after_s: float = HEALTHY_RUN_S,
-        set_system_clock: Callable[[datetime], None] = _set_realtime_clock,
+        set_system_clock: Callable[[datetime], None] | None = None,
         privileged: PrivilegedActions | None = None,
         announcer_factory: AnnouncerFactory = _create_announcer,
         bluetooth_setup: BluetoothSetup | None = None,
@@ -660,7 +656,6 @@ class DeviceService:
         self._report_healthy = report_healthy
         self._healthy_after_s = healthy_after_s
         self._healthy_due: float | None = None
-        self._set_system_clock = set_system_clock
         self._announcer_factory = announcer_factory
         self._bluetooth_setup = bluetooth_setup or (
             FakeBluetoothSetup() if options.fake_hardware else BluetoothctlSetup()
@@ -682,6 +677,9 @@ class DeviceService:
 
         # Set up by start().
         self.privileged = privileged or PrivilegedActions()
+        # The sandbox (ProtectClock=) kills the service on clock_settime, so the
+        # clock is set by a privileged action.
+        self._set_system_clock = set_system_clock or self.privileged.set_clock
         self.data_partition = DataPartition(self.privileged)
         remount = options.remount_data
         self.store = SettingsStore(

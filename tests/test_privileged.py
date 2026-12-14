@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -64,9 +65,33 @@ def test_hostname_command() -> None:
     assert runner.units == ["tip-action@hostname-my-box.service"]
 
 
+def test_clock_command_uses_whole_seconds() -> None:
+    runner = Recorder()
+    PrivilegedActions(runner).set_clock(datetime(2026, 12, 14, 21, 0, 5, 900_000, tzinfo=UTC))
+    assert runner.units == ["tip-action@clock-1797282005.service"]
+
+
+def test_clock_command_needs_a_time_zone() -> None:
+    runner = Recorder()
+    with pytest.raises(ValueError, match="time zone"):
+        PrivilegedActions(runner).set_clock(datetime(2026, 12, 14, 21, 0))
+    assert runner.calls == []
+
+
+def test_the_service_sets_the_clock_through_the_privileged_action(tmp_path: Path) -> None:
+    runner = Recorder()
+    service = DeviceService(
+        ServiceOptions(settings_path=tmp_path / "settings.json", fake_hardware=True),
+        privileged=PrivilegedActions(runner),
+    )
+    service._set_system_clock(datetime(2026, 12, 14, 21, 0, 5, tzinfo=UTC))
+    assert runner.units == ["tip-action@clock-1797282005.service"]
+
+
 @pytest.mark.parametrize(
     "action",
-    ["", "rtc-load", "data-rw ", "hostname-", "hostname-Upper", "hostname--a", "hostname-a_b",
+    ["", "rtc-load", "clock-1", "clock-now", "data-rw ", "hostname-",
+     "hostname-Upper", "hostname--a", "hostname-a_b",
      "hostname-" + "a" * 64, "hostname-a b", "reboot-now", "../data-rw"],
 )  # fmt: skip
 def test_unknown_or_malformed_actions_are_refused(action: str) -> None:
