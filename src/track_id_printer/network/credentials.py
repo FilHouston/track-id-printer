@@ -23,6 +23,9 @@ ACCESS_POINT_PREFIX_LENGTH: Final = 24
 
 ACCESS_POINT_CIDR: Final = f"{ACCESS_POINT_ADDRESS}/{ACCESS_POINT_PREFIX_LENGTH}"
 
+WIFI_QR_CAPTION: Final = "Scan to join the network"
+"""Caption above the Wi-Fi QR code on the credentials receipt."""
+
 MIN_PASSWORD_LENGTH: Final = 12
 """Shortest access point password the settings allow (docs/settings.md)."""
 
@@ -47,6 +50,21 @@ def default_access_point_ssid(device_suffix: str) -> str:
     ``device_suffix`` is a per-device identifier; its last four characters are used.
     """
     return f"track-id-printer-{device_suffix[-4:].upper()}"
+
+
+def wifi_qr_payload(ssid: str, password: str) -> str:
+    """Return the Wi-Fi QR code text that phone cameras use to join a network.
+
+    Format ``WIFI:T:WPA;S:<ssid>;P:<password>;;`` (WPA2 personal). Backslash,
+    semicolon, comma, colon and double quote are escaped with a backslash.
+    """
+    return f"WIFI:T:WPA;S:{_escape_wifi(ssid)};P:{_escape_wifi(password)};;"
+
+
+def _escape_wifi(text: str) -> str:
+    for char in '\\;,:"':
+        text = text.replace(char, "\\" + char)
+    return text
 
 
 def credentials_receipt_lines(
