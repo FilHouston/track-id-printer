@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Saving any setting on the device failed with error 500, starting with the
+  first-time setup. The service sees `/data` through its own copy of the mount,
+  which kept the read-only flag of the mount point when the file system was
+  remounted read-write. The file system is now made read-only while the mount
+  point stays writable, and this is reset before every start of the service.
+- The time zone is chosen from a select instead of a suggestion list, which
+  did not open on many phones. Without a time zone database the field falls
+  back to text input.
+
 ## [0.1.1] - 2026-12-14
 
 ### Added

@@ -141,6 +141,23 @@ def test_existing_actions_still_work(sandbox: Sandbox) -> None:
     assert sandbox.calls() == ["mount -o remount,rw /data"]
 
 
+def test_data_ro_protects_the_file_system_but_leaves_the_mount_point_writable(
+    sandbox: Sandbox,
+) -> None:
+    # The service's copy of the mount keeps the mount point flag it was created
+    # with; only the file system flag reaches it.
+    assert sandbox.run("data-ro").returncode == 0
+    calls = [call for call in sandbox.calls() if call.startswith("mount ")]
+    assert calls == ["mount -o remount,ro /data", "mount -o remount,bind,rw /data"]
+
+
+def test_the_service_resets_the_data_mount_before_every_start() -> None:
+    unit = IMAGE_DIR / "files" / "etc" / "systemd" / "system" / "track-id-printer.service"
+    lines = unit.read_text(encoding="utf-8").splitlines()
+    pre = [line for line in lines if line.startswith("ExecStartPre=")]
+    assert pre == ["ExecStartPre=+/usr/local/lib/track-id-printer/privileged-action data-ro"]
+
+
 # --- The same rule in three places: Python, shell and polkit -----------------------------------
 
 

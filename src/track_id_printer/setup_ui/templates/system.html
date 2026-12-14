@@ -1,7 +1,7 @@
 {# SPDX-FileCopyrightText: 2026 Fil Houston #}
 {# SPDX-License-Identifier: GPL-3.0-or-later #}
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, field, summary %}
+{% from "_macros.html" import csrf, field, summary, time_zone_field %}
 {% block title %}System{% endblock %}
 {% block content %}
 <h1>System</h1>
@@ -21,8 +21,7 @@
 {{ summary(errors, failed_form == 'time-zone') }}
 <form method="post" action="{{ url_for('pages.system_time_zone') }}">
   {{ csrf() }}
-  {{ field("time_zone", "Time zone", values, errors, hint="For example Europe/Berlin.", list="time-zones", autocomplete="off") }}
-  <datalist id="time-zones">{% for name in time_zones %}<option value="{{ name }}">{% endfor %}</datalist>
+  {{ time_zone_field(values, errors, time_zones) }}
   <button type="button" class="secondary" data-fill-time-zone="time_zone">Use this device's time zone</button>
   <button type="submit">Save</button>
 </form>
