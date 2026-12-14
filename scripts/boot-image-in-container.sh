@@ -168,6 +168,20 @@ code="$(tipcurl -c "${jar}" -b "${jar}" --output /dev/null -w '%{http_code}' \
 [[ ${code} == 302 ]] || fail "POST /system/time-zone returned ${code}, expected 302"
 pass "POST /system/time-zone: 302"
 
+# Setting the clock must not take the service down (its sandbox kills it on
+# clock_settime; the clock is set by a privileged action). The container may
+# refuse the new time; only the service has to keep running.
+pid_before="$(systemctl -M "${machine}" show --property=MainPID --value track-id-printer)"
+code="$(tipcurl -c "${jar}" -b "${jar}" --output /dev/null -w '%{http_code}' \
+    --data-urlencode "csrf_token=${token}" \
+    --data-urlencode "browser_time_ms=$(date +%s%3N)" \
+    "http://127.0.0.1:${port}/system/clock")"
+[[ ${code} == 302 ]] || fail "POST /system/clock returned ${code}, expected 302"
+sleep 2
+pid_after="$(systemctl -M "${machine}" show --property=MainPID --value track-id-printer)"
+[[ ${pid_after} == "${pid_before}" ]] || fail "the service restarted after setting the clock"
+pass "POST /system/clock: 302, service still running"
+
 # The settings must survive a restart of the service.
 systemctl -M "${machine}" restart track-id-printer
 wait_for 300 "track-id-printer to become active again" service_active

@@ -11,9 +11,10 @@ lines and runs them through an injectable runner, so everything is testable
 without systemd.
 
 Actions used here: ``data-rw`` and ``data-ro`` (remount the data partition),
-``hostname-<label>`` (set the host name) and ``reboot``. The Wi-Fi regulatory
-domain and the clock actions are reached through the wrappers on the service's
-``PATH`` and are not started from here.
+``hostname-<label>`` (set the host name), ``clock-<seconds>`` (set the system
+clock; the sandbox forbids the service to do it itself) and ``reboot``. The
+Wi-Fi regulatory domain and the real-time clock actions are reached through
+the wrappers on the service's ``PATH`` and are not started from here.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ import logging
 import re
 import threading
 from collections.abc import Iterator
+from datetime import datetime
 from typing import Final
 
 from track_id_printer.update.commands import CommandRunner, run_command
@@ -37,6 +39,9 @@ HOST_LABEL: Final = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 
 _FIXED_ACTIONS: Final = frozenset({"data-rw", "data-ro", "reboot"})
 _HOSTNAME_PREFIX: Final = "hostname-"
+_CLOCK_PREFIX: Final = "clock-"
+CLOCK_SECONDS: Final = re.compile(r"[0-9]{10}")
+"""Seconds since the epoch as the clock action takes them (2001 to 2286)."""
 
 
 class PrivilegedActionError(OSError):
@@ -52,7 +57,10 @@ def action_unit(action: str) -> str:
     """Return the unit name of ``action``; raise :class:`ValueError` for an unknown action."""
     if action not in _FIXED_ACTIONS:
         name = action.removeprefix(_HOSTNAME_PREFIX)
-        if not action.startswith(_HOSTNAME_PREFIX) or not is_host_label(name):
+        seconds = action.removeprefix(_CLOCK_PREFIX)
+        is_host_name = action.startswith(_HOSTNAME_PREFIX) and is_host_label(name)
+        is_clock = action.startswith(_CLOCK_PREFIX) and CLOCK_SECONDS.fullmatch(seconds)
+        if not (is_host_name or is_clock):
             raise ValueError(f"not a privileged action: {action!r}")
     return f"tip-action@{action}.service"
 
@@ -83,6 +91,12 @@ class PrivilegedActions:
     def set_hostname(self, name: str) -> None:
         """Set the system host name to ``name`` (a lower-case label)."""
         self.run(f"{_HOSTNAME_PREFIX}{name}")
+
+    def set_clock(self, moment: datetime) -> None:
+        """Set the system clock to ``moment`` (timezone-aware), to the second."""
+        if moment.tzinfo is None:
+            raise ValueError("the time must carry a time zone")
+        self.run(f"{_CLOCK_PREFIX}{int(moment.timestamp())}")
 
     def reboot(self) -> None:
         """Reboot the device; returns when the request is queued, not when it is done."""
