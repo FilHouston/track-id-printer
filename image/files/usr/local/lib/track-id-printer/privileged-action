@@ -13,6 +13,8 @@
 #   data-ro       remount /data read-only (file system read-only, mount
 #                 point writable, see below)
 #   regdom-XX     set the Wi-Fi regulatory domain to the country XX
+#   clock-SECONDS set the system clock to SECONDS since the epoch (ten
+#                 digits); the service's sandbox forbids it to do that itself
 #   hostname-NAME set the host name to NAME (a lower-case RFC 1123 label) and
 #                 let avahi announce it
 #   reboot        reboot the device (after an update)
@@ -74,8 +76,26 @@ case "${action}" in
         /usr/bin/mount --options-source=disable -o remount,ro /data
         exec /usr/bin/mount --options-source=disable -o remount,bind,rw /data
         ;;
+    clock-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9])
+        exec /usr/bin/date --utc --set="@${action#clock-}"
+        ;;
     regdom-[[:upper:]][[:upper:]])
-        /usr/sbin/iw reg set "${action#regdom-}"
+        country="${action#regdom-}"
+        # The kernel applies a new regulatory domain asynchronously, and the
+        # Wi-Fi driver reconfigures the radio when it does. An access point
+        # that comes up in that moment may not be joinable, so wait until the
+        # domain is in effect, plus a moment for the driver. Nothing to wait
+        # for if the domain is already set.
+        if ! /usr/sbin/iw reg get | grep -q "^country ${country}:"; then
+            /usr/sbin/iw reg set "${country}"
+            tries=0
+            while ! /usr/sbin/iw reg get | grep -q "^country ${country}:" \
+                && [ "${tries}" -lt 20 ]; do
+                tries=$((tries + 1))
+                sleep 0.25
+            done
+            sleep 2
+        fi
         # A new image may start with the Wi-Fi radio soft-blocked until a
         # country is set. NetworkManager's radio switch stays off until the
         # service turns it on.
