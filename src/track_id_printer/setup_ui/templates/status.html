@@ -13,4 +13,5 @@
 {{ body | safe }}
 </div>
 <p id="status-note" class="muted" role="status">Updates every {{ refresh_ms // 1000 }} seconds.</p>
+<p class="muted">Problem on the device? <a href="{{ url_for('device_log.download', which='current') }}">Download log</a> (this start) or <a href="{{ url_for('device_log.download', which='previous') }}">log of the previous start</a> (only if the device kept it).</p>
 {% endblock %}

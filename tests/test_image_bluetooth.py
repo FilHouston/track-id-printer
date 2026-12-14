@@ -77,6 +77,7 @@ def test_service_user_is_in_the_bluetooth_group_in_both_places() -> None:
     assert created
     assert set(groups.split()) == set(created.group(1).split(","))
     assert "bluetooth" in groups.split()
+    assert "systemd-journal" in groups.split()  # the log download reads the journal
     assert "dialout" not in groups.split()  # no serial port is configured on the image
 
 

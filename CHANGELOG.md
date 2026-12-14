@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Log download on the Status and System pages (login required): the journal of
+  the application, the boot checks, NetworkManager and the kernel for the
+  current start, or for the previous start if the device kept it, as a text
+  file for troubleshooting. The service user joins the group `systemd-journal`
+  to read it.
+- Release from the captive portal after login: once a client has logged in or
+  finished the first-time setup, its connectivity probes are answered like a
+  network with internet access, so Android no longer sends the browser over
+  mobile data and the web interface works in the normal browser (file pickers
+  for logo and font upload). The page after the login shows a hint. The
+  release lasts until the service restarts and is not undone by logging out.
+
 ## [0.1.6] - 2026-12-14
 
 First release. Versions 0.1.0 to 0.1.5 were withdrawn before publication
