@@ -124,6 +124,22 @@ reuse lint
   code, and the fake hardware back ends.
 - Type hints are required; `mypy` runs in strict mode.
 
+## Releases
+
+A release is published only after its image has run on a device:
+
+1. For a test image without a release, start the workflow `Release image`
+   manually (or open a pull request that changes the build); the image is kept
+   as the artifact `track-id-printer-image` for 7 days.
+2. Move the `[Unreleased]` entries in `CHANGELOG.md` to the new version, then
+   push the tag `v<version>`. The workflow creates a **draft** release with the
+   image and the unsigned update bundle; drafts are not visible to the public.
+3. Sign the bundle offline: `scripts/sign-release.sh v<version>`.
+4. Flash the image, check the first-time setup, printing and an update from
+   the previous release on a device.
+5. Publish the draft. If the test fails, delete the draft and its tag, fix the
+   problem and start again with the same version.
+
 ## Licensing of contributions
 
 Contributions are accepted under the license of the part of the repository

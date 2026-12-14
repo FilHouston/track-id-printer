@@ -7,83 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.5] - 2026-12-14
-
-### Added
-
-- A software update can be installed from the first-time setup page, before
-  an admin password exists. Only signed bundles are accepted, as before, and
-  the web interface is only reachable over the device's own Wi-Fi.
-
-### Changed
-
-- If the first-time setup cannot be saved, the error page shows the reason
-  and the service logs it. Before the first save nobody can log in to the
-  status page, so this is the only place to see it on the device.
-
-## [0.1.4] - 2026-12-14
-
-### Fixed
-
-- Saving settings on the device still failed with error 500 in 0.1.2 and
-  0.1.3. `mount` added the `ro` option of the `/data` entry in `/etc/fstab` to
-  every remount, so remounting read-write silently left the partition
-  read-only. All remounts of `/data` (privileged actions and boot guard) now
-  ignore the fstab options.
-
-## [0.1.3] - 2026-12-14
-
-### Added
-
-- The credentials receipt of the access point carries a QR code that phone
-  cameras use to join the network directly.
-
-## [0.1.2] - 2026-12-14
-
-### Fixed
-
-- Saving any setting on the device failed with error 500, starting with the
-  first-time setup. The service sees `/data` through its own copy of the mount,
-  which kept the read-only flag of the mount point when the file system was
-  remounted read-write. The file system is now made read-only while the mount
-  point stays writable, and this is reset before every start of the service.
-- The time zone is chosen from a select instead of a suggestion list, which
-  did not open on many phones. Without a time zone database the field falls
-  back to text input.
-
-## [0.1.1] - 2026-12-14
-
-### Added
-
-- The status page warns when the clock is not set: the time could not be
-  loaded from the real-time clock at start (for example because the DS3231
-  stopped while its coin cell was flat), so receipts would show a wrong date
-  and time. Setting the clock on the System page clears the warning.
-- A 100 nF capacitor between the button input and GND in the wiring, the
-  bill of materials and the build guide.
-
-### Changed
-
-- The button is polled every 10 ms in its own thread, and a level change
-  needs three equal samples in a row, instead of using edge callbacks.
-  Interference on an unshielded button line can otherwise flood the edge
-  detection and swallow real presses.
-
-## [0.1.0] - 2026-12-07
-
-First pre-release. The software is complete for milestones M1 to M5; the
-device itself (image, wiring, enclosure) has not yet been verified on
-hardware.
+Nothing is released yet. The first release is published once its image
+has been verified on a device; versions 0.1.0 to 0.1.4 were withdrawn because
+the first-time setup could not be saved on the device.
 
 ### Added
 
 - Release workflow that builds the flashable SD card image (pi-gen, pinned
   commit, data partition with the application installed) on a GitHub-hosted
-  ARM runner and attaches it to the GitHub release, together with the update
-  bundle. The bundle is signed offline with the project's release key
+  ARM runner and attaches it to a draft GitHub release, together with the
+  update bundle; the release is published after a test on a device. The bundle is signed offline with the project's release key
   (`scripts/sign-release.sh`); the image trusts that key, so later releases
   can be installed from the web interface.
-
 - Project foundation: licensing (GPL-3.0-or-later for software,
   CERN-OHL-S-2.0 for hardware), REUSE compliance, contribution guidelines,
   code of conduct and security policy.
@@ -160,6 +95,17 @@ hardware.
   optional clamp bracket as STL (print orientation) and STEP (editable
   source), an assembly with all purchased parts, print settings, hardware list
   and the dimensions that are still estimates.
+- The status page warns when the clock is not set: the time could not be
+  loaded from the real-time clock at start (for example because the DS3231
+  stopped while its coin cell was flat), so receipts would show a wrong date
+  and time. Setting the clock on the System page clears the warning.
+- A 100 nF capacitor between the button input and GND in the wiring, the
+  bill of materials and the build guide.
+- The credentials receipt of the access point carries a QR code that phone
+  cameras use to join the network directly.
+- A software update can be installed from the first-time setup page, before
+  an admin password exists. Only signed bundles are accepted, as before, and
+  the web interface is only reachable over the device's own Wi-Fi.
 
 ### Changed
 
@@ -190,11 +136,15 @@ hardware.
   USB-C panel socket, so the printer charges whenever the device is powered
   without loading the Pi's USB ports (ADR 0021). Wiring, bill of materials,
   build guide and enclosure notes updated.
+- The button is polled every 10 ms in its own thread, and a level change
+  needs three equal samples in a row, instead of using edge callbacks.
+  Interference on an unshielded button line can otherwise flood the edge
+  detection and swallow real presses.
+- If the first-time setup cannot be saved, the error page shows the reason
+  and the service logs it. Before the first save nobody can log in to the
+  status page, so this is the only place to see it on the device.
+- The time zone is chosen from a select instead of a suggestion list, which
+  does not open on many phones. Without a time zone database the field falls
+  back to text input.
 
-[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.5...HEAD
-[0.1.5]: https://github.com/FilHouston/track-id-printer/compare/v0.1.4...v0.1.5
-[0.1.4]: https://github.com/FilHouston/track-id-printer/compare/v0.1.3...v0.1.4
-[0.1.3]: https://github.com/FilHouston/track-id-printer/compare/v0.1.2...v0.1.3
-[0.1.2]: https://github.com/FilHouston/track-id-printer/compare/v0.1.1...v0.1.2
-[0.1.1]: https://github.com/FilHouston/track-id-printer/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.0
+[Unreleased]: https://github.com/FilHouston/track-id-printer/commits/main
