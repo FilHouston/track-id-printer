@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Keep the log of this start on the data partition at shutdown
+Documentation=https://github.com/FilHouston/track-id-printer/blob/main/image/README.md
+# Units are stopped in the reverse order of starting: ordered after the journal,
+# the file systems and the service, this unit's ExecStop runs while all of them
+# are still there, and after the service has written its last messages.
+After=systemd-journald.service local-fs.target track-id-printer.service tip-action@data-ro.service
+RequiresMountsFor=/data
+
+[Service]
+# Does nothing at start (no SD write in normal operation); the work is done by
+# ExecStop at shutdown, reboot and the boot guard's reboot.
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/lib/track-id-printer/save-previous-log
+TimeoutStopSec=30
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

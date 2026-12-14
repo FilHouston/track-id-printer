@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The log of the previous start survives a reboot: at shutdown and reboot
+  (including the boot guard's), `tip-log-save.service` writes the tail of the
+  journal (at most 1 MiB) to `/data/log/previous-start.txt`, and the log
+  download of the previous start serves it. Nothing is written to the SD card
+  during normal operation; a power cut cannot be covered.
+
 ## [0.1.7] - 2026-12-14
 
 First release. Versions 0.1.0 to 0.1.6 were withdrawn before publication
