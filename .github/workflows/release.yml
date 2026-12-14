@@ -3,8 +3,9 @@
 
 # Build the flashable SD card image (pi-gen, data partition with the
 # application installed) and the unsigned update bundle on a GitHub-hosted ARM
-# runner. On a tag v* both are attached to a GitHub release; on a pull request
-# that changes the build, they are only kept as an artifact for a few days.
+# runner. On a tag v* both are attached to a draft GitHub release, which the
+# maintainer publishes only after the image has been verified on a device. On a
+# pull request or a manual run, they are only kept as an artifact for a few days.
 #
 # The image trusts the project's release key (tip-release-1). The private key
 # never reaches CI (ADR 0015): the maintainer signs the bundle offline with
@@ -148,7 +149,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1 \
-            || gh release create "${GITHUB_REF_NAME}" --verify-tag --prerelease \
+          # Drafts are not found by tag, so look the release up in the list.
+          if ! gh release list --limit 100 --json tagName --jq '.[].tagName' \
+              | grep -qxF "${GITHUB_REF_NAME}"; then
+            gh release create "${GITHUB_REF_NAME}" --verify-tag --draft \
               --title "${GITHUB_REF_NAME}" --notes "See CHANGELOG.md."
+          fi
           gh release upload "${GITHUB_REF_NAME}" --clobber "$RUNNER_TEMP"/out/*
