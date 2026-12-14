@@ -24,7 +24,11 @@ from typing import Final
 
 from track_id_printer.controller import PressResult, PrintController, TracklistResult
 from track_id_printer.library.pdb import ExportDatabase, TrackInfo
-from track_id_printer.network.credentials import credentials_receipt_lines
+from track_id_printer.network.credentials import (
+    WIFI_QR_CAPTION,
+    credentials_receipt_lines,
+    wifi_qr_payload,
+)
 from track_id_printer.printer import PngPrinter
 from track_id_printer.prodj.packets import KeepAlive, PlayerStatus, PlayState, TrackSlot, TrackType
 from track_id_printer.simulation.scenario import (
@@ -364,7 +368,12 @@ class Simulator:
         """Print the credentials receipt as the device does after a long press."""
         lines = credentials_receipt_lines(FAKE_WIFI_SSID, FAKE_WIFI_PASSWORD)
         result = self._printer.print_receipt(
-            render_text_receipt(lines, self._scenario.settings.layout)
+            render_text_receipt(
+                lines,
+                self._scenario.settings.layout,
+                qr_data=wifi_qr_payload(FAKE_WIFI_SSID, FAKE_WIFI_PASSWORD),
+                qr_caption=WIFI_QR_CAPTION,
+            )
         )
         if isinstance(result, Path):
             self._credentials_files.append(result)

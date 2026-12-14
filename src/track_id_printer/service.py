@@ -55,7 +55,11 @@ from track_id_printer.hardware.led import BreathingSpeed as LedSpeed
 from track_id_printer.hardware.led import LedOutput, LedRing, choose_pattern
 from track_id_printer.hardware.rtc import HwClock, RealTimeClock, RtcError
 from track_id_printer.library.pdb import ExportDatabase
-from track_id_printer.network.credentials import credentials_receipt_lines
+from track_id_printer.network.credentials import (
+    WIFI_QR_CAPTION,
+    credentials_receipt_lines,
+    wifi_qr_payload,
+)
 from track_id_printer.network.manager import (
     FakeWifiManager,
     KnownNetwork,
@@ -1260,7 +1264,13 @@ class DeviceService:
     def _print_credentials(self, action: PrintCredentials) -> None:
         assert self._print_worker  # noqa: S101
         lines = credentials_receipt_lines(action.ssid, action.password, action.address)
-        self._print_worker.print_receipt(render_text_receipt(lines, self._layout))
+        receipt = render_text_receipt(
+            lines,
+            self._layout,
+            qr_data=wifi_qr_payload(action.ssid, action.password),
+            qr_caption=WIFI_QR_CAPTION,
+        )
+        self._print_worker.print_receipt(receipt)
 
     def note_activity(self) -> None:
         """Report web interface use: keeps the open access point open for another window."""

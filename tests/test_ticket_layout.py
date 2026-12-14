@@ -474,6 +474,21 @@ def test_text_receipt_has_paper_width_and_grows_with_its_content() -> None:
     assert wide.height > render_text_receipt(["Setup", "", "Password", "x"], layout).height
 
 
+def test_text_receipt_appends_a_qr_code_with_caption() -> None:
+    layout = ReceiptLayout()
+    lines = credentials_receipt_lines("track-id-printer-AB12", "abcd-efgh-jkmn-pqrs")
+    plain = render_text_receipt(lines, layout)
+    with_qr = render_text_receipt(
+        lines, layout, qr_data="WIFI:T:WPA;S:x;P:y;;", qr_caption="Scan to join the network"
+    )
+    assert with_qr.size[0] == plain.size[0]
+    # A large code: at least half the paper width added below the text.
+    assert with_qr.height - plain.height > layout.paper_width_dots // 2
+    # Data that does not fit into a QR code is left out instead of failing.
+    too_long = render_text_receipt(lines, layout, qr_data="x" * 5000)
+    assert too_long.height == plain.height
+
+
 def test_text_receipt_needs_a_line() -> None:
     with pytest.raises(ValueError, match="at least one"):
         render_text_receipt(["", " "], ReceiptLayout())

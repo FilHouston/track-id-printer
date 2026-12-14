@@ -452,14 +452,16 @@ nur auf Anforderung gedruckt:
 
 1. Halte den Taster **5 Sekunden** gedrückt.
 2. Der Drucker druckt einen Bon „Setup access“ mit Netzwerkname
-   (`track-id-printer-…`), Passwort und Adresse (`http://10.42.0.1`).
+   (`track-id-printer-…`), Passwort, Adresse (`http://10.42.0.1`) und einem
+   QR-Code zum Verbinden mit dem WLAN.
 
 Dieser Bon ist zugleich der erste Test von Drucker, Taster und Verdrahtung. Kommt nichts
 heraus, siehe [Fehlersuche](#13-fehlersuche).
 
 ### 10.3 Ersteinrichtung im Browser
 
-1. Verbinde dein Smartphone oder deinen Laptop mit dem WLAN vom Bon.
+1. Verbinde dein Smartphone oder deinen Laptop mit dem WLAN vom Bon: Scanne
+   den QR-Code mit der Handykamera oder gib Netzwerkname und Passwort ein.
 2. Öffne `http://10.42.0.1`.
 3. Die Seite „First-time setup“ (Ersteinrichtung) fragt ab:
    - **Admin password** (10 bis 128 Zeichen). Es schützt die Weboberfläche.
@@ -467,7 +469,7 @@ heraus, siehe [Fehlersuche](#13-fehlersuche).
      erneutes Flashen der Karte, und das löscht alle Einstellungen.
    - **Wi-Fi country** (zwei Buchstaben, z. B. DE, GB, US). Es bestimmt die zulässigen
      Kanäle und die Sendeleistung.
-   - **Time zone** (z. B. Europe/Berlin).
+   - **Time zone**, aus einer Liste gewählt (z. B. Europe/Berlin).
 4. „Save and continue“ speichert, meldet dich an und öffnet die
    Einstellungsübersicht.
 

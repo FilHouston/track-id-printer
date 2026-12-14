@@ -16,6 +16,7 @@ from track_id_printer.network.credentials import (
     credentials_receipt_lines,
     default_access_point_ssid,
     generate_access_point_password,
+    wifi_qr_payload,
 )
 from track_id_printer.network.firewall import (
     forwarding_sysctl,
@@ -436,3 +437,14 @@ def test_fake_manager_reports_addresses_and_syncs() -> None:
     assert fake.known_networks == (KnownNetwork("home", "secret-pass"),)
     assert fake.access_point_address() == "127.0.0.1"
     assert manager(Recorder()).access_point_address() == ACCESS_POINT_ADDRESS
+
+
+def test_wifi_qr_payload_joins_a_wpa_network() -> None:
+    assert (
+        wifi_qr_payload("track-id-printer-AB12", "h7kq-m2xe-9vtp-c4wd")
+        == "WIFI:T:WPA;S:track-id-printer-AB12;P:h7kq-m2xe-9vtp-c4wd;;"
+    )
+
+
+def test_wifi_qr_payload_escapes_special_characters() -> None:
+    assert wifi_qr_payload('a;b,c:d"e\\f', "p;w") == 'WIFI:T:WPA;S:a\\;b\\,c\\:d\\"e\\\\f;P:p\\;w;;'

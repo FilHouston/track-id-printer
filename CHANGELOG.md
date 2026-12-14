@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The credentials receipt of the access point carries a QR code that phone
+  cameras use to join the network directly.
+
 ## [0.1.2] - 2026-12-14
 
 ### Fixed

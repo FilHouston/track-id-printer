@@ -451,14 +451,16 @@ only printed on demand:
 
 1. Hold the button for **5 seconds**.
 2. The printer prints a receipt "Setup access" with network name
-   (`track-id-printer-…`), password and address (`http://10.42.0.1`).
+   (`track-id-printer-…`), password, address (`http://10.42.0.1`) and a QR
+   code for joining the network.
 
 This receipt is also the first test of printer, button and wiring. If nothing
 comes out, see [troubleshooting](#13-troubleshooting).
 
 ### 10.3 First-time setup in the browser
 
-1. Connect your phone or laptop to the Wi-Fi network from the receipt.
+1. Connect your phone or laptop to the Wi-Fi network from the receipt: scan
+   the QR code with the phone camera, or enter network name and password.
 2. Open `http://10.42.0.1`.
 3. The page "First-time setup" asks for:
    - **Admin password** (10 to 128 characters). It protects the web
@@ -466,7 +468,7 @@ comes out, see [troubleshooting](#13-troubleshooting).
      reflashing the card helps, and that deletes all settings.
    - **Wi-Fi country** (two letters, e.g. DE, GB, US). It selects the legal
      channels and transmit power.
-   - **Time zone** (e.g. Europe/Berlin).
+   - **Time zone**, chosen from a list (e.g. Europe/Berlin).
 4. "Save and continue" stores the settings, logs you in and opens the
    settings overview.
 

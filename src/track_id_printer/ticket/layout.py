@@ -608,14 +608,21 @@ def render_tracklist(
     return canvas.build()
 
 
-def render_text_receipt(lines: Sequence[str], layout: ReceiptLayout) -> Image.Image:
+def render_text_receipt(
+    lines: Sequence[str],
+    layout: ReceiptLayout,
+    *,
+    qr_data: str | None = None,
+    qr_caption: str = "",
+) -> Image.Image:
     """Render a plain text receipt, for example the access point credentials.
 
     Blank lines separate blocks. The first block is the heading (centred, large).
     In every other block the first line is a label in the normal text size and
     the remaining lines are values in bold; long values such as passwords are
     broken at the paper width instead of being cut off. No logo, header or
-    footer is added.
+    footer is added. ``qr_data``, if given, is printed as a large QR code at the
+    end with ``qr_caption`` above it; data that does not fit is left out.
     """
     blocks: list[list[str]] = [[]]
     for line in lines:
@@ -640,5 +647,15 @@ def render_text_receipt(lines: Sequence[str], layout: ReceiptLayout) -> Image.Im
         canvas.text(wrap_text(block[0], label_font, canvas.inner), label_font)
         for value in block[1:]:
             canvas.text(wrap_text(value, value_font, canvas.inner), value_font)
+    if qr_data is not None:
+        target = round(canvas.inner * _QR_WIDTH_FRACTION["large"])
+        qr = _render_qr(qr_data, target, canvas.inner)
+        if qr is not None:
+            canvas.gap(gap * 2)
+            if qr_caption:
+                canvas.text(
+                    wrap_text(qr_caption, label_font, canvas.inner), label_font, center=True
+                )
+            canvas.image(qr)
     canvas.gap(layout.margin)
     return canvas.build()
