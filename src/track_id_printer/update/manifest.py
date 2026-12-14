@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The manifest of an update bundle (ADR 0015) with strict parsing.
+"""The manifest of an update bundle (ADR 0015, ADR 0022) with strict parsing.
 
 The manifest is UTF-8 JSON and the signature covers its exact bytes.
 :func:`parse_manifest` accepts nothing but the documented shape: no unknown
-keys, no duplicate keys, no wrong types, no unsafe file names.
+keys, no duplicate keys, no wrong types, no unsafe file names. Format 1 lists
+wheels only; format 2 adds ``system``, the system files of the image, checked
+against the allow-list of :mod:`track_id_printer.update.system_files`.
 
 Versions use a deliberately small subset of PEP 440, in canonical form only:
 ``N(.N)*`` with optional ``aN``/``bN``/``rcN``, ``.postN`` and ``.devN``. No
@@ -20,8 +22,20 @@ import re
 from dataclasses import dataclass
 from typing import Any, Final
 
+from track_id_printer.update.system_files import (
+    VERSION_PATTERN,
+    SystemFile,
+    SystemFilesError,
+    VersionKey,
+    parse_system_entries,
+    version_key,
+)
+
 FORMAT_VERSION: Final = 1
-"""The only bundle format version this code understands."""
+"""Bundle format without system files (wheels only)."""
+SYSTEM_FORMAT_VERSION: Final = 2
+"""Bundle format with system files of the image (ADR 0022)."""
+SUPPORTED_FORMATS: Final = (FORMAT_VERSION, SYSTEM_FORMAT_VERSION)
 
 MAX_MANIFEST_BYTES: Final = 64 * 1024
 MAX_FILES: Final = 64
@@ -30,12 +44,9 @@ MAX_FILE_BYTES: Final = 100 * 1024 * 1024
 
 PAYLOAD_PREFIX: Final = "payload/"
 
-_VERSION: Final = re.compile(
-    r"(?P<release>\d{1,9}(?:\.\d{1,9}){0,7})"
-    r"(?:(?P<pre_kind>a|b|rc)(?P<pre_number>\d{1,9}))?"
-    r"(?:\.post(?P<post>\d{1,9}))?"
-    r"(?:\.dev(?P<dev>\d{1,9}))?"
-)
+# The pattern and the order live in the standard-library module that the boot
+# step on the image vendors, so both sides compare versions the same way.
+_VERSION: Final = VERSION_PATTERN
 _NAME: Final = re.compile(r"[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?")
 _TAG: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.]{0,63}")
 _KEY_ID: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
@@ -76,20 +87,12 @@ class Version:
             dev=None if match["dev"] is None else int(match["dev"]),
         )
 
-    def sort_key(self) -> tuple[tuple[int, ...], tuple[int, int], int, int]:
+    def sort_key(self) -> VersionKey:
         """Return a key that orders versions as PEP 440 does."""
-        release = self.release
-        while len(release) > 1 and release[-1] == 0:
-            release = release[:-1]
-        if self.pre is None and self.post is None and self.dev is not None:
-            pre = (-1, 0)  # a dev release of a final sorts before its pre-releases
-        elif self.pre is None:
-            pre = (3, 0)  # final releases sort after pre-releases
-        else:
-            pre = self.pre
-        post = -1 if self.post is None else self.post
-        dev = 1 << 62 if self.dev is None else self.dev
-        return (release, pre, post, dev)
+        key = version_key(self.text)
+        if key is None:  # only possible for an instance not made by parse()
+            raise ManifestError(f"not a supported version: {self.text!r}")
+        return key
 
     def __eq__(self, other: object) -> bool:
         """Equal if PEP 440 says so (``1.0`` equals ``1.0.0``)."""
@@ -162,10 +165,12 @@ class Manifest:
     key_id: str
     files: tuple[FileEntry, ...]
     min_version: Version
+    system: tuple[SystemFile, ...] = ()
+    """System files of the image (format 2 only, ADR 0022)."""
 
     def to_json(self) -> bytes:
         """Serialise deterministically; the result is what gets signed."""
-        document = {
+        document: dict[str, object] = {
             "format": self.format,
             "name": self.name,
             "version": self.version.text,
@@ -180,6 +185,8 @@ class Manifest:
             ],
             "min_version": self.min_version.text,
         }
+        if self.format >= SYSTEM_FORMAT_VERSION:
+            document["system"] = [item.to_json() for item in self.system]
         return (json.dumps(document, indent=2, ensure_ascii=True) + "\n").encode("ascii")
 
 
@@ -266,14 +273,15 @@ def parse_manifest(data: bytes) -> Manifest:
         raise ManifestError(f"manifest is not valid UTF-8 JSON: {error}") from error
     except json.JSONDecodeError as error:
         raise ManifestError(f"manifest is not valid JSON: {error}") from error
-    top = _object(
-        parsed,
-        "manifest",
-        frozenset({"format", "name", "version", "target", "key_id", "files", "min_version"}),
-    )
-    format_version = _integer(top["format"], "format", minimum=0, maximum=1 << 31)
-    if format_version != FORMAT_VERSION:
+    if not isinstance(parsed, dict):
+        raise ManifestError("manifest must be an object")
+    format_version = _integer(parsed.get("format"), "format", minimum=0, maximum=1 << 31)
+    if format_version not in SUPPORTED_FORMATS:
         raise ManifestError(f"unsupported bundle format {format_version}")
+    keys = {"format", "name", "version", "target", "key_id", "files", "min_version"}
+    if format_version >= SYSTEM_FORMAT_VERSION:
+        keys.add("system")
+    top = _object(parsed, "manifest", frozenset(keys))
     target_data = _object(
         top["target"], "target", frozenset({"python_tag", "platform_tag", "image_api"})
     )
@@ -290,6 +298,10 @@ def parse_manifest(data: bytes) -> Manifest:
     files = tuple(_file_entry(item, index) for index, item in enumerate(raw_files))
     if len({item.path for item in files}) != len(files):
         raise ManifestError("files contains a path twice")
+    try:
+        system = parse_system_entries(top["system"]) if "system" in top else ()
+    except SystemFilesError as error:
+        raise ManifestError(str(error)) from error
     return Manifest(
         format=format_version,
         name=_string(top["name"], "name", _NAME),
@@ -298,4 +310,5 @@ def parse_manifest(data: bytes) -> Manifest:
         key_id=_string(top["key_id"], "key_id", _KEY_ID),
         files=files,
         min_version=Version.parse(top["min_version"]),
+        system=system,
     )

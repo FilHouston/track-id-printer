@@ -391,8 +391,12 @@ Details: [hardware/](../hardware/).
   in the web interface, installed into a new versioned virtual environment on
   the data partition and activated by an atomic symlink switch. The previous
   version is kept, and the device rolls back automatically if the new one is
-  not healthy after reboot ([ADR 0015](adr/0015-update-bundles.md)). The
-  operating system is updated by re-flashing.
+  not healthy after reboot ([ADR 0015](adr/0015-update-bundles.md)). A
+  bundle also carries an allow-listed set of the image's system files (units,
+  polkit rule, network and firewall configuration, privileged actions), which
+  the image verifies and installs into the RAM overlay at every boot from the
+  current release ([ADR 0022](adr/0022-system-files-in-update-bundles.md)).
+  The operating system is updated by re-flashing.
 
 ## Configuration over Wi-Fi
 

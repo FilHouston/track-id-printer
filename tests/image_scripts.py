@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -24,3 +25,10 @@ def load_script(path: Path, module_name: str) -> ModuleType:
     sys.modules[module_name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def vendored_copies() -> dict[str, str]:
+    """Return target path -> source path of every module the image build copies verbatim."""
+    script = (IMAGE_DIR / "scripts" / "assemble-rootfs.sh").read_text(encoding="utf-8")
+    pattern = r'install -D -m 644 "\$\{repo_root\}/(\S+)" \\\n\s+"\$\{out\}/(\S+)"'
+    return {target: source for source, target in re.findall(pattern, script)}

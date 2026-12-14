@@ -28,6 +28,7 @@ from track_id_printer.update.state import (
     read_state,
     rollback,
 )
+from track_id_printer.update.system_files import load_release_files, openssl_verifier
 from update_builders import (
     TARGET,
     FakeRunner,
@@ -35,6 +36,7 @@ from update_builders import (
     manifest_document,
     raw_archive,
     signed_bundle,
+    system_entry,
 )
 
 SELF_CHECK = ("-c", "import tinypkg")
@@ -346,3 +348,38 @@ def test_failed_install_leaves_current_untouched(
     assert _snapshot(root) == before
     assert link_version(root, "current") == "1.0"
     assert read_state(root).phase is UpdatePhase.CONFIRMED
+
+
+def test_a_release_keeps_its_signed_system_files_for_the_boot_step(
+    tmp_path: Path, signing_keys: KeyPair
+) -> None:
+    """What an update installs is what the image's boot step verifies (ADR 0022)."""
+    tree = tmp_path / "rootfs"
+    unit = tree / "etc/systemd/system/track-id-printer.service"
+    unit.parent.mkdir(parents=True)
+    unit.write_bytes(b"[Unit]\nDescription=fixed\n")
+    unit.chmod(0o644)
+    root = tmp_path / "data"
+    _apply(signed_bundle(tmp_path, signing_keys.private, "1.0"), root, signing_keys)
+    bundle = signed_bundle(tmp_path, signing_keys.private, "2.0", system_root=tree)
+    _apply(bundle, root, signing_keys)
+    release = root / "releases" / "2.0"
+    assert (release / "manifest.sig").stat().st_size == 64
+    first = root / "releases" / "1.0"
+    assert load_release_files(first, "1.0", openssl_verifier(signing_keys.keys_dir)) is None
+    verify = openssl_verifier(signing_keys.keys_dir, openssl="openssl", scratch_dir=tmp_path)
+    loaded = load_release_files(release, "2.0", verify)
+    assert loaded is not None
+    assert [(entry.path, data) for entry, data in loaded] == [
+        ("/etc/systemd/system/track-id-printer.service", b"[Unit]\nDescription=fixed\n")
+    ]
+
+
+def test_required_space_counts_the_system_files(tmp_path: Path) -> None:
+    document = {
+        **manifest_document({"payload/a.whl": b"x"}, version="2.0"),
+        "format": 2,
+        "system": [system_entry("/etc/nftables.conf", b"y" * 1000)],
+    }
+    manifest = parse_manifest(json.dumps(document).encode())
+    assert required_free_bytes(manifest) == required_free_bytes(_manifest()) + 3000  # type: ignore[arg-type]

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -31,7 +32,7 @@ from track_id_printer.update.state import (
     rollback,
     write_state,
 )
-from update_builders import TARGET, FakeRunner, signed_bundle
+from update_builders import TARGET, FakeRunner, signed_bundle, within
 
 TRIAL = begin_trial("2.0", "1.0")
 CONFIRMED = UpdateState(UpdatePhase.CONFIRMED, "2.0", "1.0")
@@ -200,3 +201,9 @@ def test_manual_rollback_and_missing_previous(tmp_path: Path, signing_keys: KeyP
     (root / "previous").unlink()
     with pytest.raises(StateError, match="no complete previous"):
         rollback(root, "x")
+
+
+def test_a_fifo_in_place_of_the_state_file_does_not_block(tmp_path: Path) -> None:
+    os.mkfifo(tmp_path / "update-state.json")
+    with within():
+        assert read_state(tmp_path) == UpdateState()

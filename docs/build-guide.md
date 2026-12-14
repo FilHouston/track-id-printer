@@ -546,6 +546,13 @@ Details: [README – Safety promise](../README.md#safety-promise).
   last 60 seconds. After the upload the device restarts and tests the new
   version; if it does not come up healthy, it returns to the previous one
   automatically ([ADR 0015](adr/0015-update-bundles.md)).
+  The bundle also carries the device's own system files (service units, the
+  polkit rule, network and firewall configuration, the privileged actions);
+  the device installs them at every start from the version that is running,
+  so returning to the previous version restores its files as well
+  ([ADR 0022](adr/0022-system-files-in-update-bundles.md)). A device with
+  version 0.1.7 or older has to be flashed once with a newer image before it
+  accepts such bundles.
 - **Operating system:** is updated by flashing a new image. Export the
   settings first and import them afterwards.
 

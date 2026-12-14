@@ -41,6 +41,12 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--image-api", required=True, type=int, help="image API level")
     build.add_argument("--key-id", required=True, help="id of the key that will sign the bundle")
     build.add_argument("--min-version", default="0", help="oldest version this may replace")
+    build.add_argument(
+        "--system-root",
+        type=Path,
+        help="assembled image tree (image/scripts/assemble-rootfs.sh); its allow-listed "
+        "system files go into the bundle (format 2, ADR 0022)",
+    )
     build.add_argument("--name", default=APPLICATION_NAME, help=argparse.SUPPRESS)
     build.add_argument("--out", required=True, type=Path, help="output file (.tipbundle)")
 
@@ -67,9 +73,18 @@ def _describe(manifest: Manifest) -> str:
         f"min_version: {manifest.min_version}",
         f"target:      {target.python_tag} {target.platform_tag} image_api={target.image_api}",
         f"key_id:      {manifest.key_id}",
+        f"format:      {manifest.format}",
         "files:",
         *(f"  {item.path}  {item.size} bytes  {item.sha256}" for item in manifest.files),
     ]
+    if manifest.system:
+        lines += [
+            "system:",
+            *(
+                f"  {item.mode:04o} {item.path}  {item.size} bytes  {item.sha256}"
+                for item in manifest.system
+            ),
+        ]
     return "\n".join(lines)
 
 
@@ -87,8 +102,12 @@ def main(argv: list[str] | None = None) -> int:
                 args.out,
                 name=args.name,
                 min_version=args.min_version,
+                system_root=args.system_root,
             )
-            print(f"built unsigned bundle {args.out} (version {manifest.version})")
+            print(
+                f"built unsigned bundle {args.out} (version {manifest.version}, "
+                f"{len(manifest.system)} system files)"
+            )
         elif args.command == "sign":
             manifest = sign_bundle(args.bundle, args.key)
             print(f"signed {args.bundle} (version {manifest.version})")

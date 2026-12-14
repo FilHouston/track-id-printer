@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Apply the system files of the current release (ADR 0022)
+Documentation=https://github.com/FilHouston/track-id-printer/blob/main/docs/adr/0022-system-files-in-update-bundles.md
+# Early boot: after /data is mounted, before sysinit.target. Everything with
+# default dependencies (polkit, NetworkManager, the boot guard, the service,
+# the tip-* units) starts after sysinit.target; the firewall and sysctl start
+# earlier and are named explicitly (sysctl files are applied by the step
+# itself, so that this unit needs no ordering against systemd-sysctl).
+# Nothing requires this unit: if it fails, or /data is missing, the image's
+# own system files stay and the boot goes on. A bundle can never replace this
+# unit, its script or the modules beside it (ADR 0022).
+DefaultDependencies=no
+RequiresMountsFor=/data
+Conflicts=shutdown.target
+Before=sysinit.target shutdown.target nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 /usr/local/lib/track-id-printer/system-files.py apply
+Environment=PYTHONDONTWRITEBYTECODE=1
+TimeoutStartSec=90
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=sysinit.target

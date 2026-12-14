@@ -17,11 +17,16 @@ on:
   push:
     tags: ["v*"]
   pull_request:
+    # image/files ships in update bundles as well (ADR 0022), so every change
+    # to it goes through the container smoke test before it is merged.
     paths:
       - ".github/workflows/release.yml"
       - "image/build.sh"
+      - "image/files/**"
       - "image/pi-gen/**"
       - "image/scripts/add-data-partition.sh"
+      - "image/scripts/assemble-rootfs.sh"
+      - "src/track_id_printer/update/system_files.py"
       - "scripts/boot-image-in-container.sh"
   workflow_dispatch:
 
@@ -83,14 +88,19 @@ jobs:
             libarchive-tools libcap2-bin grep rsync xz-utils file git curl bc \
             gpg pigz xxd arch-test kmod
 
+      # The bundle carries the allow-listed system files of the image (ADR 0022),
+      # taken from the same assembled tree that image/build.sh copies into the
+      # image, so the image's files and the bundle's are identical and both go
+      # through the container smoke test below.
       - name: Build the unsigned update bundle
         run: |
           python3.11 -m pip install --disable-pip-version-check --quiet .
           mkdir -p "$RUNNER_TEMP/out"
+          image/scripts/assemble-rootfs.sh "$RUNNER_TEMP/rootfs"
           track-id-printer-bundle build "$RUNNER_TEMP"/wheelhouse/*.whl \
             --version "${{ steps.version.outputs.version }}" \
             --python-tag cp311 --platform-tag manylinux_2_28_aarch64 --image-api 1 \
-            --key-id tip-release-1 \
+            --key-id tip-release-1 --system-root "$RUNNER_TEMP/rootfs" \
             --out "$RUNNER_TEMP/out/track-id-printer-${{ steps.version.outputs.version }}.tipbundle.unsigned"
           track-id-printer-bundle inspect \
             "$RUNNER_TEMP/out/track-id-printer-${{ steps.version.outputs.version }}.tipbundle.unsigned"
