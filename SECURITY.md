@@ -30,4 +30,5 @@ Security reports are especially welcome for:
 
 ## Supported versions
 
-Until the first release, only the latest commit on `main` is supported.
+Only the latest published release and the latest commit on `main` are
+supported.

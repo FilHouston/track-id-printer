@@ -14,7 +14,7 @@ playing right now: title, artist, time, an optional logo and a QR code.
 It needs no laptop, no cloud service and no other infrastructure: one network
 cable to the DJ switch, one USB-C power supply.
 
-> **Status: software complete, first device not built yet.** The software
+> **Status: first release 0.1.8, partly tested on a device.** The software
 > runs end to end in the simulation: packet parsing, metadata from
 > `export.pdb` over NFS, track selection, receipt rendering, ESC/POS printing,
 > button and LED logic, Wi-Fi and web interface, signed updates and the image
@@ -22,8 +22,15 @@ cable to the DJ switch, one USB-C power supply.
 > Raspberry Pi 4 announcing itself with a virtual device number, reading
 > `export.pdb` over NFS from CDJ-900NXS players and printing raster receipts
 > over Bluetooth to the reference printer has been in live use for months.
-> Open are the image, the enclosure and the wiring of this device, and players
-> other than the CDJ-900NXS. See the [roadmap](docs/roadmap.md).
+> The image has also run on a Raspberry Pi 4 with the printer, the button and
+> a DS3231 clock (with a 0.1.7 image): boot, read-only root, first-time setup,
+> web interface, Bluetooth printing, setup access point with captive portal,
+> button gestures and power cuts work. To be tested with the 0.1.8 image: the
+> device on a DJ network with real players (Ethernet, Pro DJ Link, `export.pdb`
+> over NFS), updates from the web interface, Wi-Fi client mode and the
+> Bluetooth printer search. The enclosure and the LED ring are designed but
+> not verified on a reference build. See the [roadmap](docs/roadmap.md) and
+> the [test list](image/README.md#to-be-tested-with-the-018-image).
 
 <p align="center">
   <img src="docs/images/sample-receipt.png" alt="Sample receipt: logo, header, two tracks with title and artist, the tempo master marked, date and time, QR code, footer" width="288">
@@ -73,7 +80,9 @@ Any change that weakens one of these points will not be accepted.
 Logo, texts, fonts, QR code, printer and network settings are configured in a
 web interface with live preview and test print. The device joins a known
 Wi-Fi network, or opens its own password-protected access point for 15 minutes
-after power-up (or after a long button press). See
+after power-up (or after a long button press); phones and laptops offer
+"Sign in to network" and open the web interface by themselves (captive
+portal). A log download helps with troubleshooting. See
 [docs/settings.md](docs/settings.md).
 
 ## Supported setups
@@ -81,7 +90,7 @@ after power-up (or after a long button press). See
 | Setup | Status |
 | --- | --- |
 | Pioneer DJ / AlphaTheta players that support Pro DJ Link, playing tracks from a rekordbox USB/SD export | Target |
-| CDJ-900NXS | Data path proven in live use; this device: milestone M3 |
+| CDJ-900NXS | Data path proven in live use; this device with real players: to be tested with 0.1.8 (milestone M3) |
 | CDJ-2000NXS2, CDJ-3000 | Planned (milestone M6, compatibility test) |
 | Link-capable mixer for on-air detection | Optional, improves the selection |
 | Tracks played from rekordbox on a laptop (Link Export), CDs, unanalysed files | Not supported |

@@ -159,11 +159,14 @@ Wi-Fi: the state machine of [ADR 0014](adr/0014-wifi-client-and-timed-access-poi
 runs on the loop; its actions are executed by a `WifiManager` (`nmcli` on the
 device, a fake with `--fake-hardware`) and the results are fed back as events.
 A connected client link is polled every 5 seconds. Until a regulatory country is
-set, the world domain `00` is used.
+set, the world domain `00` is used. A new country is applied through the
+privileged action `regdom-XX`, which waits until the kernel has put the domain
+into effect before the access point is started.
 
 Time: the system time is loaded from the RTC at start (best effort, failures are
-logged). `set_clock()` sets the system clock (needs root) and writes it to the
-RTC. All timing in the service uses the monotonic clock, so setting the clock
+logged). `set_clock()` sets the system clock and writes it to the RTC, both through the
+privileged actions `clock-<seconds>` and `rtc-store` (the service's sandbox
+forbids setting the clock itself). All timing in the service uses the monotonic clock, so setting the clock
 cannot disturb cooldowns, staleness or history.
 
 ### Web interface hosting
@@ -179,6 +182,20 @@ passes `check_bind_host`, which refuses wildcard and link-local addresses, so
 the web interface can never be served on Ethernet; the firewall does not open
 its port there either. The blocking work (stopping a server, binding) happens on
 the `web-control` thread, never on the loop.
+
+Captive portal: the access point's DNS answers every name with the device
+address, and the web interface redirects probe requests and foreign host names
+to itself, so phones and laptops offer "Sign in to network". Once a client has
+logged in or finished the first-time setup, its probes are answered like a
+network with internet access (kept in memory until the service restarts), so
+the web interface also works in the normal browser, with file pickers.
+
+Log download: login users can download the log of the current start, or of the
+previous start, as a text file from the Status and System pages. The previous
+start comes from the tail of the journal that `tip-log-save.service` writes to
+the data partition at a clean shutdown or reboot
+([image/README.md](../image/README.md)); nothing is written during normal
+operation.
 
 `DeviceHooks` (`device_hooks.py`) implements the `SetupHooks` protocol of the web
 interface on top of the service: `status()` (`status.to_dict` of the status: decks
@@ -384,8 +401,8 @@ Details: [hardware/](../hardware/).
 - **Image configuration.** Boot configuration, overlay root, fstab, network
   profiles, firewall, systemd units and the pi-gen build recipe are in
   [`image/`](../image/README.md); the firewall rules are generated from
-  `network/firewall.py` at build time. What only a device can verify is
-  listed there.
+  `network/firewall.py` at build time. What was verified on a device and what
+  is still to be tested is listed there.
 - **Updates.** An update is a single signed bundle (manifest, application and
   dependency wheels, Ed25519 signature), applied from a USB stick or uploaded
   in the web interface, installed into a new versioned virtual environment on
@@ -457,5 +474,8 @@ Tracked as issues on the corresponding milestones ([roadmap](roadmap.md)):
 - Which mixers provide usable on-air information? (M3, M6)
 - Behaviour with several media containing the same rekordbox IDs, and with
   link loads between players. (M3)
-- Update process from ADR 0015 on a real device: power cuts during an update
-  and a full rollback after a failed trial boot. (M5)
+- Update process from ADR 0015 and ADR 0022 on a real device: the update from
+  the web interface end to end and a full rollback after a failed trial boot,
+  not yet tested. (M5)
+- The fixed link-local address and the DHCP behaviour on a real DJ network,
+  and the data path with real players, not yet tested on a device. (M3, M5)

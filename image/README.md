@@ -14,12 +14,13 @@ that applies it. Decisions: [ADR 0018](../docs/adr/0018-platform-raspberry-pi-4.
 [0015](../docs/adr/0015-update-bundles.md),
 [0022](../docs/adr/0022-system-files-in-update-bundles.md). Pins: [hardware/wiring.md](../hardware/wiring.md).
 
-**Status: nothing here has been run on a device.** The image is built by the
-release workflow (`.github/workflows/release.yml`) on a GitHub-hosted ARM
-runner, including the data partition with the application. What CI can check is
-listed under "Checks"; everything else is marked
-**UNTESTED (M5)** below and has to be confirmed when milestone M5 is run on
-hardware.
+**Status: run on a device (Raspberry Pi 4, with a 0.1.7 image), except for the
+points listed under "To be tested with the 0.1.8 image".** The image is built
+by the release workflow (`.github/workflows/release.yml`) on a GitHub-hosted
+ARM runner, including the data partition with the application. What CI can
+check is listed under "Checks"; what was observed on the device is listed
+under "Verified on a device"; everything else is marked **UNTESTED** below
+and is checked with the 0.1.8 image.
 
 ## Layout
 
@@ -149,8 +150,8 @@ hardware.
   leave on Ethernet if the DHCP server hands out a DNS server; it carries no
   Pro DJ Link or NTP traffic and is not blocked. Avahi is restricted to `wlan0`
   and `eth0` is denied (`avahi-daemon.conf`; `tests/test_image_firewall.py`
-  checks both). **UNTESTED (M5):** that `nft -c` accepts the ruleset (CI checks
-  this) and that nothing the data path needs is caught by the drops.
+  checks both). `nft -c` accepts the ruleset (CI checks this). **UNTESTED:** that nothing
+  the data path needs is caught by the drops on Ethernet in operation.
 - **Service.** `track-id-printer.service` runs
   `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets --boot-file /boot/firmware/track-id-printer.txt`
   as user `tip`. `--remount-data`, `--set-host-name` and `--updates` switch on the
@@ -221,7 +222,7 @@ The script and the unit are on the allow-list of update bundles
 ([ADR 0022](../docs/adr/0022-system-files-in-update-bundles.md)); the keyfile
 is not (it is written at boot). Tests: `tests/test_image_ethernet_profile.py`.
 
-**UNTESTED (M5):** on a real device, whether NetworkManager 1.42 applies the
+**UNTESTED:** on a real device, whether NetworkManager 1.42 applies the
 fixed address immediately while DHCP is still pending, that the connection
 stays up for a long time on a network without a DHCP server, and that a late
 DHCP lease is applied next to the fixed address.
@@ -562,95 +563,85 @@ printer, the firewall rules, the real network and the boot loader. The host name
 action, NetworkManager, Bluetooth, the real-time clock and the EEPROM update
 fail in the container; that is expected.
 
-## Untested until M5 is run on a device
+## Verified on a device
 
-Everything below is **UNTESTED (M5)**. The files exist and pass the checks
-above; none of these behaviours has been observed.
+Observed on a Raspberry Pi 4 with the Bluetooth printer Netum NT-1809DD, the
+button and a DS3231 real-time clock, running a 0.1.7 image:
 
-- `add-data-partition.sh` on a non-ARM host (qemu chroot). The pi-gen build
-  and the script on an ARM host run in the release workflow; whether the
-  resulting `fstab`, `cmdline.txt` and partitions boot is checked on a device.
-- That the Raspberry Pi kernel and initramfs honour `overlayroot=tmpfs:recurse=0`
-  with `auto_initramfs=1`, that the initramfs gets the overlayroot hooks during
-  the build, and that `/data` is mounted normally (not as overlay) afterwards.
-- Bluetooth: the controller comes up on `ttyAMA0` (through `pi-bluetooth` or the
-  kernel), `tip-bluetooth-on.service` finds it within 10 s and it is powered and
-  unblocked before the application starts; no serial console is started on
-  `ttyAMA0`. The RFCOMM socket works from inside the unit's sandbox
-  (`AF_BLUETOOTH`, `ProtectKernelModules`: the kernel loads `rfcomm` on the
-  first socket); `bluetoothctl --timeout 8 scan on`, `devices` and `trust`
-  work as `tip` through the group `bluetooth` and print the lines the parser
-  in `printer/bluetooth_setup.py` expects; `bluetoothctl show` prints
-  `Powered: yes` once the controller is on. Whether the reference printer needs
-  the trust at all, whether it shows up in a search while it is idle (the
-  renewal after a reboot needs that), and how a search affects a print or a
-  probe running at the same time, is checked in M2.
-- RTC: the DS3231 appears as `/dev/rtc0` (I2C address 0x68); `tip-rtc-load.service`
-  sets the clock; `hwclock --systohc` works through the polkit path.
-- Ethernet profile: the fixed link-local address with and without a DHCP
-  server, the connection stays up for minutes on a network without one, and a
-  late lease is applied (see above); interface name `eth0` (the Pi 4's built-in
-  port).
-- Wi-Fi: radio off at boot, `iw reg set` through the wrapper, rfkill state before
-  the country is set, scan, client connection, access point with
-  `ipv4.method shared` and its dnsmasq, mDNS on `wlan0` only.
-- Firewall in operation: no forwarding between Wi-Fi and Ethernet while the access
-  point is active (NetworkManager adds its own sharing rules; the `forward` drop at
-  priority -10 is meant to win), web interface unreachable on Ethernet, data path
-  not blocked, and the output drops leave the DHCP client, NFS and the access point's
-  DHCP server alone.
-- polkit rules: the five NetworkManager actions are sufficient for every `nmcli`
-  call in `manager.py` (in particular activating the shared access point), and
-  the rule file is loaded for a process outside a login session.
-- The unit's sandbox with GPIO access: `DeviceAllow` node
-  (`/dev/gpiochip0`), `SystemCallFilter=~@privileged`,
-  `lgpio` working directory, `ProtectClock`; `RestrictAddressFamilies` without
-  `AF_INET6` (the web server must bind IPv4 only).
-- Remounting `/data` read-write from the host namespace while the service runs
-  with `ReadWritePaths=/data`. Observed on a device with 0.1.1 and 0.1.2:
-  saving failed with "Read-only file system". Two causes, both fixed in 0.1.4
-  and checked by booting the image root in a container (systemd, polkit and
-  the service sandbox as on the device, no hardware): `mount` merged the `ro`
-  of the fstab entry into every remount, so `remount,rw` stayed read-only
-  (now `--options-source=disable`); and the service's copy of the mount keeps
-  the mount point flag it was created with (now `data-ro` leaves the mount
-  point writable and the file system read-only, and runs before every start).
-  In 0.1.4 and 0.1.5 `data-ro` ran as `ExecStartPre=+`, which reports success
-  but does not reach the system's mount, so the first start after boot kept a
-  read-only copy; the container test missed it because it mounted the
-  partition with a writable mount point. Now the service pulls in
-  `tip-action@data-ro.service`, and the container test mounts `/data`
-  read-only as the device does. Not yet run on a device.
-- The web interface on the device: waitress binding the client address of `wlan0`
-  and `10.42.0.1` (with `CAP_NET_BIND_SERVICE`, IPv4 only), the rebind after a DHCP
-  renewal, and reachability from a phone on both networks.
-- The boot partition file: pi-gen's export step copies
-  `/boot/firmware/track-id-printer.txt` to the FAT partition, the service
-  reads it there, and a file saved by common editors on Windows and macOS
-  (byte order mark, CRLF line ends) is accepted.
-- The privileged actions through polkit: `hostnamectl set-hostname` (and
-  `avahi-daemon` announcing the new name after the restart), `systemctl reboot`
-  from `tip-action@reboot.service`, `nmcli connection add/delete` for the
-  `tip-wifi-` profiles, and the `RestartForceExitStatus=75` restart.
-- System files from an update (ADR 0022) on real boots: `tip-system-files.service`
-  runs after `/data` is mounted and before `nftables.service` and
-  `sysinit.target` without an ordering cycle; a changed unit, drop-in, polkit
-  rule, NetworkManager file, firewall file and wrapper take effect in the same
-  boot (in particular a `Wants=` added to the service, through the reload and
-  the queued `default.target`); the boot takes no noticeably longer; after a
-  rollback the previous release's files (or the image's) are in place.
-- An update from the web interface end to end: upload, verification with the real
-  key, `pip install` into a `--system-site-packages` environment on `/data`,
-  `gpiozero` and `lgpio` found from the system packages, reboot and trial boot.
-- The boot guard's timing on real boots: 120 s deadline against the real boot
-  time, the reboot after a rollback, `mount` and `systemctl reboot` from the unit.
+- Boot of the image, the read-only overlay root and writes to the data
+  partition (remount through the privileged action).
+- Bluetooth printing to the reference printer, including the credentials
+  receipt and the test print. The search for printers in the web interface is
+  **not** part of this (see below).
+- RTC: the DS3231 sets the clock at boot, and loading, storing and setting the
+  clock work through the polkit path.
+- Wi-Fi access point with its dnsmasq and the captive portal, and the
+  first-time setup.
+- The web interface pages, the logo and font upload, and the settings export.
+- Button gestures, including the 5-second long press (credentials receipt).
+- A power cut during operation.
+- The privileged actions through polkit.
+- The power supply of ADR 0021: the USB-C panel socket with the printer's
+  soldered charging cable.
+
+Earlier versions failed on the device (see the changelog). One example: saving failed with "Read-only
+file system" on 0.1.1 and 0.1.2. Two causes, both fixed in 0.1.4: `mount`
+merged the `ro` of the fstab entry into every remount (now
+`--options-source=disable`), and the service's copy of the mount kept the
+mount point flag it was created with (now `data-ro` leaves the mount point
+writable and the file system read-only, and runs before every start). In 0.1.4
+and 0.1.5 `data-ro` ran as `ExecStartPre=+`, which does not reach the system's
+mount; now the service pulls in `tip-action@data-ro.service`, and the
+container test mounts `/data` read-only as the device does.
+
+## To be tested with the 0.1.8 image
+
+These are **UNTESTED**. The files exist and pass the checks above; none of
+these behaviours has been observed on a device yet.
+
+- Ethernet: the fixed link-local address with and without a DHCP server, the
+  connection stays up for minutes on a network without one, and a late lease
+  is applied (see "Ethernet and link-local"); interface name `eth0`.
+- Pro DJ Link with real players: the announcement (claim, keep-alive), the
+  status packets and the download of `export.pdb` over NFS, including the
+  resume of an interrupted download.
+- The firewall on Ethernet in operation: no forwarding between Wi-Fi and
+  Ethernet while the access point is active (NetworkManager adds its own
+  sharing rules; the `forward` drop at priority -10 is meant to win), web
+  interface unreachable on Ethernet, data path not blocked, and the output
+  drops leave the DHCP client, NFS and the access point's DHCP server alone.
+- An update from the web interface end to end: upload, verification with the
+  real key, `pip install` into a `--system-site-packages` environment on
+  `/data`, `gpiozero` and `lgpio` found from the system packages, reboot and
+  trial boot.
+- The boot guard's rollback and its timing on real boots: the 120 s deadline
+  against the real boot time, the reboot after a rollback, `mount` and
+  `systemctl reboot` from the unit.
+- System files from an update (ADR 0022) on real boots:
+  `tip-system-files.service` runs after `/data` is mounted and before
+  `nftables.service` and `sysinit.target` without an ordering cycle; a changed
+  unit, drop-in, polkit rule, NetworkManager file, firewall file and wrapper
+  take effect in the same boot; after a rollback the previous release's files
+  (or the image's) are in place.
+- Wi-Fi client mode with a known network, and the `<name>.local` name
+  (`avahi-daemon` announcing the host name after its restart).
+- Bluetooth printer search in the web interface: `bluetoothctl --timeout 8 scan
+  on`, `devices` and `trust` as `tip` through the group `bluetooth`, whether
+  the printer shows up in a search while it is idle (the renewal of the trust
+  after a reboot needs that), and how a search affects a print running at the
+  same time.
+- The boot file `track-id-printer.txt` on the FAT partition: the service reads
+  it, and a file saved by common editors on Windows and macOS (byte order mark,
+  CRLF line ends) is accepted.
+- The log of the previous start (`tip-log-save.service`) after a clean
+  shutdown and reboot.
 
 ## Open points
 
-- None in the software. Everything marked UNTESTED above is verified when
-  milestone M5 is run on a device.
+- None in the software. Everything marked UNTESTED above is verified with the
+  0.1.8 image on a device.
 
 The image deliberately targets Raspberry Pi OS Bookworm (pi-gen branch
 `bookworm-arm64`). Trixie is not supported until the Bookworm image has passed
-M5; package names (`python3-lgpio`) and the overlay mechanism were only
+the device tests; package names (`python3-lgpio`) and the overlay mechanism were only
 checked for Bookworm.

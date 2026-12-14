@@ -21,12 +21,14 @@ receipt prints the time.
 - A DS3231 real-time clock provides the time at boot. The setup interface can
   set the clock from the connected phone or laptop.
 - Updates are applied as a whole bundle from a USB stick or by upload in setup
-  mode; the bundle format is defined in milestone M5.
+  mode; the bundle format is defined in [ADR 0015](0015-update-bundles.md).
 
 ## Consequences
 
 - Power loss is harmless in normal operation.
-- Logs do not survive a reboot unless a log partition is added later.
+- Logs do not survive a reboot. Only the tail of the log of the previous
+  start is saved to the data partition at a clean shutdown or reboot, in one
+  short write window (`tip-log-save.service`); a power cut cannot be covered.
 - The image build (M5) must configure the overlay, the RTC overlay and the
   settings partition.
 

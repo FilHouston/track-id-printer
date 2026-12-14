@@ -7,7 +7,8 @@ Raspberry Pi 4 Model B ([ADR 0018](../../docs/adr/0018-platform-raspberry-pi-4.m
 the DS3231 RTC module, the MOSFET breakout, a 19 mm illuminated button, a USB-C panel socket
 and an RJ45 panel feed-through.
 
-**Status: not printed yet in this form.** The printer compartment, the receipt
+**Status: not verified on a reference build.** The design is complete, but
+this form of the enclosure has not been printed or built. The printer compartment, the receipt
 slot, the button hole, the USB-C cut-out and the lid fit were printed and
 checked on an earlier prototype; the electronics compartment for the Pi 4 is
 new. Several
