@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Write the NetworkManager profile of the DJ network with a fixed link-local address
+Documentation=https://github.com/FilHouston/track-id-printer/blob/main/image/README.md
+DefaultDependencies=no
+# After the boot step that applies the system files of the current release, so
+# that a newer script is used; before NetworkManager reads its profiles.
+After=local-fs.target tip-system-files.service
+Before=NetworkManager.service network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+# Nothing requires this unit: if it fails, the profile of the image (DHCP only,
+# no fixed address) stays. The root file system is a RAM overlay, so /etc is
+# writable at boot and the file is new at every boot.
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/track-id-printer/ethernet-profile
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/etc/NetworkManager/system-connections
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=NetworkManager.service

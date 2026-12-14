@@ -317,6 +317,12 @@ def test_every_other_unit_starts_after_sysinit_and_does_not_depend_on_the_step()
         if path.name == "tip-system-files.service":
             continue
         unit = _unit(path)
+        if path.name == "tip-ethernet-profile.service":
+            # Early on purpose (before NetworkManager's profiles are read) and ordered after
+            # the step only, so that it uses the release's script; it does not require it.
+            assert unit["After"] == ["local-fs.target", "tip-system-files.service"]
+            assert not {"Requires", "Requisite", "BindsTo"} & unit.keys()
+            continue
         # Default dependencies order a unit after sysinit.target, and so after the step.
         assert unit.get("DefaultDependencies", ["yes"]) != ["no"], path.name
         assert "sysinit.target" not in unit.get("Before", []), path.name
@@ -391,6 +397,7 @@ def test_a_bundle_carries_exactly_the_allow_listed_files_of_the_assembled_image(
         "/etc/systemd/system/tip-action@.service": 0o644,
         "/etc/systemd/system/tip-action@data-ro.service.d/10-data-mount.conf": 0o644,
         "/etc/systemd/system/tip-bluetooth-on.service": 0o644,
+        "/etc/systemd/system/tip-ethernet-profile.service": 0o644,
         "/etc/systemd/system/tip-log-save.service": 0o644,
         "/etc/systemd/system/tip-rtc-load.service": 0o644,
         "/etc/systemd/system/tip-wifi-off.service": 0o644,
@@ -398,6 +405,7 @@ def test_a_bundle_carries_exactly_the_allow_listed_files_of_the_assembled_image(
         "/etc/track-id-printer/firewall.nft": 0o644,
         "/usr/local/lib/track-id-printer/bin/hwclock": 0o755,
         "/usr/local/lib/track-id-printer/bin/iw": 0o755,
+        "/usr/local/lib/track-id-printer/ethernet-profile": 0o755,
         "/usr/local/lib/track-id-printer/privileged-action": 0o755,
         "/usr/local/lib/track-id-printer/save-previous-log": 0o755,
     }

@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # The DJ network (invariant 6): DHCP client with a link-local address, no
-# static address, no server. NetworkManager refuses keyfiles that are not
-# owned by root with mode 0600; the image build sets that.
+# server. This is the fallback profile: tip-ethernet-profile.service rewrites
+# the file at every boot with a fixed link-local address (address1) derived from
+# the board's serial number; this copy stays if that fails, and then the device
+# has DHCP only. A test keeps both equal except for the address line.
+# NetworkManager refuses keyfiles that are not owned by root with mode 0600; the
+# image build sets that.
 #
-# ipv4.link-local=3 is "enabled": a 169.254.0.0/16 address is obtained in
-# addition to a DHCP lease (NetworkManager 1.42, Raspberry Pi OS Bookworm). It
-# is a parallel address, not a strict fallback after a timeout; see
-# image/README.md ("Ethernet and link-local").
+# See image/README.md ("Ethernet and link-local").
 
 [connection]
 id=tip-ethernet
@@ -16,6 +17,8 @@ uuid=3f3c23ea-f07a-41fc-b272-39be75f334ba
 type=ethernet
 interface-name=eth0
 autoconnect=true
+# Retry forever if an activation fails.
+autoconnect-retries=0
 # No mDNS or LLMNR on the DJ network.
 mdns=0
 llmnr=0
@@ -24,8 +27,12 @@ llmnr=0
 
 [ipv4]
 method=auto
-link-local=3
-# Keep the connection up if DHCP is slow or absent; the link-local address is enough.
+# Disabled: the generated profile has a fixed link-local address instead of the
+# random one.
+link-local=1
+# Infinite (2147483647): the activation never fails for lack of a DHCP server,
+# and a lease is taken whenever a server answers.
+dhcp-timeout=2147483647
 may-fail=true
 dhcp-send-hostname=false
 

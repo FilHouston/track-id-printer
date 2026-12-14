@@ -24,6 +24,7 @@ chmod 755 "${ROOTFS_DIR}/usr/local/lib/track-id-printer/privileged-action" \
 	"${ROOTFS_DIR}/usr/local/lib/track-id-printer/boot-guard.py" \
 	"${ROOTFS_DIR}/usr/local/lib/track-id-printer/system-files.py" \
 	"${ROOTFS_DIR}/usr/local/lib/track-id-printer/save-previous-log" \
+	"${ROOTFS_DIR}/usr/local/lib/track-id-printer/ethernet-profile" \
 	"${ROOTFS_DIR}/usr/local/lib/track-id-printer/bin/hwclock" \
 	"${ROOTFS_DIR}/usr/local/lib/track-id-printer/bin/iw"
 

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On a DJ network without a DHCP server, Ethernet never got an address: the
+  DHCP attempt timed out after 45 seconds, NetworkManager tore the connection
+  down and the link-local address never stayed. The device now has a fixed
+  link-local address (169.254.x.y/16, derived from the board's serial number,
+  written at every boot by `tip-ethernet-profile.service`), the DHCP attempt
+  never times out and a lease is taken whenever a server answers. Needs a new
+  SD card image or an update bundle; the fixed address is untested on a real
+  switch (M5).
+
 ### Added
 
 - The log of the previous start survives a reboot: at shutdown and reboot

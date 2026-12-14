@@ -1,0 +1,115 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Write the NetworkManager profile of the DJ network with a fixed link-local
+# address of this device. Run by tip-ethernet-profile.service at every boot,
+# before NetworkManager starts (the root file system is a RAM overlay, so the
+# file is new at every boot).
+#
+# The address is 169.254.A.B/16. A and B come from the SHA-256 of an identity
+# string (the board's serial number, else the machine id, else the MAC address
+# of eth0, else a fixed string): the first two bytes, each mapped to 1..254, so
+# the address is never in 169.254.0.0/24 or 169.254.255.0/24 (reserved by
+# RFC 3927) and is the same at every boot. Two devices can still collide
+# (1 in 64516); NetworkManager's address conflict detection reports that.
+#
+# The other settings are those of the fallback profile in the image
+# (image/files/etc/NetworkManager/system-connections/tip-ethernet.nmconnection);
+# a test keeps both equal except for the address line.
+#
+# Test overrides (environment): TIP_SERIAL_FILE, TIP_MACHINE_ID_FILE,
+# TIP_MAC_FILE and TIP_PROFILE_PATH.
+#
+# Prints one line: the address and the kind of identity it was derived from.
+
+set -eu
+export LC_ALL=C
+
+SERIAL_FILE="${TIP_SERIAL_FILE:-/sys/firmware/devicetree/base/serial-number}"
+MACHINE_ID_FILE="${TIP_MACHINE_ID_FILE:-/etc/machine-id}"
+MAC_FILE="${TIP_MAC_FILE:-/sys/class/net/eth0/address}"
+PROFILE="${TIP_PROFILE_PATH:-/etc/NetworkManager/system-connections/tip-ethernet.nmconnection}"
+FIXED_IDENTITY="track-id-printer-fixed-identity"
+
+# Contents of a file without NUL bytes and without trailing newlines; empty if
+# the file is missing or unreadable.
+read_identity() {
+	[ -r "$1" ] || return 0
+	tr -d '\000' < "$1" 2> /dev/null || true
+}
+
+kind=serial
+identity="$(read_identity "${SERIAL_FILE}")"
+if [ -z "${identity}" ]; then
+	kind=machine-id
+	identity="$(read_identity "${MACHINE_ID_FILE}")"
+fi
+if [ -z "${identity}" ]; then
+	kind=mac
+	identity="$(read_identity "${MAC_FILE}")"
+fi
+if [ -z "${identity}" ]; then
+	kind=fixed
+	identity="${FIXED_IDENTITY}"
+	echo "ethernet-profile: no serial number, machine id or MAC address; using a fixed address" >&2
+fi
+
+digest="$(printf '%s' "${identity}" | sha256sum | cut -c1-4)"
+first="${digest%??}"
+second="${digest#??}"
+octet_a=$((1 + 0x${first} % 254))
+octet_b=$((1 + 0x${second} % 254))
+address="169.254.${octet_a}.${octet_b}/16"
+
+umask 077
+directory="$(dirname "${PROFILE}")"
+mkdir -p "${directory}"
+temporary="$(mktemp "${directory}/.tip-ethernet.XXXXXX")"
+trap 'rm -f "${temporary}"' EXIT
+
+cat > "${temporary}" << EOF2
+# SPDX-FileCopyrightText: 2026 Fil Houston
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Written at every boot by ethernet-profile (tip-ethernet-profile.service); do
+# not edit. Same settings as the fallback profile in the image, plus a fixed
+# link-local address derived from this device's identity (${kind}).
+
+[connection]
+id=tip-ethernet
+uuid=3f3c23ea-f07a-41fc-b272-39be75f334ba
+type=ethernet
+interface-name=eth0
+autoconnect=true
+# Retry forever if an activation fails.
+autoconnect-retries=0
+# No mDNS or LLMNR on the DJ network.
+mdns=0
+llmnr=0
+
+[ethernet]
+
+[ipv4]
+# For method auto, static addresses are added to the automatic configuration:
+# the fixed address stays when a DHCP lease arrives.
+method=auto
+address1=${address}
+# Disabled: the fixed address replaces the random link-local address, so the
+# device has one predictable link-local source address.
+link-local=1
+# Infinite (2147483647): the activation never fails for lack of a DHCP server,
+# and a lease is taken whenever a server answers.
+dhcp-timeout=2147483647
+may-fail=true
+dhcp-send-hostname=false
+
+[ipv6]
+method=disabled
+EOF2
+
+chmod 600 "${temporary}"
+mv -f "${temporary}" "${PROFILE}"
+trap - EXIT
+
+echo "${address} (${kind})"
