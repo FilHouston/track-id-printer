@@ -46,6 +46,8 @@ jobs:
         run: |
           shellcheck --shell=sh \
             image/files/usr/local/lib/track-id-printer/privileged-action \
+            image/files/usr/local/lib/track-id-printer/save-previous-log \
+            image/files/usr/local/lib/track-id-printer/ethernet-profile \
             image/files/usr/local/lib/track-id-printer/bin/hwclock \
             image/files/usr/local/lib/track-id-printer/bin/iw
       - name: shellcheck (bash scripts)
