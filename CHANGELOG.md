@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- If the first-time setup cannot be saved, the error page shows the reason
+  and the service logs it. Before the first save nobody can log in to the
+  status page, so this is the only place to see it on the device.
+
 ## [0.1.4] - 2026-12-14
 
 ### Fixed
