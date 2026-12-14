@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
 ### Added
 
 - The status page warns when the clock is not set: the time could not be
@@ -145,5 +147,6 @@ hardware.
   without loading the Pi's USB ports (ADR 0021). Wiring, bill of materials,
   build guide and enclosure notes updated.
 
-[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/FilHouston/track-id-printer/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.0
