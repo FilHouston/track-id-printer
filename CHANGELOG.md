@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-14
+
 ### Added
 
 - The credentials receipt of the access point carries a QR code that phone
@@ -165,7 +167,8 @@ hardware.
   without loading the Pi's USB ports (ADR 0021). Wiring, bill of materials,
   build guide and enclosure notes updated.
 
-[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/FilHouston/track-id-printer/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/FilHouston/track-id-printer/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/FilHouston/track-id-printer/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.0
