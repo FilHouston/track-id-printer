@@ -462,7 +462,10 @@ heraus, siehe [Fehlersuche](#13-fehlersuche).
 
 1. Verbinde dein Smartphone oder deinen Laptop mit dem WLAN vom Bon: Scanne
    den QR-Code mit der Handykamera oder gib Netzwerkname und Passwort ein.
-2. Öffne `http://10.42.0.1`.
+2. Öffne `http://10.42.0.1`. Die meisten Handys und Laptops merken, dass der
+   Zugangspunkt kein Internet hat, und bieten von selbst „Im Netzwerk
+   anmelden“ an; ein Tipp darauf öffnet dieselbe Seite. Erscheint das nicht,
+   öffne die Adresse von Hand.
 3. Die Seite „First-time setup“ (Ersteinrichtung) fragt ab:
    - **Admin password** (10 bis 128 Zeichen). Es schützt die Weboberfläche.
      Wiederherstellen lässt es sich nicht: Geht es verloren, hilft nur

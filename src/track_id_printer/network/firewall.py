@@ -79,7 +79,7 @@ def nftables_ruleset(
     - ``input`` on Ethernet: only Pro DJ Link ports, DHCP replies and replies to
       the device's own requests (NFS, portmapper) via connection tracking; the
       web interface port is not open there.
-    - ``input`` on Wi-Fi: the web interface, DHCP and DNS for the access point.
+    - ``input`` on Wi-Fi: the web interface, DHCP and DNS (UDP and TCP) for the access point.
     - ``output`` on Ethernet: a broadcast to 255.255.255.255, UDP port 50000,
       with the length of one of the announcer's packets is accepted. Then every
       packet to UDP destination ports 50000-50002 (Pro DJ Link), 123 (NTP) or
@@ -119,6 +119,7 @@ table inet track_id_printer {{
         iifname "{eth}" udp dport {{ {pdl} }} accept
         iifname "{eth}" udp sport 67 udp dport 68 accept
         iifname "{wifi}" tcp dport {web_port} accept
+        iifname "{wifi}" tcp dport 53 accept
         iifname "{wifi}" udp dport {{ 53, 67 }} accept
     }}
 
