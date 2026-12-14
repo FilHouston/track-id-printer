@@ -42,8 +42,12 @@ def test_unit_saves_at_shutdown_only() -> None:
 
 
 def test_unit_stops_while_journal_and_data_are_available() -> None:
+    # Stop order is the reverse of start order: ExecStop runs before the journal
+    # and the file systems stop, and after the service has stopped.
     after = set(_values("After")[0].split())
-    assert {"systemd-journald.service", "local-fs.target", "track-id-printer.service"} <= after
+    assert {"systemd-journald.service", "local-fs.target"} <= after
+    assert "track-id-printer.service" not in after
+    assert _values("Before") == ["track-id-printer.service"]
     assert _values("RequiresMountsFor") == ["/data"]
 
 

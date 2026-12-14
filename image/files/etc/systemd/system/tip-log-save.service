@@ -4,10 +4,12 @@
 [Unit]
 Description=Keep the log of this start on the data partition at shutdown
 Documentation=https://github.com/FilHouston/track-id-printer/blob/main/image/README.md
-# Units are stopped in the reverse order of starting: ordered after the journal,
-# the file systems and the service, this unit's ExecStop runs while all of them
-# are still there, and after the service has written its last messages.
-After=systemd-journald.service local-fs.target track-id-printer.service tip-action@data-ro.service
+# Units are stopped in the reverse order of starting. Ordered after the journal
+# and the file systems, this unit's ExecStop runs while they are still there;
+# ordered before the service, it runs after the service has stopped and
+# written its last messages.
+After=systemd-journald.service local-fs.target
+Before=track-id-printer.service
 RequiresMountsFor=/data
 
 [Service]
