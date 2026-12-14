@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The manifest of an update bundle (ADR 0015) with strict parsing.
+"""The manifest of an update bundle (ADR 0015, ADR 0022) with strict parsing.
 
 The manifest is UTF-8 JSON and the signature covers its exact bytes.
 :func:`parse_manifest` accepts nothing but the documented shape: no unknown
-keys, no duplicate keys, no wrong types, no unsafe file names.
+keys, no duplicate keys, no wrong types, no unsafe file names. Format 1 lists
+wheels only; format 2 adds ``system``, the system files of the image, checked
+against the allow-list of :mod:`track_id_printer.update.system_files`.
 
 Versions use a deliberately small subset of PEP 440, in canonical form only:
 ``N(.N)*`` with optional ``aN``/``bN``/``rcN``, ``.postN`` and ``.devN``. No
@@ -20,8 +22,17 @@ import re
 from dataclasses import dataclass
 from typing import Any, Final
 
+from track_id_printer.update.system_files import (
+    SystemFile,
+    SystemFilesError,
+    parse_system_entries,
+)
+
 FORMAT_VERSION: Final = 1
-"""The only bundle format version this code understands."""
+"""Bundle format without system files (wheels only)."""
+SYSTEM_FORMAT_VERSION: Final = 2
+"""Bundle format with system files of the image (ADR 0022)."""
+SUPPORTED_FORMATS: Final = (FORMAT_VERSION, SYSTEM_FORMAT_VERSION)
 
 MAX_MANIFEST_BYTES: Final = 64 * 1024
 MAX_FILES: Final = 64
@@ -162,10 +173,12 @@ class Manifest:
     key_id: str
     files: tuple[FileEntry, ...]
     min_version: Version
+    system: tuple[SystemFile, ...] = ()
+    """System files of the image (format 2 only, ADR 0022)."""
 
     def to_json(self) -> bytes:
         """Serialise deterministically; the result is what gets signed."""
-        document = {
+        document: dict[str, object] = {
             "format": self.format,
             "name": self.name,
             "version": self.version.text,
@@ -180,6 +193,8 @@ class Manifest:
             ],
             "min_version": self.min_version.text,
         }
+        if self.format >= SYSTEM_FORMAT_VERSION:
+            document["system"] = [item.to_json() for item in self.system]
         return (json.dumps(document, indent=2, ensure_ascii=True) + "\n").encode("ascii")
 
 
@@ -266,14 +281,15 @@ def parse_manifest(data: bytes) -> Manifest:
         raise ManifestError(f"manifest is not valid UTF-8 JSON: {error}") from error
     except json.JSONDecodeError as error:
         raise ManifestError(f"manifest is not valid JSON: {error}") from error
-    top = _object(
-        parsed,
-        "manifest",
-        frozenset({"format", "name", "version", "target", "key_id", "files", "min_version"}),
-    )
-    format_version = _integer(top["format"], "format", minimum=0, maximum=1 << 31)
-    if format_version != FORMAT_VERSION:
+    if not isinstance(parsed, dict):
+        raise ManifestError("manifest must be an object")
+    format_version = _integer(parsed.get("format"), "format", minimum=0, maximum=1 << 31)
+    if format_version not in SUPPORTED_FORMATS:
         raise ManifestError(f"unsupported bundle format {format_version}")
+    keys = {"format", "name", "version", "target", "key_id", "files", "min_version"}
+    if format_version >= SYSTEM_FORMAT_VERSION:
+        keys.add("system")
+    top = _object(parsed, "manifest", frozenset(keys))
     target_data = _object(
         top["target"], "target", frozenset({"python_tag", "platform_tag", "image_api"})
     )
@@ -290,6 +306,10 @@ def parse_manifest(data: bytes) -> Manifest:
     files = tuple(_file_entry(item, index) for index, item in enumerate(raw_files))
     if len({item.path for item in files}) != len(files):
         raise ManifestError("files contains a path twice")
+    try:
+        system = parse_system_entries(top["system"]) if "system" in top else ()
+    except SystemFilesError as error:
+        raise ManifestError(str(error)) from error
     return Manifest(
         format=format_version,
         name=_string(top["name"], "name", _NAME),
@@ -298,4 +318,5 @@ def parse_manifest(data: bytes) -> Manifest:
         key_id=_string(top["key_id"], "key_id", _KEY_ID),
         files=files,
         min_version=Version.parse(top["min_version"]),
+        system=system,
     )

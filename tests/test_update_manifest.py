@@ -16,9 +16,10 @@ from track_id_printer.update.manifest import (
     Version,
     parse_manifest,
 )
-from update_builders import manifest_document
+from update_builders import manifest_document, system_entry
 
 FILES = {"payload/app-1.0-py3-none-any.whl": b"wheel bytes"}
+UNIT = "/etc/systemd/system/track-id-printer.service"
 
 
 def _document(**changes: object) -> bytes:
@@ -47,7 +48,9 @@ def _mutate(path: list[str | int], value: object) -> bytes:
 @pytest.mark.parametrize(
     ("data", "message"),
     [
-        (_mutate(["format"], 2), "unsupported bundle format"),
+        (_mutate(["format"], 3), "unsupported bundle format"),
+        (_mutate(["format"], 2), "missing system"),
+        (_mutate(["system"], []), "unknown system"),
         (_mutate(["format"], True), "must be an integer"),
         (_mutate(["format"], "1"), "must be an integer"),
         (_mutate(["name"], "Track ID"), "name is invalid"),
@@ -123,3 +126,64 @@ def test_trailing_zeros_do_not_matter() -> None:
     assert Version.parse("1.0") == Version.parse("1.0.0")
     assert hash(Version.parse("1.0")) == hash(Version.parse("1.0.0"))
     assert Version.parse("1.0") <= Version.parse("1.0.0") <= Version.parse("1")
+
+
+# --- Format 2: system files (ADR 0022) -----------------------------------------------------------
+
+
+def _system_document(*entries: dict[str, object]) -> dict[str, object]:
+    return {**manifest_document(FILES), "format": 2, "system": list(entries)}
+
+
+def test_format_2_with_system_files_round_trips() -> None:
+    document = _system_document(
+        system_entry(UNIT, b"[Unit]\n"),
+        system_entry("/usr/local/lib/track-id-printer/privileged-action", b"#!/bin/sh\n", "0755"),
+    )
+    manifest = parse_manifest(json.dumps(document).encode())
+    assert manifest.format == 2
+    assert [item.path for item in manifest.system] == [
+        UNIT,
+        "/usr/local/lib/track-id-printer/privileged-action",
+    ]
+    assert manifest.system[1].mode == 0o755
+    assert manifest.system[0].member == "system/etc/systemd/system/track-id-printer.service"
+    assert parse_manifest(manifest.to_json()) == manifest
+
+
+def test_format_2_may_carry_no_system_files() -> None:
+    assert parse_manifest(json.dumps(_system_document()).encode()).system == ()
+
+
+def test_format_1_serialises_without_a_system_key() -> None:
+    manifest = parse_manifest(_document())
+    assert b"system" not in manifest.to_json()
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        (system_entry("/etc/shadow", b"x"), "not an allowed system file"),
+        (system_entry("/etc/systemd/system/../../shadow", b"x"), "not an allowed"),
+        (system_entry("etc/nftables.conf", b"x"), "not an allowed"),
+        (system_entry("/etc/systemd/system/tip-boot-guard.service", b"x"), "not an allowed"),
+        (system_entry("/usr/local/lib/track-id-printer/boot-guard.py", b"x", "0755"), "allowed"),
+        (system_entry(UNIT, b"x", "0755"), "must have mode 0644"),
+        (system_entry(UNIT, b"x", "0600"), "mode must be"),
+        (system_entry(UNIT, b"x", "420"), "mode must be"),
+        ({**system_entry(UNIT, b"x"), "mode": 420}, "mode must be"),
+        ({**system_entry(UNIT, b"x"), "size": True}, "size must be an integer"),
+        ({**system_entry(UNIT, b"x"), "size": 10**9}, "invalid size"),
+        ({**system_entry(UNIT, b"x"), "sha256": "x"}, "invalid sha256"),
+        ({**system_entry(UNIT, b"x"), "owner": "root"}, "exactly path"),
+    ],
+)
+def test_invalid_system_entries_are_rejected(entry: dict[str, object], message: str) -> None:
+    with pytest.raises(ManifestError, match=message):
+        parse_manifest(json.dumps(_system_document(entry)).encode())
+
+
+def test_duplicate_system_paths_are_rejected() -> None:
+    entry = system_entry(UNIT, b"x")
+    with pytest.raises(ManifestError, match="twice"):
+        parse_manifest(json.dumps(_system_document(entry, entry)).encode())

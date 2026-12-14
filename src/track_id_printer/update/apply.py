@@ -8,7 +8,9 @@ Everything happens below an injectable ``root`` (default ``/data``):
 1. Stage and check: signature, manifest, target, version, ``min_version``,
    free space, payload hashes. Nothing outside ``staging/`` changes.
 2. Install into ``releases/<version>``: virtual environment, wheels, self-check,
-   ``manifest.json``, a full sync, ``COMPLETE`` last. The environment is created with
+   ``manifest.json`` with ``manifest.sig`` and, for a bundle of format 2, the
+   system files below ``system/`` (applied at boot by the image, ADR 0022), a
+   full sync, ``COMPLETE`` last. The environment is created with
    ``--system-site-packages``: ``gpiozero`` and ``lgpio`` come from the Raspberry Pi
    OS packages and are not part of a bundle (ADR 0015, implementation notes).
 3. Switch: ``previous``, then the state ``trial``, then ``current`` (one atomic
@@ -59,6 +61,7 @@ from track_id_printer.update.state import (
     switch_link,
     write_state,
 )
+from track_id_printer.update.system_files import MANIFEST_FILE, SIGNATURE_FILE, SYSTEM_DIR
 
 STAGING_DIR: Final = "staging"
 SELF_CHECK_ARGS: Final = ("-m", "track_id_printer", "--self-check")
@@ -99,8 +102,9 @@ class ApplyResult:
 
 
 def required_free_bytes(manifest: Manifest) -> int:
-    """Space needed for the staged wheels, the installed environment and temporary files."""
-    return sum(item.size for item in manifest.files) * FREE_SPACE_FACTOR + FREE_SPACE_MARGIN
+    """Space needed for the staged files, the installed environment and temporary files."""
+    sizes = [item.size for item in manifest.files] + [item.size for item in manifest.system]
+    return sum(sizes) * FREE_SPACE_FACTOR + FREE_SPACE_MARGIN
 
 
 def check_manifest(
@@ -204,7 +208,9 @@ def _check_bundle(
             reader.read_payload(manifest, staging)
     except (BundleError, ManifestError, OSError) as error:
         raise UpdateRejected(str(error)) from error
-    (staging / "manifest.json").write_bytes(manifest_bytes)
+    (staging / MANIFEST_FILE).write_bytes(manifest_bytes)
+    # The image verifies the system files again at every boot (ADR 0022).
+    (staging / SIGNATURE_FILE).write_bytes(signature)
     return manifest, key_id
 
 
@@ -256,7 +262,12 @@ def _install(
             SELF_CHECK_TIMEOUT_S,
             "self-check",
         )
-        shutil.copyfile(staging / "manifest.json", target_dir / "manifest.json")
+        shutil.copyfile(staging / MANIFEST_FILE, target_dir / MANIFEST_FILE)
+        shutil.copyfile(staging / SIGNATURE_FILE, target_dir / SIGNATURE_FILE)
+        if manifest.system:
+            shutil.copytree(
+                staging / SYSTEM_DIR, target_dir / SYSTEM_DIR, copy_function=shutil.copyfile
+            )
         sync()  # the environment must be on disk before COMPLETE is
         atomic_write(target_dir / COMPLETE_MARKER, f"{version}\n".encode("ascii"))
         fsync_directory(target_dir)

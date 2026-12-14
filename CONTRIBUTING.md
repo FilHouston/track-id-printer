@@ -139,7 +139,11 @@ A release is published only after its image has run on a device:
    image and the unsigned update bundle; drafts are not visible to the public.
 3. Sign the bundle offline: `scripts/sign-release.sh v<version>`.
 4. Flash the image, check the first-time setup, printing and an update from
-   the previous release on a device.
+   the previous release on a device. The bundle carries the image's
+   allow-listed system files (ADR 0022); if the release changes any of them,
+   check after the update that `journalctl -u tip-system-files` lists them and
+   that the changed behaviour is there, because the trial boot only rolls back
+   what keeps the application from reporting healthy.
 5. Replace the draft's placeholder text with complete release notes (what is
    new, what changed, what was fixed, known limitations, how to flash or
    update) instead of a pointer to the changelog, then publish the draft. If

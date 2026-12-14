@@ -550,6 +550,13 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
   Nach dem Hochladen startet das Gerät neu und testet die neue
   Version; läuft sie nicht fehlerfrei an, kehrt es automatisch zur vorherigen
   zurück ([ADR 0015](adr/0015-update-bundles.md)).
+  Das Bundle enthält auch die Systemdateien des Geräts (Service-Units, die
+  polkit-Regel, Netzwerk- und Firewall-Konfiguration, die privilegierten
+  Aktionen); das Gerät installiert sie bei jedem Start aus der laufenden
+  Version, die Rückkehr zur vorherigen Version stellt also auch deren Dateien
+  wieder her ([ADR 0022](adr/0022-system-files-in-update-bundles.md)). Ein
+  Gerät mit Version 0.1.7 oder älter musst du einmal mit einem neueren Image
+  flashen, bevor es solche Bundles annimmt.
 - **Betriebssystem:** wird durch Flashen eines neuen Images aktualisiert. Exportiere vorher die
   Einstellungen und importiere sie danach.
 

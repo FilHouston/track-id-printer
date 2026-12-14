@@ -65,6 +65,16 @@ def manifest_document(
     return document
 
 
+def system_entry(path: str, data: bytes, mode: str = "0644") -> dict[str, object]:
+    """Return a manifest entry of the ``system`` list (format 2) for ``data``."""
+    return {
+        "path": path,
+        "size": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "mode": mode,
+    }
+
+
 def raw_archive(
     members: Sequence[tuple[str, bytes]],
     *,
@@ -135,8 +145,9 @@ def signed_bundle(
     target: Target = TARGET,
     min_version: str = "0",
     name: str = "track-id-printer",
+    system_root: Path | None = None,
 ) -> Path:
-    """Build and sign a bundle containing one tiny wheel."""
+    """Build and sign a bundle containing one tiny wheel (and the system files of a tree)."""
     wheels = directory / f"wheels-{version}"
     wheels.mkdir(parents=True, exist_ok=True)
     out = directory / f"track-id-printer-{version}.tipbundle"
@@ -148,6 +159,7 @@ def signed_bundle(
         out,
         name=name,
         min_version=min_version,
+        system_root=system_root,
     )
     sign_bundle(out, private_key)
     return out

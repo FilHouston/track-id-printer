@@ -1,6 +1,7 @@
 # 0015: Software updates as signed bundles applied atomically
 
-- Status: accepted
+- Status: accepted, amended by [0022](0022-system-files-in-update-bundles.md)
+  (system files of the image in bundles)
 - Date: 2026-12-04
 
 ## Context
@@ -22,7 +23,10 @@ At the same time:
 
 Scope: this ADR covers the application and its Python dependencies. The
 operating system, kernel, boot configuration and partition layout are part of
-the image and are changed by re-flashing it (out of scope here).
+the image and are changed by re-flashing it (out of scope here). [ADR 0022](0022-system-files-in-update-bundles.md) adds
+an allow-listed set of the image's system files (units, polkit rule,
+NetworkManager and firewall configuration, privileged actions) to the bundle
+(format 2).
 
 ## Decision
 
@@ -186,7 +190,8 @@ raises `min_version` in the manifest.
   included every time.
 - A broken bundle cannot brick the device: guard and image are outside what a
   bundle can change. A bug in the guard itself needs a new image, so it stays
-  small and has its own tests.
+  small and has its own tests. (ADR 0022 lets a bundle replace allow-listed
+  system files of the image, never the guard; its limits are listed there.)
 - Without Wi-Fi there is no way to confirm a USB update. A button gesture for
   that case is possible later and needs its own decision.
 - Rollback restores the application, not the settings; settings written by a

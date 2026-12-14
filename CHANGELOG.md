@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Update bundles carry the image's own system files (format 2, ADR 0022): the
+  service's units and drop-ins, the polkit rule, the NetworkManager and
+  firewall configuration, the privileged-action script and its wrappers, from
+  a fixed allow-list. The new boot step `tip-system-files.service` verifies the
+  signed manifest of the current release again at every boot and installs its
+  files into the RAM overlay before the firewall, polkit, NetworkManager and
+  the service start, so fixes to these files no longer need a new SD card
+  image and a rollback restores the previous release's files. The boot guard,
+  the boot step and the update keys stay in the image. Devices with 0.1.7 or
+  older need one flash of a newer image before they accept these bundles.
+
 ## [0.1.7] - 2026-12-14
 
 First release. Versions 0.1.0 to 0.1.6 were withdrawn before publication
