@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import logging
-
 from dataclasses import replace
 
 from flask import Blueprint, Response, redirect, render_template, request, session, url_for
