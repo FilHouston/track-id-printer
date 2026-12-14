@@ -415,3 +415,20 @@ def test_first_run_falls_back_to_a_text_field_without_time_zones(
     html = env.client.get("/first-run").get_data(as_text=True)
     assert '<input id="time_zone" name="time_zone"' in html
     assert "<select" not in html
+
+
+def test_first_run_shows_and_logs_why_saving_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Before the first save nobody can log in, so the reason must be on the page.
+    env = make_env(tmp_path, configured=False)
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise OSError(30, "Read-only file system", "/data/settings/settings.json")
+
+    monkeypatch.setattr(env.store, "save", fail)
+    response = env.post("/first-run", FIRST_RUN_FORM, token_from="/first-run")
+    assert response.status_code == 500
+    html = response.get_data(as_text=True)
+    assert "The settings could not be saved: [Errno 30] Read-only file system" in html
+    assert "first-time setup could not be saved" in caplog.text

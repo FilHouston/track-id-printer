@@ -529,7 +529,8 @@ Details: [README – Safety promise](../README.md#safety-promise).
 - **Software update:** download `track-id-printer-<version>.tipbundle` from
   the [release](https://github.com/FilHouston/track-id-printer/releases) and
   upload it on the System page (the device has no internet access and never
-  updates itself). With a self-built image and your own key, build a bundle
+  updates itself). Before the first-time setup the same upload is offered on
+  the setup page, so a new device can be brought to the latest version first. With a self-built image and your own key, build a bundle
   instead (`track-id-printer-bundle build`, then `sign` with your private
   key).
   The update is refused while players were seen on the DJ network within the

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A software update can be installed from the first-time setup page, before
+  an admin password exists. Only signed bundles are accepted, as before, and
+  the web interface is only reachable over the device's own Wi-Fi.
+
+### Changed
+
+- If the first-time setup cannot be saved, the error page shows the reason
+  and the service logs it. Before the first save nobody can log in to the
+  status page, so this is the only place to see it on the device.
+
 ## [0.1.4] - 2026-12-14
 
 ### Fixed
