@@ -25,10 +25,13 @@ from track_id_printer.update.system_files import (
     allowed_mode,
     collect_system_files,
     install_files,
+    is_at_least,
     load_release_files,
     main,
     openssl_verifier,
+    version_key,
 )
+from update_builders import within
 
 UNIT = "/etc/systemd/system/track-id-printer.service"
 ACTION = "/usr/local/lib/track-id-printer/privileged-action"
@@ -463,3 +466,38 @@ def test_limits_mirrored_for_the_boot_step_agree_with_the_bundle_code() -> None:
     assert system_files.OPENSSL_TIMEOUT_S == bundle.OPENSSL_TIMEOUT_S
     assert system_files.MANIFEST_FILE == bundle.MANIFEST_MEMBER
     assert system_files.SIGNATURE_FILE == bundle.SIGNATURE_MEMBER
+
+
+@pytest.mark.parametrize("name", ["manifest.json", "manifest.sig", "system" + UNIT])
+def test_a_fifo_in_a_release_is_refused_without_blocking(tmp_path: Path, name: str) -> None:
+    release = _release(tmp_path, FILES)
+    (release / name).unlink()
+    os.mkfifo(release / name)
+    with within(), pytest.raises(SystemFilesError, match="not a regular file"):
+        load_release_files(release, "2.0", _accept)
+
+
+@pytest.mark.parametrize(
+    ("version", "floor", "expected"),
+    [
+        ("0.1.8", "0.1.8", True),
+        ("0.1.8", "0.1.7", True),
+        ("0.1.10", "0.1.9", True),
+        ("1.0", "1.0.0", True),
+        ("0.1.7", "0.1.8", False),
+        ("0.2.0rc1", "0.2.0", False),
+        ("0.2.0.post1", "0.2.0", True),
+        ("0.2.0.dev1", "0.2.0a1", False),
+        ("0.2.0", "not-a-version", False),
+        ("0.2.0+local", "0.1.0", False),
+        ("1abc", "0.1.0", False),
+    ],
+)
+def test_is_at_least_compares_like_pep_440(version: str, floor: str, expected: bool) -> None:
+    assert is_at_least(version, floor) is expected
+
+
+def test_version_key_refuses_what_is_not_a_version() -> None:
+    assert version_key(None) is None
+    assert version_key("v1.0") is None
+    assert version_key("1.0") == version_key("1")

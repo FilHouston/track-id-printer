@@ -88,6 +88,16 @@ _RULES: Final[tuple[tuple[re.Pattern[str], int], ...]] = (
 PROTECTED_UNIT_PREFIXES: Final = ("tip-boot-guard", "tip-system-files")
 """Units (and their drop-ins) of the boot guard and of the boot step itself: never replaced."""
 
+VERSION_PATTERN: Final = re.compile(
+    r"(?P<release>\d{1,9}(?:\.\d{1,9}){0,7})"
+    r"(?:(?P<pre_kind>a|b|rc)(?P<pre_number>\d{1,9}))?"
+    r"(?:\.post(?P<post>\d{1,9}))?"
+    r"(?:\.dev(?P<dev>\d{1,9}))?"
+)
+"""The subset of PEP 440 that release versions use (see ``manifest.Version``)."""
+VersionKey = tuple[tuple[int, ...], tuple[int, int], int, int]
+
+_PRE_RANK: Final = {"a": 0, "b": 1, "rc": 2}
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 _KEY_ID: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
 _MODES: Final = {"0644": FILE_MODE, "0755": EXEC_MODE}
@@ -96,6 +106,38 @@ _VERIFIED: Final = "Signature Verified Successfully"
 
 class SystemFilesError(ValueError):
     """A system file, its manifest entry or its signature violates the rules."""
+
+
+# --- Versions --------------------------------------------------------------------------------
+
+
+def version_key(text: object) -> VersionKey | None:
+    """Return a key that orders versions as PEP 440 does, or ``None`` if ``text`` is not one.
+
+    The single implementation of the version order: ``manifest.Version`` uses
+    it, and the boot step compares a release with the image's floor with it.
+    """
+    match = VERSION_PATTERN.fullmatch(text) if isinstance(text, str) else None
+    if match is None:
+        return None
+    release = tuple(int(part) for part in match["release"].split("."))
+    while len(release) > 1 and release[-1] == 0:
+        release = release[:-1]
+    if match["pre_kind"] is not None:
+        pre = (_PRE_RANK[match["pre_kind"]], int(match["pre_number"]))
+    elif match["post"] is None and match["dev"] is not None:
+        pre = (-1, 0)  # a dev release of a final sorts before its pre-releases
+    else:
+        pre = (3, 0)  # final releases sort after pre-releases
+    post = -1 if match["post"] is None else int(match["post"])
+    dev = 1 << 62 if match["dev"] is None else int(match["dev"])
+    return (release, pre, post, dev)
+
+
+def is_at_least(version: str, floor: str) -> bool:
+    """Tell whether ``version`` is ``floor`` or newer; ``False`` if either is not a version."""
+    version_order, floor_order = version_key(version), version_key(floor)
+    return version_order is not None and floor_order is not None and version_order >= floor_order
 
 
 # --- Allow-list ------------------------------------------------------------------------------
@@ -278,9 +320,14 @@ def openssl_verifier(
 
 
 def _read_file(path: Path, limit: int) -> bytes | None:
-    """Read a regular file (not through a symbolic link) of at most ``limit`` bytes."""
+    """Read a regular file (not through a symbolic link) of at most ``limit`` bytes.
+
+    ``O_NONBLOCK``: the data partition belongs to ``tip``, and opening a FIFO
+    placed there would otherwise block the boot until the unit's timeout. With
+    it the open returns at once and the type check refuses the FIFO.
+    """
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     except FileNotFoundError:
         return None
     except OSError as error:

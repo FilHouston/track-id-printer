@@ -8,10 +8,13 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import signal
 import tarfile
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
+from types import FrameType
 
 from track_id_printer.update.bundle import build_bundle, sign_bundle
 from track_id_printer.update.commands import CommandResult, CommandRunner, run_command
@@ -63,6 +66,22 @@ def manifest_document(
     }
     document.update(overrides)
     return document
+
+
+@contextmanager
+def within(seconds: int = 5) -> Iterator[None]:
+    """Fail instead of hanging if the block blocks (for example on a FIFO) longer than this."""
+
+    def expire(signum: int, frame: FrameType | None) -> None:
+        raise TimeoutError(f"blocked for more than {seconds} s")
+
+    previous = signal.signal(signal.SIGALRM, expire)
+    signal.alarm(seconds)
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
 
 
 def system_entry(path: str, data: bytes, mode: str = "0644") -> dict[str, object]:

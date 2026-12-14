@@ -12,7 +12,10 @@
 #     src/track_id_printer/network/firewall.py,
 #   - verbatim copies of src/track_id_printer/update/state.py and
 #     system_files.py under the names the boot guard and the system files step
-#     import (they import nothing from the package; ADR 0015, ADR 0022).
+#     import (they import nothing from the package; ADR 0015, ADR 0022),
+#   - the floor of the system files step: the oldest release version whose
+#     system files the image accepts (ADR 0022). TIP_SYSTEM_FILES_FLOOR sets
+#     it; the default is the version in pyproject.toml, the image's own.
 #
 # image/build.sh copies this tree into the image. The release workflow builds
 # the update bundle from the same tree (track-id-printer-bundle build
@@ -48,6 +51,21 @@ install -D -m 644 "${repo_root}/src/track_id_printer/update/state.py" \
     "${out}/usr/local/lib/track-id-printer/tip_update_state.py"
 install -D -m 644 "${repo_root}/src/track_id_printer/update/system_files.py" \
     "${out}/usr/local/lib/track-id-printer/tip_system_files.py"
+
+# Not on the allow-list: a bundle can never lower it.
+floor="${TIP_SYSTEM_FILES_FLOOR:-}"
+if [[ -z ${floor} ]]; then
+    floor="$(python3 -c 'import sys, tomllib
+print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' "${repo_root}/pyproject.toml")"
+fi
+if [[ ! ${floor} =~ ^[0-9]+(\.[0-9]+)*((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?$ ]]; then
+    echo "invalid floor version: ${floor}" >&2
+    exit 1
+fi
+mkdir -p "${out}/usr/local/share/track-id-printer"
+printf '%s\n' "${floor}" > "${out}/usr/local/share/track-id-printer/system-files-floor"
+chmod 644 "${out}/usr/local/share/track-id-printer/system-files-floor"
+echo "system files floor: ${floor}"
 
 echo "system files an update bundle carries from this tree:"
 python3 -P "${repo_root}/src/track_id_printer/update/system_files.py" list "${out}"

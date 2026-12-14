@@ -23,6 +23,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -202,7 +203,12 @@ def is_complete(root: Path, version: str) -> bool:
 def read_state(root: Path) -> UpdateState:
     """Read the state file; a missing or unreadable file means ``confirmed``, no versions."""
     try:
-        with (root / STATE_FILE).open("rb") as handle:
+        # Non-blocking, so that a FIFO in place of the file cannot stall the
+        # boot; anything but a regular file counts as unreadable.
+        fd = os.open(root / STATE_FILE, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(fd, "rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                return UpdateState()
             raw = handle.read(_MAX_STATE_BYTES + 1)
         if len(raw) > _MAX_STATE_BYTES:
             return UpdateState()

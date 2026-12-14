@@ -23,9 +23,12 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from track_id_printer.update.system_files import (
+    VERSION_PATTERN,
     SystemFile,
     SystemFilesError,
+    VersionKey,
     parse_system_entries,
+    version_key,
 )
 
 FORMAT_VERSION: Final = 1
@@ -41,12 +44,9 @@ MAX_FILE_BYTES: Final = 100 * 1024 * 1024
 
 PAYLOAD_PREFIX: Final = "payload/"
 
-_VERSION: Final = re.compile(
-    r"(?P<release>\d{1,9}(?:\.\d{1,9}){0,7})"
-    r"(?:(?P<pre_kind>a|b|rc)(?P<pre_number>\d{1,9}))?"
-    r"(?:\.post(?P<post>\d{1,9}))?"
-    r"(?:\.dev(?P<dev>\d{1,9}))?"
-)
+# The pattern and the order live in the standard-library module that the boot
+# step on the image vendors, so both sides compare versions the same way.
+_VERSION: Final = VERSION_PATTERN
 _NAME: Final = re.compile(r"[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?")
 _TAG: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.]{0,63}")
 _KEY_ID: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
@@ -87,20 +87,12 @@ class Version:
             dev=None if match["dev"] is None else int(match["dev"]),
         )
 
-    def sort_key(self) -> tuple[tuple[int, ...], tuple[int, int], int, int]:
+    def sort_key(self) -> VersionKey:
         """Return a key that orders versions as PEP 440 does."""
-        release = self.release
-        while len(release) > 1 and release[-1] == 0:
-            release = release[:-1]
-        if self.pre is None and self.post is None and self.dev is not None:
-            pre = (-1, 0)  # a dev release of a final sorts before its pre-releases
-        elif self.pre is None:
-            pre = (3, 0)  # final releases sort after pre-releases
-        else:
-            pre = self.pre
-        post = -1 if self.post is None else self.post
-        dev = 1 << 62 if self.dev is None else self.dev
-        return (release, pre, post, dev)
+        key = version_key(self.text)
+        if key is None:  # only possible for an instance not made by parse()
+            raise ManifestError(f"not a supported version: {self.text!r}")
+        return key
 
     def __eq__(self, other: object) -> bool:
         """Equal if PEP 440 says so (``1.0`` equals ``1.0.0``)."""

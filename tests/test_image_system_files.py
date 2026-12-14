@@ -14,7 +14,9 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
 import subprocess
+import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -49,6 +51,8 @@ class Device:
         self.data = base / "data"
         self.root = base / "root"
         self.root.mkdir()
+        self.floor = base / "system-files-floor"
+        self.floor.write_text("1.0\n", encoding="ascii")
         self.commands: list[list[str]] = []
         self.command_status = 0
         for version in ("1.0", "2.0"):
@@ -89,6 +93,7 @@ class Device:
         options: dict[str, Any] = {
             "root": self.data,
             "target_root": self.root,
+            "floor_file": self.floor,
             "owner": None,
             "runner": self.run,
             "verify": lambda manifest, signature: "test",
@@ -196,6 +201,46 @@ def test_a_boot_the_guard_rolls_back_applies_the_previous_release(device: Device
     assert vendored_state.read_state(device.data).phase is vendored_state.UpdatePhase.TRIAL
 
 
+@pytest.mark.parametrize("floor", ["2.0", "1.5", "2.0.0"])
+def test_a_release_at_or_above_the_floor_gets_its_files(device: Device, floor: str) -> None:
+    device.ship("2.0", {UNIT: b"2.0\n"})
+    device.floor.write_text(f"{floor}\n", encoding="ascii")
+    assert step.run_apply(device.env()) == 0
+    assert device.installed(UNIT) == b"2.0\n"
+
+
+def test_a_release_below_the_floor_gets_no_system_files(
+    device: Device, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Code running as tip can put an old signed release on /data and point
+    # current at it; the image's floor keeps its system files out.
+    device.ship("2.0", {UNIT: b"old and vulnerable\n"})
+    device.floor.write_text("2.0.1\n", encoding="ascii")
+    assert step.run_apply(device.env()) == 0
+    assert device.installed(UNIT) is None
+    assert "older than 2.0.1" in capsys.readouterr().out
+
+
+def test_a_rollback_below_the_floor_keeps_the_image_files(device: Device) -> None:
+    device.ship("1.0", {UNIT: b"1.0\n"})
+    device.ship("2.0", {UNIT: b"2.0\n"})
+    device.floor.write_text("2.0\n", encoding="ascii")
+    _trial(device, boot_count=vendored_state.MAX_TRIAL_BOOTS)
+    step.run_apply(device.env())
+    assert device.installed(UNIT) is None
+
+
+@pytest.mark.parametrize("content", [None, b"", b"latest\n", b"\xff", b"1" * 200])
+def test_without_a_valid_floor_nothing_is_installed(device: Device, content: bytes | None) -> None:
+    device.ship("2.0", {UNIT: b"2.0\n"})
+    if content is None:
+        device.floor.unlink()
+    else:
+        device.floor.write_bytes(content)
+    assert step.run_apply(device.env()) == 0
+    assert device.installed(UNIT) is None
+
+
 def test_a_forged_release_installs_nothing(device: Device) -> None:
     device.ship("2.0", {UNIT: b"[Unit]\n", POLKIT: b"// rule\n"})
 
@@ -213,7 +258,10 @@ def test_main_reports_a_failure_with_exit_status_one(
     device.ship("2.0", {UNIT: b"[Unit]\n"})
     empty_keys = device.data.parent / "keys"
     empty_keys.mkdir()
-    args = ["apply", "--data-dir", str(device.data), "--keys-dir", str(empty_keys)]
+    args = [
+        "apply", "--data-dir", str(device.data), "--keys-dir", str(empty_keys),
+        "--floor-file", str(device.floor),
+    ]  # fmt: skip
     assert step.main(args) == 1
     assert "not applied" in capsys.readouterr().out
 
@@ -318,6 +366,7 @@ PROTECTED = [
     "/usr/local/lib/track-id-printer/tip_update_state.py",
     "/usr/local/lib/track-id-printer/tip_system_files.py",
     "/usr/local/share/track-id-printer/keys/tip-release-1.pem",
+    "/usr/local/share/track-id-printer/system-files-floor",
 ]
 
 
@@ -356,5 +405,24 @@ def test_a_bundle_carries_exactly_the_allow_listed_files_of_the_assembled_image(
     for path in PROTECTED:
         assert (out / path.lstrip("/")).is_file(), path
         assert allowed_mode(path) is None, path
+    # The floor defaults to the image's own version and never comes from a bundle.
+    project = tomllib.loads((REPOSITORY_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    floor_file = out / "usr/local/share/track-id-printer/system-files-floor"
+    assert floor_file.read_text("ascii") == project["project"]["version"] + "\n"
+    assert step.read_floor(floor_file) == project["project"]["version"]
     # The script lists what it found, for the build log.
     assert "0755 /usr/local/lib/track-id-printer/privileged-action" in result.stdout
+
+
+def test_the_floor_can_be_set_for_the_build(tmp_path: Path) -> None:
+    script = str(IMAGE_DIR / "scripts" / "assemble-rootfs.sh")
+    env = {**os.environ, "TIP_SYSTEM_FILES_FLOOR": "0.3.0rc1"}
+    subprocess.run([script, str(tmp_path / "a")], env=env, capture_output=True, check=True)  # noqa: S603
+    floor = tmp_path / "a/usr/local/share/track-id-printer/system-files-floor"
+    assert floor.read_text("ascii") == "0.3.0rc1\n"
+    env["TIP_SYSTEM_FILES_FLOOR"] = "latest"
+    result = subprocess.run(  # noqa: S603  # fixed arguments, no shell
+        [script, str(tmp_path / "b")], env=env, capture_output=True, check=False
+    )
+    assert result.returncode != 0
+    assert b"invalid floor version" in result.stderr
