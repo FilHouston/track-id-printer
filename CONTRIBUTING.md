@@ -140,8 +140,11 @@ A release is published only after its image has run on a device:
 3. Sign the bundle offline: `scripts/sign-release.sh v<version>`.
 4. Flash the image, check the first-time setup, printing and an update from
    the previous release on a device.
-5. Publish the draft. If the test fails, delete the draft and its tag, fix the
-   problem and start again with the same version.
+5. Replace the draft's placeholder text with complete release notes (what is
+   new, what changed, what was fixed, known limitations, how to flash or
+   update) instead of a pointer to the changelog, then publish the draft. If
+   the test fails, delete the draft and its tag, fix the problem and start
+   again with the same version.
 
 ## Licensing of contributions
 
