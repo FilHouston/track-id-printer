@@ -105,6 +105,7 @@ from track_id_printer.privileged import DataPartition, PrivilegedActions
 from track_id_printer.prodj.announcer import Announcer
 from track_id_printer.prodj.listener import ListenerPorts, ProDjListener
 from track_id_printer.prodj.packets import KeepAlive, Packet
+from track_id_printer.prodj.packets import PlayerStatus as PlayerStatusPacket
 from track_id_printer.selection import select_tracks
 from track_id_printer.settings import (
     LoadStatus,
@@ -712,6 +713,10 @@ class DeviceService:
         """Set by the Wi-Fi thread: the address on the client network, while connected."""
         self._devices: dict[int, tuple[PlayerStatus, float]] = {}
         self._devices_lock = threading.Lock()
+        # Last packet (keep-alive or status) per device and whether it counts as lost; for the log.
+        self._activity: dict[int, float] = {}
+        self._lost: set[int] = set()
+        self._status_seen: set[int] = set()
         self._last_dj_packet: float | None = None
         self._pending_settings: Settings | None = None
         self._settings_lock = threading.Lock()
@@ -1076,6 +1081,7 @@ class DeviceService:
         assert self._print_worker  # noqa: S101
         self._print_worker.probe_if_due(now)
         self._tick_trust(now)
+        self._log_lost_players(now)
         self._tick_wifi(now)
         self._tick_led(now)
         if (
@@ -1624,6 +1630,7 @@ class DeviceService:
         if announcer is not None and announcer.observe(packet, now):
             return  # The device's own keep-alive, looped back: not a device on the network.
         self._last_dj_packet = now
+        self._log_activity(packet, now)
         if isinstance(packet, KeepAlive):
             device = PlayerStatus(
                 device_number=packet.device_number,
@@ -1634,6 +1641,52 @@ class DeviceService:
             with self._devices_lock:
                 self._devices[packet.device_number] = (device, now)
         self._source.handle_packet(packet, now)
+
+    def _log_activity(self, packet: Packet, now: float) -> None:
+        """Log the first status of a player and a player that is back; never per packet."""
+        if isinstance(packet, KeepAlive):
+            number, address, name = packet.device_number, str(packet.ip), packet.name
+        elif isinstance(packet, PlayerStatusPacket):
+            number, address, name = packet.device_number, None, None
+        else:
+            return
+        with self._devices_lock:
+            previous = self._activity.get(number)
+            self._activity[number] = now
+            was_lost = number in self._lost
+            self._lost.discard(number)
+            first_status = (
+                isinstance(packet, PlayerStatusPacket) and number not in self._status_seen
+            )
+            if first_status:
+                self._status_seen.add(number)
+            known = self._devices.get(number)
+        if was_lost and previous is not None:
+            _LOGGER.info("device %d is back after %.0f s", number, now - previous)
+        if first_status:
+            if known is not None:
+                _LOGGER.info(
+                    "first status packet from device %d (%s, %s)",
+                    number,
+                    known[0].name,
+                    known[0].address,
+                )
+            else:
+                _LOGGER.info("first status packet from device %d (no keep-alive heard yet)", number)
+        elif previous is None and address is not None:
+            _LOGGER.info("device %d (%s) announced itself at %s", number, name, address)
+
+    def _log_lost_players(self, now: float) -> None:
+        """Log a device that has been silent for :data:`PLAYER_TIMEOUT_S`, once."""
+        with self._devices_lock:
+            lost = [
+                (number, now - seen)
+                for number, seen in sorted(self._activity.items())
+                if number not in self._lost and now - seen > PLAYER_TIMEOUT_S
+            ]
+            self._lost.update(number for number, _ in lost)
+        for number, silent in lost:
+            _LOGGER.warning("device %d lost: no keep-alive or status for %.0f s", number, silent)
 
     def dj_link_seen_within(self, seconds: float) -> bool:
         """Whether any Pro DJ Link device was heard on Ethernet within ``seconds``."""

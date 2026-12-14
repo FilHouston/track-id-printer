@@ -265,8 +265,11 @@ from — which may be in a different player than the one playing it.
 - The players export their media over NFS version 2 (ONC RPC over UDP). The
   device uses its own small user-space client with read-only procedures only.
 - The database is read in pages with a strict rate limit and paused while any
-  player reports that it is loading a track. Reads start as soon as a new medium
-  appears, so that metadata are usually ready before the first button press.
+  player reports that it is loading a track. Reads start as soon as a deck loads a track from a
+  medium that has not been read yet (not when a stick is inserted),
+  so that metadata are usually ready before the first button press. An
+  interrupted read continues at the byte offset reached if size and
+  modification time of the file are unchanged.
 - The parsed tables needed for printing (tracks, artists, and optionally
   albums) are kept in RAM, keyed by a fingerprint of the medium (size,
   modification time and a hash of the first page, excluding fields the player

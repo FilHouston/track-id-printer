@@ -38,6 +38,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are never installed. Devices with 0.1.7 or older need one flash of a newer
   image before they accept these bundles.
 
+### Changed
+
+- The status page says that track data is read when a track from a USB stick or
+  SD card is loaded on a player, not when the medium is inserted (ADR 0006
+  and the architecture document are worded the same way).
+- The log now names the players (first status packet, lost and back), each
+  track data download (start, progress in steps of 25 %, size and duration,
+  failures with the error) and the address the announcer uses or lacks.
+
+### Fixed
+
+- An interrupted `export.pdb` download continues at the byte offset reached
+  instead of starting over, if size and modification time of the file are
+  unchanged (at most two partial downloads are kept in memory).
+- The ONC RPC credentials sent to players carry the machine name
+  `track-id-printer` instead of an empty one.
+
 ## [0.1.7] - 2026-12-14
 
 First release. Versions 0.1.0 to 0.1.6 were withdrawn before publication

@@ -80,6 +80,7 @@ NFSERR_STALE: Final = 70
 FILE_HANDLE_SIZE: Final = 32
 FATTR_SIZE: Final = 68
 _FATTR_FILE_SIZE_OFFSET: Final = 20
+_FATTR_MTIME_OFFSET: Final = 52
 
 READ_CHUNK_SIZE: Final = 8192
 MAX_FILE_SIZE: Final = 64 * 1024 * 1024
@@ -158,6 +159,46 @@ def parse_file_size(attributes: bytes) -> int:
     if len(attributes) != FATTR_SIZE:
         raise XdrError(f"fattr must be {FATTR_SIZE} bytes, got {len(attributes)}")
     return int.from_bytes(attributes[_FATTR_FILE_SIZE_OFFSET : _FATTR_FILE_SIZE_OFFSET + 4], "big")
+
+
+@dataclass(frozen=True, slots=True)
+class FileIdentity:
+    """Size and modification time of a file: what makes a partial download reusable."""
+
+    size: int
+    mtime_seconds: int
+    mtime_microseconds: int
+
+
+def parse_file_identity(attributes: bytes) -> FileIdentity:
+    """Return size and modification time from a 68-byte fattr structure."""
+    size = parse_file_size(attributes)
+    seconds = int.from_bytes(attributes[_FATTR_MTIME_OFFSET : _FATTR_MTIME_OFFSET + 4], "big")
+    micros = int.from_bytes(attributes[_FATTR_MTIME_OFFSET + 4 : _FATTR_MTIME_OFFSET + 8], "big")
+    return FileIdentity(size, seconds, micros)
+
+
+class ResumeState:
+    """The bytes of one file read so far, for continuing after a failed attempt.
+
+    Kept in memory only; its size is bounded by :data:`MAX_FILE_SIZE`. The
+    bytes are used again only while the file on the player still has the same
+    :class:`FileIdentity`, otherwise the download starts over.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty state."""
+        self.identity: FileIdentity | None = None
+        self.data = bytearray()
+
+    def reset(self) -> None:
+        """Forget everything."""
+        self.identity = None
+        self.data = bytearray()
+
+    def __len__(self) -> int:
+        """Return the number of bytes already read."""
+        return len(self.data)
 
 
 # --- Pacing -------------------------------------------------------------------
@@ -342,16 +383,21 @@ class NfsClient:
             raise NfsStatusError(status, what)
         return reader
 
-    def lookup(self, directory: bytes, name: str) -> tuple[bytes, int]:
-        """Look up ``name`` in a directory; return file handle and size."""
+    def lookup_identity(self, directory: bytes, name: str) -> tuple[bytes, FileIdentity]:
+        """Look up ``name`` in a directory; return file handle, size and modification time."""
         what = f"lookup of {name!r}"
         args = pack_fixed_opaque(directory, FILE_HANDLE_SIZE) + encode_name(name)
         reader = self._nfs_call(NfsProc.LOOKUP, args, what)
         try:
             handle = reader.fixed_opaque(FILE_HANDLE_SIZE)
-            return handle, parse_file_size(reader.fixed_opaque(FATTR_SIZE))
+            return handle, parse_file_identity(reader.fixed_opaque(FATTR_SIZE))
         except XdrError as error:
             raise NfsProtocolError(f"malformed {what} reply: {error}") from error
+
+    def lookup(self, directory: bytes, name: str) -> tuple[bytes, int]:
+        """Look up ``name`` in a directory; return file handle and size."""
+        handle, identity = self.lookup_identity(directory, name)
+        return handle, identity.size
 
     def getattr_size(self, handle: bytes) -> int:
         """Return the size of the file behind ``handle``."""
@@ -389,50 +435,73 @@ class NfsClient:
             # Always follows an MNT attempt, also if it failed or was refused.
             self.unmount(export_path)
 
-    def _resolve(self, root: bytes, names: tuple[str, ...]) -> tuple[bytes, int]:
-        handle, size = root, 0
+    def _resolve(self, root: bytes, names: tuple[str, ...]) -> tuple[bytes, FileIdentity]:
+        handle, identity = root, FileIdentity(0, 0, 0)
         for name in names:
-            handle, size = self.lookup(handle, name)
-        return handle, size
+            handle, identity = self.lookup_identity(handle, name)
+        return handle, identity
 
-    def read_file(self, export_path: str, names: tuple[str, ...]) -> bytes:
+    def read_file(
+        self,
+        export_path: str,
+        names: tuple[str, ...],
+        *,
+        resume: ResumeState | None = None,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> bytes:
         """Download the file at ``names`` below an export.
 
         On a stale handle the export is unmounted and mounted again and
         reading continues at the same offset. Players invalidate handles
         regularly during long downloads, so only consecutive stale handles
         without progress are limited, to :data:`MAX_STALE_RECOVERIES`.
+
+        With ``resume`` the bytes read so far stay in that state, also if the
+        download fails. A later call with the same state continues at that
+        offset as long as size and modification time of the file are
+        unchanged; otherwise it starts over. ``progress(done, total)`` is
+        called after every read.
         """
         if not names:
             raise ValueError("names must not be empty")
-        buffer = bytearray()
-        expected_size: int | None = None
+        state = resume if resume is not None else ResumeState()
+        buffer = state.data
+        first_attempt = True
         recoveries = 0
         progress_at_last_stale = -1
         while True:
             try:
                 with self._mounted(export_path) as root:
-                    handle, size = self._resolve(root, names)
-                    if expected_size is None:
-                        if size > MAX_FILE_SIZE:
+                    handle, identity = self._resolve(root, names)
+                    if first_attempt and state.identity is not None and identity != state.identity:
+                        state.reset()  # The file changed since the last attempt: start over.
+                        buffer = state.data
+                    if state.identity is None:
+                        if identity.size > MAX_FILE_SIZE:
                             raise FileTooLargeError(
-                                f"file is {size} bytes, limit is {MAX_FILE_SIZE}"
+                                f"file is {identity.size} bytes, limit is {MAX_FILE_SIZE}"
                             )
-                        expected_size = size
-                    elif size != expected_size:
-                        raise NfsError("file size changed during download")
+                        state.identity = identity
+                    elif identity != state.identity:
+                        state.reset()
+                        raise NfsError("file changed during download")
+                    first_attempt = False
+                    expected_size = identity.size
                     while len(buffer) < expected_size:
                         count = min(READ_CHUNK_SIZE, expected_size - len(buffer))
                         data = self.read(handle, len(buffer), count)
                         if not data:
                             raise NfsProtocolError("server returned no data before end of file")
                         buffer += data
+                        if progress is not None:
+                            progress(len(buffer), expected_size)
                     return bytes(buffer)
             except StaleHandleError:
                 if len(buffer) > progress_at_last_stale:
                     recoveries = 0
                 progress_at_last_stale = len(buffer)
                 recoveries += 1
+                first_attempt = False
                 if recoveries > MAX_STALE_RECOVERIES:
                     raise
 
@@ -444,10 +513,13 @@ def fetch_export_pdb(
     pacer: Pacer | None = None,
     rpc_options: RpcOptions | None = None,
     portmapper_port: int = PORTMAPPER_PORT,
+    resume: ResumeState | None = None,
+    progress: Callable[[int, int], None] | None = None,
 ) -> bytes:
     """Download ``PIONEER/rekordbox/export.pdb`` from a player's USB or SD slot.
 
-    Blocks; run it in a worker thread. Raises :class:`NfsError` or
+    Blocks; run it in a worker thread. ``resume`` and ``progress`` are
+    described at :meth:`NfsClient.read_file`. Raises :class:`NfsError` or
     :class:`track_id_printer.library.onc_rpc.RpcError` on failure.
     """
     try:
@@ -457,4 +529,4 @@ def fetch_export_pdb(
             f"slot {slot} has no export; expected one of {sorted(MEDIA_SLOTS)}"
         ) from None
     client = NfsClient(host, pacer=pacer, rpc_options=rpc_options, portmapper_port=portmapper_port)
-    return client.read_file(export_path, EXPORT_PDB_PATH)
+    return client.read_file(export_path, EXPORT_PDB_PATH, resume=resume, progress=progress)
