@@ -37,7 +37,13 @@ Ways to resolve the ID:
 - Tracks played from a laptop (link export), CDs and unanalysed files have no
   `export.pdb` entry and cannot be printed.
 - Large exports take time to read under the rate limit. Reading starts as
-  soon as a medium appears, not on button press.
+  soon as a deck loads a track from a medium, not on button press.
+  *Note:* an earlier version of this text said "as soon as a medium appears".
+  This device learns of a medium through the source player and slot of a
+  loaded track, so reading starts then and not when a stick is inserted.
+  Interrupted reads
+  continue at the byte offset reached, as long as size and modification time
+  of the file are unchanged.
 - The device is an additional NFS client on the players. This is the most
   likely way to disturb a set and is therefore throttled and covered by
   invariant 5.

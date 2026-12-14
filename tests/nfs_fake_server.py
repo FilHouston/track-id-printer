@@ -47,6 +47,10 @@ class FakeNfsServer:
     refuse_mount: bool = False
     stale_every: int = 0
     """Answer every K-th READ with error 70 (0 disables)."""
+    mtime: int = 0
+    """Modification time (seconds) reported for files."""
+    drop_reads_after: int | None = None
+    """Do not answer READs once this many have been served (``None`` disables)."""
     extra_wrong_xid: int = 0
     """For the next N requests send a reply with a wrong XID before the real one."""
     only_wrong_xid: int = 0
@@ -204,7 +208,7 @@ class FakeNfsServer:
         is_file = isinstance(content, bytes)
         size = len(content) if isinstance(content, bytes) else 4096
         fields = [1 if is_file else 2, 0o444, 1, 0, 0, size, 512, 0, (size + 511) // 512, 0, 0]
-        return b"".join(pack_u32(v) for v in fields) + bytes(24)
+        return b"".join(pack_u32(v) for v in fields) + bytes(8) + pack_u32(self.mtime) + bytes(12)
 
     def _mount(self, procedure: int, args: XdrReader) -> bytes | None:
         if procedure == 1:
@@ -249,6 +253,9 @@ class FakeNfsServer:
             child = content[name]
             return pack_u32(0) + self._handle_for(self._node_id(child)) + self._attributes(child)
         offset, count, _total = args.u32(), args.u32(), args.u32()
+        if self.drop_reads_after is not None and self._read_count >= self.drop_reads_after:
+            self._drop.append((NFS, 1))  # Not answered and not counted.
+            return pack_u32(NFSERR_STALE)
         self.read_offsets.append(offset)
         self._read_count += 1
         if self.stale_every and self._read_count % self.stale_every == 0:

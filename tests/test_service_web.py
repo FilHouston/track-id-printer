@@ -535,6 +535,25 @@ def test_players_that_went_quiet_are_dropped(build_harness: Callable[..., Harnes
     assert harness.service.status().players == ()
 
 
+def test_player_log_names_first_status_loss_and_return(
+    build_harness: Callable[..., Harness], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="track_id_printer.service")
+    harness = build_harness()
+    harness.feed_deck()
+    harness.settle(lambda: harness.service.status().players != (), "the player to show up")
+    harness.settle(
+        lambda: "first status packet from device 1" in caplog.text, "the first status log"
+    )
+    harness.feed_deck()  # Further packets must not log again.
+    harness.advance(service_module.PLAYER_TIMEOUT_S + 1)
+    harness.advance(1)  # Lost is logged once, not at every tick.
+    assert caplog.text.count("device 1 lost") == 1
+    harness.feed_deck()
+    harness.settle(lambda: "device 1 is back" in caplog.text, "the return log")
+    assert caplog.text.count("first status packet from device 1") == 1
+
+
 def test_status_keeps_the_last_ten_prints_newest_first(
     build_harness: Callable[..., Harness],
 ) -> None:

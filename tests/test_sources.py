@@ -472,3 +472,38 @@ def test_source_with_real_fetcher_end_to_end(real_fetcher: ExportPdbFetcher) -> 
             return
         time.sleep(0.01)
     pytest.fail("track was not resolved in time")
+
+
+def test_real_fetcher_continues_after_a_failure(
+    server: FakeNfsServer, real_fetcher: ExportPdbFetcher, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="track_id_printer.sources.prodj_pdb")
+    results = collect(real_fetcher)
+    server.drop_reads_after = 1
+    real_fetcher.request("127.0.0.1", TrackSlot.USB, (3, TrackSlot.USB))
+    _, failed, _ = results.get(timeout=WAIT_S)
+    assert isinstance(failed, Exception)
+    assert "reading track data failed" in caplog.text
+    server.drop_reads_after = None
+    server.read_offsets.clear()
+    real_fetcher.request("127.0.0.1", TrackSlot.USB, (3, TrackSlot.USB))
+    _, result, _ = results.get(timeout=WAIT_S)
+    assert isinstance(result, ExportDatabase)
+    assert server.read_offsets[0] > 0  # Continued, did not start at zero.
+    assert "continuing track data download at byte" in caplog.text
+    assert "track data read, " in caplog.text
+
+
+def test_resume_states_are_bounded(real_fetcher: ExportPdbFetcher) -> None:
+    for player in range(5):
+        real_fetcher._resume_state("127.0.0.1", (player, TrackSlot.USB))
+    assert len(real_fetcher._resume) == 2
+
+
+def test_fetch_request_is_logged(
+    source: ProDjLinkPdbSource, fetcher: FakeFetcher, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="track_id_printer.sources.prodj_pdb")
+    for step in range(5):
+        tick(source, step * 0.2)
+    assert caplog.text.count("reading track data of player 2 slot") == 1

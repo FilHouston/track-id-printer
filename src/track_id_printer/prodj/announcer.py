@@ -300,6 +300,7 @@ class Announcer:
         self._last_collision_number: int | None = None
         self._last_error: str | None = None
         self._waiting_logged = False
+        self._no_address_logged = False
 
     # --- input -------------------------------------------------------------------------
 
@@ -405,7 +406,12 @@ class Announcer:
             return CLAIM_INTERVAL_S
         self._state = AnnounceState.ANNOUNCING
         self._due = now
-        _LOGGER.info("taking part in the DJ network as device %d", self._number)
+        _LOGGER.info(
+            "taking part in the DJ network as device %d from %s on %s",
+            self._number,
+            self._address,
+            self._interface,
+        )
         return self._keep_alive(now)
 
     def _keep_alive(self, now: float) -> float:
@@ -483,6 +489,17 @@ class Announcer:
             if self._mac is not None:
                 self._forget(now)
             self._mac, self._mac_text = mac, _format_mac(mac)
+        if not addresses:
+            if not self._no_address_logged:
+                _LOGGER.warning(
+                    "%s has no IPv4 address; not announcing until it has one", self._interface
+                )
+                self._no_address_logged = True
+        elif self._no_address_logged:
+            _LOGGER.info(
+                "%s has IPv4 address %s", self._interface, ", ".join(str(a) for a in addresses)
+            )
+            self._no_address_logged = False
         fresh = [seen.ip for seen in self._seen.values() if now - seen.at <= DEVICE_FRESH_S]
         counts: dict[ipaddress.IPv4Address, int] = {}
         for entry in addresses:
