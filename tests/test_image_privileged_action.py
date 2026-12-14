@@ -138,7 +138,7 @@ def test_unknown_actions_are_refused(sandbox: Sandbox, action: str) -> None:
 
 def test_existing_actions_still_work(sandbox: Sandbox) -> None:
     assert sandbox.run("data-rw").returncode == 0
-    assert sandbox.calls() == ["mount -o remount,rw /data"]
+    assert sandbox.calls() == ["mount --options-source=disable -o remount,rw /data"]
 
 
 def test_data_ro_protects_the_file_system_but_leaves_the_mount_point_writable(
@@ -148,7 +148,10 @@ def test_data_ro_protects_the_file_system_but_leaves_the_mount_point_writable(
     # with; only the file system flag reaches it.
     assert sandbox.run("data-ro").returncode == 0
     calls = [call for call in sandbox.calls() if call.startswith("mount ")]
-    assert calls == ["mount -o remount,ro /data", "mount -o remount,bind,rw /data"]
+    assert calls == [
+        "mount --options-source=disable -o remount,ro /data",
+        "mount --options-source=disable -o remount,bind,rw /data",
+    ]
 
 
 def test_the_service_resets_the_data_mount_before_every_start() -> None:

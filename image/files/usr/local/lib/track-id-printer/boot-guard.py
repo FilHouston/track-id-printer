@@ -46,6 +46,8 @@ COMMAND_TIMEOUT_S: Final = 60.0
 
 MOUNTS_FILE: Final = Path("/proc/self/mounts")
 MOUNT: Final = "/usr/bin/mount"
+REMOUNT: Final = (MOUNT, "--options-source=disable", "-o")
+"""Remount without the options of /etc/fstab, whose "ro" would otherwise win."""
 SYSTEMCTL: Final = "/usr/bin/systemctl"
 
 
@@ -100,13 +102,13 @@ def data_writable(data_dir: Path, runner: Runner, *, remount: bool) -> Iterator[
     except OSError:
         mounts = ""
     was_read_only = mount_is_read_only(mounts, data_dir) is not False
-    if was_read_only and runner([MOUNT, "-o", "remount,rw", str(data_dir)]) != 0:
+    if was_read_only and runner([*REMOUNT, "remount,rw", str(data_dir)]) != 0:
         raise GuardError(f"cannot remount {data_dir} read-write")
     try:
         yield
     finally:
         if was_read_only:
-            runner([MOUNT, "-o", "remount,ro", str(data_dir)])
+            runner([*REMOUNT, "remount,ro", str(data_dir)])
 
 
 @dataclass(frozen=True, slots=True)

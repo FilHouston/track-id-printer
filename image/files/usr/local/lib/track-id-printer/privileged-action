@@ -42,6 +42,9 @@ valid_label() {
     [ "${#1}" -le 63 ]
 }
 
+# Every remount of /data ignores /etc/fstab (--options-source=disable). Without
+# it, mount adds the "ro" of the fstab entry to the options, and a remount to
+# read-write silently stays read-only.
 case "${action}" in
     rtc-load)
         # The kernel module for the DS3231 is loaded asynchronously at boot.
@@ -56,7 +59,7 @@ case "${action}" in
         exec /usr/sbin/hwclock --systohc --utc --noadjfile
         ;;
     data-rw)
-        exec /usr/bin/mount -o remount,rw /data
+        exec /usr/bin/mount --options-source=disable -o remount,rw /data
         ;;
     data-ro)
         # The service sees /data through a copy of this mount in its own mount
@@ -68,8 +71,8 @@ case "${action}" in
         # the file system read-write. track-id-printer.service runs this
         # action before every start for the same reason.
         sync
-        /usr/bin/mount -o remount,ro /data
-        exec /usr/bin/mount -o remount,bind,rw /data
+        /usr/bin/mount --options-source=disable -o remount,ro /data
+        exec /usr/bin/mount --options-source=disable -o remount,bind,rw /data
         ;;
     regdom-[[:upper:]][[:upper:]])
         /usr/sbin/iw reg set "${action#regdom-}"
