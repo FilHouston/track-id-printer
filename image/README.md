@@ -399,6 +399,31 @@ on the runner and ignored). The test suite covers the generator
 (`tests/test_image_firewall.py`) and the decision logic and file handling of the
 boot guard (`tests/test_image_boot_guard.py`).
 
+## Smoke test in a container
+
+`scripts/boot-image-in-container.sh IMAGE.img` (as root) boots the root file
+system of a built image in a `systemd-nspawn` container, with the data
+partition mounted as on the device (file system read-only, mount point
+writable). Drop-ins start the service with `--fake-hardware` (web interface on
+127.0.0.1 port 8080, no interface) and replace `nftables.service` with a no-op,
+since the container has no netlink access to nftables. The script then runs the
+first-time setup and a time-zone change through the real web interface, restarts
+the service, checks that the values are in `settings.json` and that `/data` is
+read-only again. The image is copied first; `--keep` leaves the container
+running for inspection. Requires `systemd-container`; on a host that is not
+arm64, `qemu-user-static` with the binfmt `F` flag (the boot then takes a few
+minutes).
+
+CI runs it in `release.yml` on the arm64 runner after the image is built and
+before anything is uploaded to a release.
+
+It covers: the units and their ordering, the sandbox of the service, the
+privileged actions, saving settings to `/data` and the web interface. It does
+not cover: GPIO and I2C hardware, Wi-Fi and the access point, Bluetooth and the
+printer, the firewall rules, the real network and the boot loader. The host name
+action, NetworkManager, Bluetooth, the real-time clock and the EEPROM update
+fail in the container; that is expected.
+
 ## Untested until M5 is run on a device
 
 Everything below is **UNTESTED (M5)**. The files exist and pass the checks
