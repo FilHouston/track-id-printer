@@ -22,8 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files into the RAM overlay before the firewall, polkit, NetworkManager and
   the service start, so fixes to these files no longer need a new SD card
   image and a rollback restores the previous release's files. The boot guard,
-  the boot step and the update keys stay in the image. Devices with 0.1.7 or
-  older need one flash of a newer image before they accept these bundles.
+  the boot step and the update keys stay in the image, and so does a floor
+  version (by default the image's own) below which a release's system files
+  are never installed. Devices with 0.1.7 or older need one flash of a newer
+  image before they accept these bundles.
 
 ## [0.1.7] - 2026-12-14
 

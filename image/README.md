@@ -369,9 +369,10 @@ An update bundle of format 2 carries the allow-listed system files of the
 image ([ADR 0022](../docs/adr/0022-system-files-in-update-bundles.md)): the
 units of the service and the other `tip-*` units with their drop-ins, the
 polkit rule, the NetworkManager and dnsmasq configuration, `nftables.conf`,
-`/etc/track-id-printer/`, the sysctl file, `privileged-action` and the
-wrappers in `bin/`. Never: the boot guard, the system files step, the modules
-next to them, their units and the update keys. The allow-list, the modes and
+`/etc/track-id-printer/`, the sysctl file, `privileged-action`,
+`save-previous-log` and the wrappers in `bin/`. Never: the boot guard, the
+system files step, the modules next to them, their units, the update keys and
+the floor. The allow-list, the modes and
 the checks are in `src/track_id_printer/update/system_files.py`; the build
 copies that file verbatim to
 `/usr/local/lib/track-id-printer/tip_system_files.py`, and `system-files.py`
@@ -385,6 +386,12 @@ dependencies, after `/data` is mounted, before `sysinit.target` and
 
 - It takes the release `current` points to, or `previous` if the boot guard
   is going to roll back at this boot.
+- It skips a release older than the image's floor,
+  `/usr/local/share/track-id-printer/system-files-floor` (written by
+  `scripts/assemble-rootfs.sh`, by default the image's own version,
+  `TIP_SYSTEM_FILES_FLOOR` overrides it; not on the allow-list), so an old
+  signed release that code running as `tip` puts on `/data` cannot bring its
+  system files back. Without a valid floor nothing is installed.
 - It verifies `manifest.json` against `manifest.sig` with the keys in
   `/usr/local/share/track-id-printer/keys`, checks every file against the
   manifest and installs them `root:root` with mode 0644 or 0755 into the RAM
