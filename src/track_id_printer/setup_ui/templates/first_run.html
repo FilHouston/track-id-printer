@@ -16,4 +16,24 @@
   <button type="button" class="secondary" data-fill-time-zone="time_zone">Use this device's time zone</button>
   <button type="submit">Save and continue</button>
 </form>
+
+{% if update_support %}
+<h2>Software update</h2>
+<p>Software version {{ hooks.version }}. If a newer version is available, it can be installed before the setup. An update is one signed file (<code>.tipbundle</code>, up to {{ (update_support.max_bytes // 1048576) }} MiB); it is checked before anything is installed and the device reboots afterwards.</p>
+{% if update_errors %}
+<div class="notice error" role="alert">
+  <p>Nothing was installed.</p>
+  <ul>{% for problem in update_errors %}<li>{{ problem }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+<form method="post" action="{{ url_for('pages.system_update') }}" enctype="multipart/form-data" data-confirm="Install this update and reboot the device?">
+  {{ csrf() }}
+  <div class="field">
+    <label for="bundle_file">Update file</label>
+    <input id="bundle_file" name="bundle_file" type="file" accept=".tipbundle" required>
+    <small>Checking and installing takes a few minutes; keep this page open.</small>
+  </div>
+  <button type="submit" class="secondary">Install update</button>
+</form>
+{% endif %}
 {% endblock %}
