@@ -7,44 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Security
+## [0.1.10] - 2026-12-15
 
-- Web interface: fewer simultaneous connections, a shorter idle timeout and a
-  smaller header limit, so that an unauthenticated client on the Wi-Fi can tie
-  up much less memory with large uploads. Uploaded update bundles are no longer
-  copied a second time in memory-backed storage.
-- Login: failed attempts from all clients together now lock the login for a
-  growing time, in addition to the lock per client.
-- Sessions are registered on the device: logging out, changing the admin
-  password and a factory reset invalidate copied session cookies.
-- A factory reset now also asks for the current admin password.
-- Logos are only decoded as PNG or JPEG when they are imported or loaded.
-- The firewall admits mDNS (UDP 5353) on Wi-Fi so that the `.local` host name
-  works; Ethernet is unchanged.
-- SECURITY.md describes the threat model of the web interface.
-- The `export.pdb` parser is bounded against crafted files: strings are
-  truncated to 1024 bytes before decoding, rows are walked lazily and capped
-  per table, the track index is capped at 200,000 tracks, and pages whose row
-  index cannot fit into the page are skipped. Many row offsets pointing at one
-  long string no longer multiply memory use.
-- The service unit sets `MemoryHigh=384M`, `MemoryMax=512M` and `TasksMax=128`,
-  so a runaway process is restarted instead of taking the device down.
-- The address in a keep-alive packet is only used as a player's NFS host if it
-  equals the datagram's source address, is a unicast IPv4 address on a network
-  of the DJ interface and is not one of the device's own addresses. Other
-  addresses are ignored with a rate-limited warning.
-- The shutdown log save refuses to write if `/data/log` is a symbolic link, not
-  a directory, not owned by root or writable by others. It creates the
-  directory without following links and writes its temporary file inside it.
-
-## [0.1.9] - 2026-12-15
-
-First release. Versions 0.1.0 to 0.1.8 were withdrawn before publication
+First release. Versions 0.1.0 to 0.1.9 were withdrawn before publication
 because they failed on the device (the first-time setup could not be saved,
 setting the clock stopped the service, 0.1.7 could not reach players on a DJ
 network without a DHCP server, and 0.1.8 still had no address on such a
 network, the announcer could not read its own address and writes to `/data`
-failed after a confirmed update).
+failed after a confirmed update) or, for 0.1.9, because a security review
+before publication led to the hardening listed under Security.
 
 ### Added
 
@@ -252,5 +223,35 @@ failed after a confirmed update).
 - The ONC RPC credentials sent to players carry the machine name
   `track-id-printer` instead of an empty one.
 
-[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.9...HEAD
-[0.1.9]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.9
+### Security
+
+- Web interface: fewer simultaneous connections, a shorter idle timeout and a
+  smaller header limit, so that an unauthenticated client on the Wi-Fi can tie
+  up much less memory with large uploads. Uploaded update bundles are no longer
+  copied a second time in memory-backed storage.
+- Login: failed attempts from all clients together now lock the login for a
+  growing time, in addition to the lock per client.
+- Sessions are registered on the device: logging out, changing the admin
+  password and a factory reset invalidate copied session cookies.
+- A factory reset now also asks for the current admin password.
+- Logos are only decoded as PNG or JPEG when they are imported or loaded.
+- The firewall admits mDNS (UDP 5353) on Wi-Fi so that the `.local` host name
+  works; Ethernet is unchanged.
+- SECURITY.md describes the threat model of the web interface.
+- The `export.pdb` parser is bounded against crafted files: strings are
+  truncated to 1024 bytes before decoding, rows are walked lazily and capped
+  per table, the track index is capped at 200,000 tracks, and pages whose row
+  index cannot fit into the page are skipped. Many row offsets pointing at one
+  long string no longer multiply memory use.
+- The service unit sets `MemoryHigh=384M`, `MemoryMax=512M` and `TasksMax=128`,
+  so a runaway process is restarted instead of taking the device down.
+- The address in a keep-alive packet is only used as a player's NFS host if it
+  equals the datagram's source address, is a unicast IPv4 address on a network
+  of the DJ interface and is not one of the device's own addresses. Other
+  addresses are ignored with a rate-limited warning.
+- The shutdown log save refuses to write if `/data/log` is a symbolic link, not
+  a directory, not owned by root or writable by others. It creates the
+  directory without following links and writes its temporary file inside it.
+
+[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.10...HEAD
+[0.1.10]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.10

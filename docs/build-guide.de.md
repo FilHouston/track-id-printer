@@ -16,12 +16,12 @@ Werkzeug, Verdrahtung, Image-Build, Flashen, Ersteinrichtung und Einsatz am DJ-P
 > Ersteinrichtung, Weboberfläche, Bluetooth-Druck, Einrichtungs-Access-Point
 > mit Captive Portal, Tastergesten, Setzen der Uhr und Stromausfälle
 > funktionieren, ebenso die Stromversorgung aus Abschnitt 4 (USB-C-Einbaubuchse
-> mit dem angelöteten Ladekabel des Druckers). Testbuilds des 0.1.9-Codes
+> mit dem angelöteten Ladekabel des Druckers). Testbuilds dieses Codes
 > liefen außerdem in einem DJ-Netz ohne DHCP-Server mit einem echten
 > CDJ-900NXS (Ethernet mit festem Link-Local-Fallback, Pro DJ Link,
 > `export.pdb` über NFS, ein Bon bei Tastendruck, ein Update über die
 > Weboberfläche). Schritte mit der Markierung
-> **UNGETESTET** sind noch mit dem 0.1.9-Image zu prüfen (siehe die
+> **UNGETESTET** sind noch mit dem 0.1.10-Image zu prüfen (siehe die
 > [Testliste](../image/README.md#to-be-tested), englisch)
 > und brauchen voraussichtlich Korrekturen. Schritte mit der Markierung
 > **an keinem Referenzaufbau verifiziert** sind entworfen, aber nicht gebaut
@@ -338,7 +338,7 @@ Updates mit eigenem Schlüssel signieren willst.
 
 Der Ablauf ist ausführlich in [image/README.md](../image/README.md)
 beschrieben. Das Image wird für jedes Release automatisch gebaut. Testbuilds dieses Codes liefen
-auf einem Gerät; was mit dem 0.1.9-Image noch zu prüfen ist, steht in
+auf einem Gerät; was mit dem 0.1.10-Image noch zu prüfen ist, steht in
 [image/README.md](../image/README.md#to-be-tested) (englisch).
 
 Das Ergebnis ist ein Raspberry Pi OS Lite (Bookworm, 64 Bit) mit schreibgeschütztem Root-Dateisystem,

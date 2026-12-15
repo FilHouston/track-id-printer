@@ -17,7 +17,7 @@ ein Netzwerkkabel zum DJ-Switch, ein USB-C-Netzteil.
 
 ## Status
 
-**Erstes Release (0.1.9), frühes Stadium.** Lies die Listen unten und die
+**Erstes Release (0.1.10), frühes Stadium.** Lies die Listen unten und die
 [Einschränkungen](#einschränkungen), bevor du das Gerät baust oder einsetzt.
 
 Auf einem Gerät verifiziert (Testbuilds des Codes dieses Releases):

@@ -16,11 +16,11 @@ tools, wiring, image build, flashing, first setup and use at the DJ booth.
 > interface, Bluetooth printing, setup access point with captive portal,
 > button gestures, setting the clock and power cuts work, and so does the
 > power supply of section 4 (USB-C panel socket with the printer's soldered
-> charging cable). Test builds of the 0.1.9 code were also run on a DJ
+> charging cable). Test builds of this code were also run on a DJ
 > network without a DHCP server with a real CDJ-900NXS (Ethernet with the
 > fixed link-local fallback, Pro DJ Link, `export.pdb` over NFS, a receipt on
 > a button press, an update from the web interface). Steps marked
-> **UNTESTED** are still to be checked with the 0.1.9 image (see the
+> **UNTESTED** are still to be checked with the 0.1.10 image (see the
 > [test list](../image/README.md#to-be-tested)) and are
 > expected to need corrections. Steps marked **not verified on a reference
 > build** are designed but not built or tested: the enclosure and the wiring
@@ -335,7 +335,7 @@ if you want to change it or sign updates with your own key.
 
 The process is described in detail in [image/README.md](../image/README.md).
 The image is built automatically for every release. Test builds
-of this code have run on a device; what is still to be checked with the 0.1.9
+of this code have run on a device; what is still to be checked with the 0.1.10
 image is listed in
 [image/README.md](../image/README.md#to-be-tested).
 
