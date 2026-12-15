@@ -82,7 +82,7 @@ Details: [docs/architecture.md](docs/architecture.md) and the
 ## Safety design
 
 The device is designed never to disturb a running DJ set. These rules are
-hard invariants, not goals:
+fixed rules of the design:
 
 - It never takes a player slot. It announces itself with a virtual device
   number from 7 to 15, above every player number, and goes silent at once if

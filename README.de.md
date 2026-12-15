@@ -83,7 +83,7 @@ Details: [docs/architecture.md](docs/architecture.md) und die
 ## Sicherheitskonzept
 
 Das Gerät ist darauf ausgelegt, ein laufendes DJ-Set nie zu stören. Diese
-Regeln sind harte Invarianten, keine Ziele:
+Regeln sind feste Vorgaben des Entwurfs:
 
 - Es belegt nie einen Player-Platz. Es meldet sich mit einer virtuellen
   Gerätenummer von 7 bis 15 an, oberhalb jeder Player-Nummer, und verstummt
