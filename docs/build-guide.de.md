@@ -22,7 +22,7 @@ Werkzeug, Verdrahtung, Image-Build, Flashen, Ersteinrichtung und Einsatz am DJ-P
 > `export.pdb` über NFS, ein Bon bei Tastendruck, ein Update über die
 > Weboberfläche). Schritte mit der Markierung
 > **UNGETESTET** sind noch mit dem 0.1.9-Image zu prüfen (siehe die
-> [Testliste](../image/README.md#to-be-tested-with-the-019-image), englisch)
+> [Testliste](../image/README.md#to-be-tested), englisch)
 > und brauchen voraussichtlich Korrekturen. Schritte mit der Markierung
 > **an keinem Referenzaufbau verifiziert** sind entworfen, aber nicht gebaut
 > oder getestet: das Gehäuse und die Verdrahtung des übrigen
@@ -339,7 +339,7 @@ Updates mit eigenem Schlüssel signieren willst.
 Der Ablauf ist ausführlich in [image/README.md](../image/README.md)
 beschrieben. Das Image wird für jedes Release automatisch gebaut. Testbuilds dieses Codes liefen
 auf einem Gerät; was mit dem 0.1.9-Image noch zu prüfen ist, steht in
-[image/README.md](../image/README.md#to-be-tested-with-the-019-image) (englisch).
+[image/README.md](../image/README.md#to-be-tested) (englisch).
 
 Das Ergebnis ist ein Raspberry Pi OS Lite (Bookworm, 64 Bit) mit schreibgeschütztem Root-Dateisystem,
 ohne SSH und ohne Login. Die Anwendung liegt auf einer eigenen
@@ -550,7 +550,7 @@ Weboberfläche zeigt vor Ort, was ein Druck drucken würde und warum.
 
 Es belegt nie einen Player-Platz, sendet nie Beats, wird nie Tempo-Master,
 schreibt nie auf Player oder Medien und stellt im DJ-Netzwerk nie etwas bereit.
-Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprechen).
+Details: [README – Sicherheitskonzept](../README.de.md#sicherheitskonzept).
 
 ## 12. Updates und Backups
 
@@ -573,7 +573,7 @@ Details: [README – Sicherheitsversprechen](../README.de.md#sicherheitsversprec
   Aktionen); das Gerät installiert sie bei jedem Start aus der laufenden
   Version, die Rückkehr zur vorherigen Version stellt also auch deren Dateien
   wieder her ([ADR 0022](adr/0022-system-files-in-update-bundles.md)). Ein
-  Gerät mit Version 0.1.7 oder älter musst du einmal mit einem neueren Image
+  Gerät mit einem Vorab-Build vor 0.1.9 musst du einmal mit einem neueren Image
   flashen, bevor es solche Bundles annimmt.
 - **Betriebssystem:** wird durch Flashen eines neuen Images aktualisiert. Exportiere vorher die
   Einstellungen und importiere sie danach.

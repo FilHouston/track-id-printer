@@ -11,9 +11,9 @@ sent the receipt over USB. Bluetooth was rejected because of pairing,
 reconnects and radio interference in a crowded venue.
 
 How the reference printer behaves on USB (USB printer class or serial device,
-whether it stays on) was never observed. Its Bluetooth path is known: a
-Raspberry Pi 4 has printed to the reference model over Bluetooth Classic SPP
-(RFCOMM) for months during live DJ sets, with ESC/POS raster images
+whether it stays on) was never observed. Its Bluetooth path is known: an
+earlier, separate setup on a Raspberry Pi 4 printed to the reference model
+over Bluetooth Classic SPP (RFCOMM), with ESC/POS raster images
 (`GS v 0`, 384 dots wide), logo and QR code. The problems named in ADR 0017
 were solved there:
 

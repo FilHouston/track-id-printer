@@ -21,7 +21,7 @@ tools, wiring, image build, flashing, first setup and use at the DJ booth.
 > fixed link-local fallback, Pro DJ Link, `export.pdb` over NFS, a receipt on
 > a button press, an update from the web interface). Steps marked
 > **UNTESTED** are still to be checked with the 0.1.9 image (see the
-> [test list](../image/README.md#to-be-tested-with-the-019-image)) and are
+> [test list](../image/README.md#to-be-tested)) and are
 > expected to need corrections. Steps marked **not verified on a reference
 > build** are designed but not built or tested: the enclosure and the wiring
 > of the rest of the reference build. If you build one, please
@@ -337,7 +337,7 @@ The process is described in detail in [image/README.md](../image/README.md).
 The image is built automatically for every release. Test builds
 of this code have run on a device; what is still to be checked with the 0.1.9
 image is listed in
-[image/README.md](../image/README.md#to-be-tested-with-the-019-image).
+[image/README.md](../image/README.md#to-be-tested).
 
 The result is a Raspberry Pi OS Lite (Bookworm, 64-bit) with a read-only root
 file system, without SSH and without login. The application lives on its own
@@ -546,7 +546,7 @@ interface shows on site what a press would print and why.
 
 It never takes a player slot, never sends beats, never becomes tempo master,
 never writes to players or media and never serves anything on the DJ network.
-Details: [README – Safety promise](../README.md#safety-promise).
+Details: [README – Safety design](../README.md#safety-design).
 
 ## 12. Updates and backups
 
@@ -568,7 +568,7 @@ Details: [README – Safety promise](../README.md#safety-promise).
   the device installs them at every start from the version that is running,
   so returning to the previous version restores its files as well
   ([ADR 0022](adr/0022-system-files-in-update-bundles.md)). A device with
-  version 0.1.7 or older has to be flashed once with a newer image before it
+  a pre-release build before 0.1.9 has to be flashed once with a newer image before it
   accepts such bundles.
 - **Operating system:** is updated by flashing a new image. Export the
   settings first and import them afterwards.

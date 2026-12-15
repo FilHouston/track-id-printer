@@ -9,33 +9,54 @@
 
 Eine kleine eigenständige Box, die an den Netzwerk-Switch eines Pro-DJ-Link-Setups
 angeschlossen wird und auf Tastendruck einen Bon mit dem Track druckt, der
-gerade läuft: Titel, Artist, Uhrzeit, ein optionales Logo und ein QR-Code.
+gerade läuft: Titel, Artist, Datum und Uhrzeit, optional Album, BPM, ein Logo
+und ein QR-Code.
 
 Sie braucht keinen Laptop, keinen Cloud-Dienst und keine weitere Infrastruktur:
 ein Netzwerkkabel zum DJ-Switch, ein USB-C-Netzteil.
 
-> **Status: erstes Release 0.1.9, teilweise auf einem Gerät getestet.** Die
-> Software läuft in der Simulation durchgängig: Paket-Parsing, Metadaten aus
-> `export.pdb` über NFS, Track-Auswahl, Bon-Rendering, ESC/POS-Druck, Taster-
-> und LED-Logik, WLAN und Weboberfläche, signierte Updates und die
-> Image-Konfiguration. Der Weg zu Playern und Drucker ist nicht neu: Ein
-> Raspberry Pi 4, der sich mit einer virtuellen Gerätenummer anmeldet,
-> `export.pdb` über NFS von CDJ-900NXS liest und Rasterbons per Bluetooth an
-> den Referenzdrucker schickt, ist seit Monaten im Live-Einsatz. Das Image lief
-> außerdem auf einem Raspberry Pi 4 mit Drucker, Taster und DS3231-Uhr: Boot,
-> schreibgeschütztes Root, Ersteinrichtung, Weboberfläche, Bluetooth-Druck,
-> Einrichtungs-Access-Point mit Captive Portal, Tastergesten und Stromausfälle
-> funktionieren. Testbuilds dieses Codes (15.12.2026) funktionierten außerdem
-> in einem DJ-Netz ohne DHCP-Server mit einem echten CDJ-900NXS: Ethernet mit
-> dem festen Link-Local-Fallback, Anmeldung als virtuelles Gerät, Lesen von
-> `export.pdb` über NFS und ein Bon mit dem laufenden Track bei Tastendruck,
-> dazu ein Update über die Weboberfläche. Unter anderem mit dem 0.1.9-Image
-> noch zu testen: Ethernet mit DHCP-Server, WLAN-Client-Modus, die
-> Bluetooth-Druckersuche und die Druckerverbindung bei stundenlang offenem
-> Einrichtungs-Access-Point. Gehäuse sowie Verdrahtung und Teileliste des
-> Referenzaufbaus sind entworfen, aber nicht an einem Referenzaufbau
-> verifiziert. Siehe die [Roadmap](docs/roadmap.md) und die
-> [Testliste](image/README.md#to-be-tested-with-the-019-image) (englisch).
+## Status
+
+**Erstes Release (0.1.9), frühes Stadium.** Lies die Listen unten und die
+[Einschränkungen](#einschränkungen), bevor du das Gerät baust oder einsetzt.
+
+Auf einem Gerät verifiziert (Testbuilds des Codes dieses Releases):
+
+- Boot, schreibgeschütztes Root-Dateisystem, Stromausfälle.
+- Einrichtungs-Access-Point mit Captive Portal und die Weboberfläche.
+- Bluetooth-Druck, Tastergesten, LED-Ring (Atmen und Access-Point-Blinken).
+- Ethernet ohne DHCP-Server mit einem CDJ-900NXS: Anmeldung als virtuelles
+  Gerät, `export.pdb` über NFS, ein Bon mit dem laufenden Track.
+- Ein Update über die Weboberfläche.
+
+Noch nicht verifiziert:
+
+- Ethernet mit DHCP-Server und WLAN-Client-Modus.
+- Die Bluetooth-Druckersuche in der Weboberfläche.
+- Eine langfristig stabile Druckerverbindung bei offenem Einrichtungs-Access-Point.
+- Der Rollback des Boot-Guards nach einem fehlgeschlagenen Update.
+- Andere Player als der CDJ-900NXS.
+- Das [Messprotokoll „keine Störung“](docs/testing/README.md) auf echten Playern.
+
+Die vollständige Liste steht in der
+[Testliste](image/README.md#to-be-tested) (englisch); siehe auch die
+[Roadmap](docs/roadmap.md).
+
+## Marken und Unabhängigkeit
+
+Pioneer DJ, rekordbox, CDJ und Pro DJ Link sind Marken der AlphaTheta
+Corporation. Raspberry Pi ist eine Marke der Raspberry Pi Ltd. Die
+Wortmarke Bluetooth gehört Bluetooth SIG, Inc. Netum ist eine Marke ihres
+Inhabers. Dieses Projekt steht in keiner Verbindung zu diesen Unternehmen und
+wird von ihnen weder unterstützt noch gefördert. Marken- und Produktnamen
+dienen nur zur Beschreibung der Kompatibilität.
+
+Die Behandlung von Pro DJ Link und `export.pdb` wurde unabhängig anhand
+öffentlich verfügbarer Protokolldokumentation (zum Beispiel der
+[DJ Link Ecosystem Analysis](https://djl-analysis.deepsymmetry.org/) von Deep
+Symmetry) und eigener Beobachtung umgesetzt. Das Repository enthält keine
+Firmware, keine Software und keine Daten der Hersteller; alle Test-Fixtures
+werden synthetisch erzeugt (siehe [docs/licenses.md](docs/licenses.md)).
 
 <p align="center">
   <img src="docs/images/sample-receipt.png" alt="Beispiel-Bon: Logo, Kopfzeile, zwei Tracks mit Titel und Artist, der Tempo-Master markiert, Datum und Uhrzeit, QR-Code, Fußzeile" width="288">
@@ -53,15 +74,16 @@ ein Netzwerkkabel zum DJ-Switch, ein USB-C-Netzteil.
    (siehe [Auswahlregel](docs/architecture.md#track-selection)).
 3. Es liest Titel und Artist aus dem rekordbox-`export.pdb` auf dem USB-Stick
    oder der SD-Karte des Players über das Netzwerk, strikt schreibgeschützt.
-4. Es rendert einen Bon und druckt ihn auf einem eingebauten 58-mm-Thermodrucker.
+4. Es rendert einen Bon und druckt ihn auf dem akkubetriebenen 58-mm-Bluetooth-Thermodrucker im
+   Gehäuse.
 
 Details: [docs/architecture.md](docs/architecture.md) und die
 [Architecture Decision Records](docs/adr/).
 
-## Sicherheitsversprechen
+## Sicherheitskonzept
 
-Das Gerät darf ein laufendes DJ-Set nie stören. Das ist eine harte Invariante,
-kein Ziel:
+Das Gerät ist darauf ausgelegt, ein laufendes DJ-Set nie zu stören. Diese
+Regeln sind harte Invarianten, keine Ziele:
 
 - Es belegt nie einen Player-Platz. Es meldet sich mit einer virtuellen
   Gerätenummer von 7 bis 15 an, oberhalb jeder Player-Nummer, und verstummt
@@ -79,7 +101,48 @@ kein Ziel:
 - Wenn nicht sicher bekannt ist, was läuft, druckt es nichts und der LED-Ring
   atmet nicht.
 
-Änderungen, die einen dieser Punkte aufweichen, werden nicht akzeptiert.
+Diese Regeln werden im Code, durch Tests und durch eine Firewall am
+Ethernet-Port durchgesetzt. Änderungen, die einen dieser Punkte aufweichen,
+werden nicht akzeptiert.
+
+Das Messprotokoll für echte Player
+([docs/testing/README.md](docs/testing/README.md), englisch) wurde noch nicht
+durchgeführt. „Stört ein Set nicht“ ist deshalb ein Entwurfsziel und noch nicht
+durch Messung belegt. Setze das Gerät nicht in einem Live-Auftritt ein, bevor
+du das Protokoll an deinem eigenen Aufbau durchgeführt hast.
+
+## Voraussetzungen
+
+- Raspberry Pi 4 Model B
+- Ein akkubetriebener 58-mm-Bluetooth-ESC/POS-Bondrucker (Referenzmodell:
+  Netum NT-1809DD)
+- Ein Taster, am besten beleuchtet (der LED-Ring ist optional), und ein
+  DS3231-Echtzeituhr-Modul
+- Eine microSD-Karte (16-32 GB, möglichst High-Endurance-Typ)
+- Ein Netzwerkkabel zum Switch des DJ-Netzwerks oder zu einem Link-fähigen Mixer
+- Player, die rekordbox-USB-/SD-Exporte (`export.pdb`) lesen
+
+Die genaue Teileliste, Verdrahtung und das Gehäuse stehen in
+[hardware/](hardware/) und in der
+[Bauanleitung](docs/build-guide.de.md#2-teile-und-werkzeug).
+
+## Installation
+
+1. Hardware bauen, siehe [Bauanleitung](docs/build-guide.de.md).
+2. `track-id-printer-<version>.img.xz` und die zugehörige `.sha256`-Datei vom
+   [aktuellen Release](https://github.com/FilHouston/track-id-printer/releases/latest)
+   herunterladen, die Prüfsumme prüfen (`sha256sum -c`), das Image entpacken
+   (`unxz`) und mit Raspberry Pi Imager („Eigenes Image“) oder `dd` auf die
+   microSD-Karte schreiben. Die OS-Anpassung des Imagers darf nicht benutzt
+   werden. Details: [Bauanleitung, Abschnitt 9](docs/build-guide.de.md#9-microsd-karte-flashen).
+3. Optional: die Bluetooth-Adresse des Druckers in `track-id-printer.txt` auf
+   der Boot-Partition der Karte eintragen (gleicher Abschnitt).
+4. Einschalten. Den Taster 5 Sekunden halten, um die Zugangsdaten zu drucken,
+   dann das Gerät im Browser einrichten:
+   [erster Start und Einrichtung](docs/build-guide.de.md#10-erster-start-und-einrichtung).
+5. Updates: das signierte `.tipbundle` eines neueren Releases auf der
+   Seite „System“ hochladen:
+   [Updates und Backups](docs/build-guide.de.md#12-updates-und-backups).
 
 ## Konfiguration
 
@@ -96,15 +159,27 @@ Fehlersuche. Siehe [docs/settings.md](docs/settings.md).
 | Setup | Status |
 | --- | --- |
 | Pioneer-DJ-/AlphaTheta-Player mit Pro-DJ-Link-Unterstützung, die Tracks von einem rekordbox-USB-/SD-Export abspielen | Ziel |
-| CDJ-900NXS | Datenweg im Live-Einsatz erprobt und mit diesem Gerät am 15.12.2026 verifiziert (Testbuilds, Netz ohne DHCP-Server; Meilenstein M3) |
-| CDJ-2000NXS2, CDJ-3000 | Geplant (Meilenstein M6, Kompatibilitätstest) |
+| CDJ-900NXS | Datenweg auf einem Gerät mit Testbuilds verifiziert (Netz ohne DHCP-Server); die Messung „keine Störung“ wurde nicht durchgeführt |
+| CDJ-2000NXS2, CDJ-3000 | Geplant (Kompatibilitätstest offen, siehe [Roadmap](docs/roadmap.md)) |
 | Link-fähiger Mixer zur On-air-Erkennung | Optional, verbessert die Auswahl |
 | Tracks, die von rekordbox auf einem Laptop (Link Export), von CDs oder aus nicht analysierten Dateien abgespielt werden | Nicht unterstützt |
 | Engine DJ, Traktor, Serato und andere Software- oder Hardware-Ökosysteme | Nicht unterstützt |
 
-Das Projekt arbeitet mit Pioneer-DJ-/AlphaTheta-Playern zusammen, die Pro DJ
-Link unterstützen. Marken- und Produktnamen dienen nur zur Beschreibung der
-Kompatibilität.
+## Einschränkungen
+
+- Nur der CDJ-900NXS wurde getestet. Andere Player sind ungetestet.
+- Metadaten kommen nur aus `export.pdb` über NFS. Das Gerät nutzt das
+  dbserver-Protokoll nicht; rekordbox Link, Streaming und Laptop-Quellen
+  werden deshalb nicht unterstützt.
+- Die Trackdaten werden gelesen, wenn ein Track von USB-Stick oder SD-Karte
+  geladen wird.
+- Es druckt nur, wenn die [Auswahlregel](docs/architecture.md#track-selection)
+  ein passendes Deck findet; sonst druckt ein Tasterdruck nichts.
+- Nur das Referenz-Druckermodell wurde getestet.
+- Gehäuse sowie Verdrahtung und Teileliste des Referenzaufbaus sind nicht an
+  einem Referenzaufbau verifiziert.
+- Die Messung „keine Störung“ auf echten Playern wurde nicht durchgeführt (siehe
+  [Sicherheitskonzept](#sicherheitskonzept)).
 
 ## Hardware-Überblick
 
@@ -118,62 +193,16 @@ Kompatibilität.
 Stückliste (etwa 160 EUR), Verdrahtung und Gehäuse: [hardware/](hardware/).
 Schritt für Schritt von den Teilen bis zum ersten Bon: [Bauanleitung](docs/build-guide.de.md).
 
-## Entwicklung
+## Mitwirken, Sicherheit und Verhaltenskodex
 
-Der gesamte Software-Stack ist so ausgelegt, dass er ohne DJ-Equipment und ohne
-Raspberry Pi getestet werden kann: aufgezeichnete oder synthetische Pakete,
-synthetische `export.pdb`-Fixtures und ein Simulationsmodus, der den Bon in
-eine PNG-Datei rendert.
+- [CONTRIBUTING.md](CONTRIBUTING.md) (englisch): Grundregeln, Entwicklungsumgebung,
+  Simulation, Tests und Releases. Die Software läuft ohne DJ-Equipment und ohne
+  Raspberry Pi: `pip install -e '.[dev]'`, dann `pytest`.
+- [SECURITY.md](SECURITY.md) (englisch): Sicherheitslücken vertraulich über die
+  private Schwachstellenmeldung von GitHub melden.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (englisch): Contributor Covenant 2.1.
 
-```sh
-python -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]'
-pre-commit install
-pytest
-```
-
-### Simulation
-
-`track-id-printer simulate` spielt eine Szenariodatei (Player, ein optionaler
-Mixer, Medien mit erfundenen Tracks und eine Zeitleiste aus Ladevorgängen,
-Wiedergaben, Tasterdrücken) durch die gesamte Pipeline ab und schreibt die Bons
-als PNG-Dateien. Sie braucht kein Netzwerk, kein DJ-Equipment und keinen
-Raspberry Pi und wartet nicht in Echtzeit.
-
-```sh
-track-id-printer simulate examples/scenarios/transition.toml --out out
-track-id-printer simulate examples/scenarios/single-deck.toml --interactive
-```
-
-Jeder Tasterdruck wird mit der simulierten Zeit protokolliert, dazu, ob ein Bon
-gedruckt wurde und warum jedes Deck ausgewählt oder nicht ausgewählt wurde. Mit
-`--interactive` läuft das Szenario in Echtzeit und jede Enter-Taste ist ein
-Tasterdruck (`q` beendet). Szenarioformat und die Beispielszenarien:
-[examples/scenarios/](examples/scenarios/).
-
-### Geräte-Dienst und Weboberfläche auf einem Computer
-
-Der Geräte-Dienst läuft auch auf einem normalen Computer, mit Fake-Hardware,
-PNG-Ausgabe statt Drucker und der Weboberfläche auf localhost:
-
-```sh
-track-id-printer run --fake-hardware --no-wifi --settings /tmp/tip/settings.json \
-    --assets /tmp/tip/assets --png-dir out
-```
-
-Auf stdin ist Enter ein Tasterdruck, `d` ein Doppeldruck und `l` ein langer
-Druck. Der Dienst lauscht auf UDP 50000 und 50002 auf echte Pro-DJ-Link-Pakete,
-falls der Computer mit einem DJ-Netzwerk verbunden ist, und sendet auf diesen
-Ports nie. Nur die Weboberfläche:
-`track-id-printer web --settings /tmp/tip/settings.json`.
-
-### Image
-
-Das Raspberry-Pi-OS-Image ist in [image/](image/) beschrieben (pi-gen-Stage,
-schreibgeschütztes Root-Dateisystem, Firewall, systemd-Units, Boot-Guard für
-Updates).
-
-Siehe [CONTRIBUTING.md](CONTRIBUTING.md).
+Das Raspberry-Pi-OS-Image ist in [image/](image/) beschrieben.
 
 ## Lizenzierung
 
@@ -186,6 +215,7 @@ Lizenzinformationen (siehe `REUSE.toml` und `LICENSES/`).
 | Software (`src/`, `tests/`, Tooling) und ihre Dokumentation (`README.md`, `docs/` und andere Dateien außerhalb von `hardware/`) | [GPL-3.0-or-later](LICENSE) |
 | Hardware-Entwurfsdateien und Hardware-Dokumentation (`hardware/`) | [CERN-OHL-S-2.0](hardware/LICENSE) |
 | `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1) | [CC-BY-4.0](LICENSES/CC-BY-4.0.txt) |
+| Mitgelieferte Bon-Schrift (IBM Plex Sans) | [OFL-1.1](LICENSES/OFL-1.1.txt), siehe [docs/licenses.md](docs/licenses.md) |
 
 Die Begründung ist in [ADR 0002](docs/adr/0002-software-license-gpl-3.0-or-later.md)
 und [ADR 0003](docs/adr/0003-hardware-license-cern-ohl-s-2.0.md) festgehalten.
@@ -195,13 +225,6 @@ Komponenten von Drittanbietern und ihre Lizenzen sind in
 Die englische Fassung dieser Datei ist maßgeblich.
 
 ## Haftungsausschluss
-
-Dies ist ein unabhängiges Projekt. Es steht in keiner Verbindung zu Pioneer DJ,
-AlphaTheta oder einem anderen Hersteller und wird von diesen weder unterstützt
-noch gefördert. Alle Marken sind Eigentum ihrer jeweiligen Inhaber und dienen
-nur zur Beschreibung der Kompatibilität. Das Repository enthält keine Firmware,
-keine Software und keine Daten dieser Hersteller; alle Test-Fixtures werden
-synthetisch erzeugt.
 
 Das Gerät wird wie besehen und ohne Gewährleistung bereitgestellt. Bau und
 Nutzung erfolgen auf eigenes Risiko.

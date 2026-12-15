@@ -115,6 +115,43 @@ pytest
 reuse lint
 ```
 
+## Simulation and running on a computer
+
+The whole software stack is designed to be tested without DJ equipment or a
+Raspberry Pi: recorded or synthetic packets, synthetic `export.pdb` fixtures,
+and a simulation mode that renders the receipt to a PNG file.
+
+`track-id-printer simulate` replays a scenario file (players, an optional
+mixer, media with invented tracks and a timeline of loads, plays, button
+presses) through the whole pipeline and writes the receipts as PNG files. It
+needs no network, DJ equipment or Raspberry Pi and does not wait in real time.
+
+```sh
+track-id-printer simulate examples/scenarios/transition.toml --out out
+track-id-printer simulate examples/scenarios/single-deck.toml --interactive
+```
+
+Every press is logged with the simulated time, whether a receipt was printed
+and why each deck was or was not selected. With `--interactive` the scenario
+runs in real time and every Enter key is a button press (`q` quits). Scenario
+format and the example scenarios: [examples/scenarios/](examples/scenarios/).
+
+The device service runs on a normal computer as well, with fake hardware,
+PNG output instead of the printer and the web interface on localhost:
+
+```sh
+track-id-printer run --fake-hardware --no-wifi --settings /tmp/tip/settings.json \
+    --assets /tmp/tip/assets --png-dir out
+```
+
+On stdin, Enter is a button press, `d` a double press and `l` a long press.
+It listens for real Pro DJ Link packets on UDP 50000 and 50002 if the computer
+is connected to a DJ network, and never sends on these ports. The web
+interface alone: `track-id-printer web --settings /tmp/tip/settings.json`.
+
+The Raspberry Pi OS image (pi-gen stage, read-only root, firewall, systemd
+units, update boot guard) is described in [image/](image/).
+
 ## Tests
 
 - Every change to protocol parsing, metadata lookup or track selection needs
