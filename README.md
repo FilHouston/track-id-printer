@@ -17,7 +17,7 @@ cable to the DJ switch, one USB-C power supply.
 
 ## Status
 
-**First release (0.1.9), early stage.** Read the lists below and the
+**First release (0.1.10), early stage.** Read the lists below and the
 [limitations](#limitations) before you build or use it.
 
 Verified on a device (test builds of this release's code):
