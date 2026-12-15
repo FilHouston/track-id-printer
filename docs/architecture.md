@@ -146,7 +146,7 @@ image and returns at once, so a slow print never delays the tick; the
 cooldown starts at the press, and while a receipt is still printing, further
 presses are ignored and the LED ring does not breathe. The LED follows the
 rule "breathe exactly when a press would print": a printable selection, a
-printer that answered its last reachability check, no cooldown, no print
+printer that counts as reachable (a hint only: a press prints anyway), no cooldown, no print
 running and the rate limit not reached; an open access point
 shows the blink instead.
 
@@ -355,11 +355,14 @@ feed and an optional cut. The encoder is pure and tested byte for byte.
 The bytes go to the printer over Bluetooth Classic SPP
 ([ADR 0019](adr/0019-print-over-bluetooth.md)): an RFCOMM socket to the
 printer's address and channel, opened fresh for every receipt and always
-closed. A failed connection is retried once after 2 seconds, then the receipt
-is dropped and the error is shown on the status page. Between receipts the
-printer thread probes reachability with a short connection every 20 seconds
-(5 seconds after a failure); the LED ring only breathes while the last check
-succeeded. Setting up a connection to the reference printer takes 0.2–0.7
+closed. A failed connection is retried twice, after 2 and 4 seconds (worst
+case 36 s), then the receipt is dropped and the error is shown on the status
+page. Between receipts the printer thread probes reachability with a short
+connection every 20 seconds, never next to a queued or running print. A
+failed probe is repeated after 5 seconds; two failures in a row make the
+printer "not reachable", one success resets it, and only these transitions are
+logged. The LED ring only breathes while the printer counts as reachable, but
+a press prints regardless of that state. Setting up a connection to the reference printer takes 0.2–0.7
 seconds. The socket is replaceable in tests.
 
 A serial port (UART) remains available as an alternative back end for

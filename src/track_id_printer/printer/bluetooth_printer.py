@@ -14,8 +14,9 @@ Why it is built this way:
   connection that looks fine while nothing arrives. Connecting takes 0.2 to
   0.7 seconds on the reference printer, which is nothing next to the print
   itself.
-- **One retry after a pause, then give up.** A single failed attempt is common
-  with cheap printers, endless retries would pile up late receipts. The pause
+- **Two retries after growing pauses, then give up.** A single failed attempt
+  is common with cheap printers, endless retries would pile up late receipts.
+  Only errors that usually pass are retried (:data:`RETRYABLE_ERRNOS`). The pause
   matters: right after a connection is closed, the printer's RFCOMM channel is
   still busy for a moment and a new connection fails with ``EBUSY``
   (errno 16). For the same reason every connection waits until
@@ -31,6 +32,7 @@ Bluetooth (``tests/bluetooth_fakes.py``).
 
 from __future__ import annotations
 
+import errno
 import logging
 import re
 import socket
@@ -55,10 +57,32 @@ PROBE_TIMEOUT_S: Final = 3.0
 """Longest wait for a connection when probing: a printer that is off must not hold the thread."""
 SEND_TIMEOUT_S: Final = 30.0
 """Longest a single send may block once connected (the printer slows the sender down)."""
-PRINT_ATTEMPTS: Final = 2
-"""A first attempt and one retry."""
+PRINT_ATTEMPTS: Final = 3
+"""A first attempt and two retries."""
 RETRY_DELAY_S: Final = 2.0
-"""Pause before the retry."""
+"""Pause before the first retry; every further pause doubles (2 s, then 4 s).
+
+Worst case with a printer that never answers: three connection timeouts of
+:data:`CONNECT_TIMEOUT_S` plus both pauses, 36 s.
+"""
+RETRYABLE_ERRNOS: Final = frozenset(
+    {
+        errno.EHOSTDOWN,  # "Host is down": the printer did not answer the page
+        errno.EBUSY,  # the RFCOMM channel is still held after the last connection
+        errno.ETIMEDOUT,
+        errno.ECONNREFUSED,
+        errno.ECONNRESET,
+        errno.ECONNABORTED,
+        errno.EPIPE,
+        errno.EIO,
+        errno.ENOTCONN,
+        errno.EHOSTUNREACH,
+        errno.ENETDOWN,
+        errno.ENETUNREACH,
+    }
+)
+"""Errors that usually pass: the print is tried again. Others (no permission, no Bluetooth
+support, bad address) would fail every time and are raised at once."""
 CHANNEL_SETTLE_S: Final = 2.0
 """Minimum time between closing a connection and opening the next one (``EBUSY`` otherwise)."""
 
@@ -85,6 +109,11 @@ class RfcommConnection(Protocol):
 
 ConnectFunction = Callable[[str, int, float], RfcommConnection]
 """Opens a connection to ``(address, channel)`` within ``timeout`` seconds."""
+
+
+def is_retryable(error: OSError) -> bool:
+    """Whether a failed connection or send may work on the next attempt."""
+    return isinstance(error, TimeoutError) or error.errno in RETRYABLE_ERRNOS
 
 
 def connect_rfcomm(address: str, channel: int, timeout: float) -> RfcommConnection:
@@ -128,7 +157,7 @@ class UnconfiguredPrinter:
 
 
 class BluetoothPrinter:
-    """Prints receipts over RFCOMM; one fresh connection per receipt, one retry."""
+    """Prints receipts over RFCOMM; a fresh connection per receipt, retried on transient errors."""
 
     def __init__(
         self,
@@ -209,10 +238,10 @@ class BluetoothPrinter:
                     self._attempts,
                     error,
                 )
-                if attempt >= self._attempts:
+                if attempt >= self._attempts or not is_retryable(error):
                     raise
+                self._sleep(self._retry_delay * 2 ** (attempt - 1))
                 attempt += 1
-                self._sleep(self._retry_delay)
                 continue
             return len(data)
 

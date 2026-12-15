@@ -25,7 +25,9 @@ were solved there:
   mechanism.
 - **Readiness:** without an open connection the device cannot know whether the
   printer is reachable, so it proves it with a short connection every 20
-  seconds instead of assuming it.
+  seconds instead of assuming it. Two failed checks in a row make the printer
+  "not reachable"; the state only drives the LED ring and the status page, a
+  press always tries to print.
 
 Inside the enclosure, Pi and printer are a few centimetres apart, so range and
 interference from the crowd do not matter.

@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The printer counts as not reachable only after two failed checks in a row
+  (a failed probe is repeated after 5 s, one success resets at once). Only the
+  transitions are logged (single failed probes at debug level). A probe is
+  skipped when a receipt is queued and does not follow a print right away.
+- Printing over Bluetooth makes up to three attempts (pauses of 2 s, then 4 s)
+  and retries only errors that usually pass (host down, busy, timeout,
+  connection refused or reset); the worst case is 36 s.
+
 ### Fixed
 
+- A press prints whenever there is something to print, even if the printer was
+  not reachable at the last check: that state is only a hint for the LED ring
+  and the status page, which now says a press will still try. Previously a
+  single radio drop-out could make a press print nothing.
 - The Ethernet profile with the fixed link-local address is written again at
   boot: `tip-ethernet-profile.service` failed before its script ran, because
   its private network namespace could not be set up this early, so the

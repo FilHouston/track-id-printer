@@ -78,11 +78,16 @@ trusts the saved address again after every start, once the Bluetooth controller
 is on, and after every change of the address; the status page shows how that
 went. A failure is retried after a minute, then at longer intervals up to five
 minutes; printing does not wait for it. Every receipt opens a fresh connection to the address
-and channel; a failed attempt is retried once after two seconds. While the
-device is idle it checks every 20 seconds whether the printer accepts a
-connection (5 seconds after a printer that was reachable fails), and every print
-counts as such a check. The LED ring breathes and a press prints only while the
-last check succeeded; the test print in the web interface always tries. The
+and channel; a failed attempt is retried up to two more times, after two and
+then four seconds (only for errors that usually pass, such as "Host is down" or
+a busy channel). While the device is idle it checks every 20 seconds whether
+the printer accepts a connection, and every print counts as such a check. A
+single failed check changes nothing (it is repeated after 5 seconds); the
+printer counts as not reachable after two failed checks in a row, and one
+success makes it reachable again. The LED ring breathes while the printer
+counts as reachable. The state is a hint: a press always tries to print when
+there is something to print, even if the last checks failed, and so does the
+test print in the web interface. The
 serial port is `/dev/serial0` unless `--serial-port` names another one; the
 image is set up for Bluetooth only.
 
