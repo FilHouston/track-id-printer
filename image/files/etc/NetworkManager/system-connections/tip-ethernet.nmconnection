@@ -1,11 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Fil Houston
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The DJ network (invariant 6): DHCP client with a link-local address, no
-# server. This is the fallback profile: tip-ethernet-profile.service rewrites
-# the file at every boot with a fixed link-local address (address1) derived from
-# the board's serial number; this copy stays if that fails, and then the device
-# has DHCP only. A test keeps both equal except for the address line.
+# The DJ network (invariant 6). This is the fallback profile:
+# tip-ethernet-profile.service replaces it at every boot by a profile with a
+# fixed link-local address and adds a DHCP profile that is tried first; this
+# copy (DHCP without timeout) stays only if that fails.
 # NetworkManager refuses keyfiles that are not owned by root with mode 0600; the
 # image build sets that.
 #

@@ -108,12 +108,13 @@ class Profile:
     ) -> None:
         self.dir = directory
         self.output = directory / "out" / "tip-ethernet.nmconnection"
+        self.dhcp_output = directory / "out" / "tip-ethernet-dhcp.nmconnection"
         self.env = {
             **os.environ,
             "TIP_SERIAL_FILE": str(directory / "serial-number"),
             "TIP_MACHINE_ID_FILE": str(directory / "machine-id"),
             "TIP_MAC_FILE": str(directory / "address"),
-            "TIP_PROFILE_PATH": str(self.output),
+            "TIP_PROFILE_DIR": str(self.output.parent),
         }
         for name, content in (
             ("serial-number", serial),
@@ -231,48 +232,75 @@ def test_the_profile_is_private_and_replaced_atomically(tmp_path: Path) -> None:
     box.output.chmod(0o644)
     assert box.run().returncode == 0
     assert stat.S_IMODE(box.output.stat().st_mode) == 0o600
+    assert stat.S_IMODE(box.dhcp_output.stat().st_mode) == 0o600
     # No temporary file is left behind.
-    assert [path.name for path in box.output.parent.iterdir()] == [box.output.name]
+    assert sorted(path.name for path in box.output.parent.iterdir()) == [
+        box.dhcp_output.name,
+        box.output.name,
+    ]
     assert "old" not in box.output.read_text(encoding="utf-8")
 
 
-@needs_sh
-def test_the_profile_has_the_required_settings(tmp_path: Path) -> None:
-    box = Profile(tmp_path, serial=b"abc")
-    address, _ = box.address()
+def _parse(path: Path) -> configparser.ConfigParser:
     parser = configparser.ConfigParser(interpolation=None, strict=True)
     parser.optionxform = str  # type: ignore[assignment,method-assign]  # keys are case sensitive
-    parser.read_string(box.output.read_text(encoding="utf-8"))
+    parser.read_string(path.read_text(encoding="utf-8"))
+    return parser
+
+
+_COMMON_CONNECTION: dict[str, str] = {
+    "type": "ethernet",
+    "interface-name": "eth0",
+    "autoconnect": "true",
+    "mdns": "0",
+    "llmnr": "0",
+}
+
+
+@needs_sh
+def test_the_fixed_address_profile_has_the_required_settings(tmp_path: Path) -> None:
+    box = Profile(tmp_path, serial=b"abc")
+    address, _ = box.address()
+    parser = _parse(box.output)
     assert dict(parser["connection"]) == {
         "id": "tip-ethernet",
         "uuid": "3f3c23ea-f07a-41fc-b272-39be75f334ba",
-        "type": "ethernet",
-        "interface-name": "eth0",
-        "autoconnect": "true",
+        **_COMMON_CONNECTION,
+        "autoconnect-priority": "0",
         "autoconnect-retries": "0",
-        "mdns": "0",
-        "llmnr": "0",
     }
-    assert dict(parser["ipv4"]) == {
-        "method": "auto",
-        "address1": address,
-        "link-local": "1",
-        "dhcp-timeout": "2147483647",
-        "may-fail": "true",
-        "dhcp-send-hostname": "false",
-    }
+    # Method manual: NetworkManager 1.42 applies a static address next to
+    # method auto only after DHCP succeeded, which never happens without a server.
+    assert dict(parser["ipv4"]) == {"method": "manual", "address1": address}
     assert dict(parser["ipv6"]) == {"method": "disabled"}
 
 
 @needs_sh
-def test_the_profile_equals_the_fallback_keyfile_except_for_the_address(tmp_path: Path) -> None:
+def test_the_dhcp_profile_is_tried_first_and_gives_up(tmp_path: Path) -> None:
     box = Profile(tmp_path, serial=b"abc")
     box.address()
-    generated = _settings(box.output.read_text(encoding="utf-8"))
-    fallback = _settings(IMAGE_KEYFILE.read_text(encoding="utf-8"))
-    assert [line for line in generated if not line.startswith("address1=")] == fallback
-    assert sum(line.startswith("address1=169.254.") for line in generated) == 1
-    assert not any(line.startswith("address") for line in fallback)
+    parser = _parse(box.dhcp_output)
+    connection = dict(parser["connection"])
+    assert connection == {
+        "id": "tip-ethernet-dhcp",
+        "uuid": connection["uuid"],
+        **_COMMON_CONNECTION,
+        "autoconnect-priority": "10",
+        "autoconnect-retries": "1",
+    }
+    assert connection["uuid"] != "3f3c23ea-f07a-41fc-b272-39be75f334ba"
+    assert dict(parser["ipv4"]) == {
+        "method": "auto",
+        "link-local": "1",
+        "dhcp-timeout": "15",
+        "may-fail": "false",
+        "dhcp-send-hostname": "false",
+    }
+    assert dict(parser["ipv6"]) == {"method": "disabled"}
+    fixed = _parse(box.output)
+    assert int(parser["connection"]["autoconnect-priority"]) > int(
+        fixed["connection"]["autoconnect-priority"]
+    )
 
 
 def test_the_fallback_keyfile_keeps_dhcp_from_failing() -> None:

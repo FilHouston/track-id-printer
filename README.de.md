@@ -65,10 +65,10 @@ kein Ziel:
   nimmt nie am Sync teil.
 - Es schreibt nie auf Player oder Medien. Der Medienzugriff ist schreibgeschützt,
   ratenbegrenzt und pausiert, solange ein Player einen Track lädt.
-- Es betreibt nie einen DHCP-Server im DJ-Netzwerk. Es hat eine feste
-  Link-Local-Adresse (169.254.0.0/16), abgeleitet aus der Seriennummer der
-  Platine, wie sie auch die Player haben, und zusätzlich eine DHCP-Adresse, wo
-  ein DHCP-Server antwortet.
+- Es betreibt nie einen DHCP-Server im DJ-Netzwerk. Es bezieht eine
+  DHCP-Adresse, wo ein DHCP-Server antwortet, und nimmt sonst nach 15 Sekunden
+  eine feste Link-Local-Adresse (169.254.0.0/16), abgeleitet aus der
+  Seriennummer der Platine, wie sie auch die Player haben.
 - Es stellt seine Weboberfläche nie im DJ-Netzwerk bereit und verbindet das
   DJ-Netzwerk nie mit dem WLAN.
 - Wenn nicht sicher bekannt ist, was läuft, druckt es nichts und der LED-Ring

@@ -511,9 +511,10 @@ Alle Einstellungen sind in [docs/settings.md](settings.md) beschrieben.
 
 1. Stecke das Netzwerkkabel in einen freien Port des Switches im DJ-Netzwerk oder in einen
    LAN-Port eines Link-fähigen Mixers mit eingebautem Hub.
-2. Stecke das Netzteil ein. Das Gerät hat immer eine feste Link-Local-Adresse
-   (169.254.x.x, abgeleitet aus der Seriennummer der Platine), wie die Player,
-   und bezieht zusätzlich eine DHCP-Adresse, wo ein DHCP-Server antwortet. Auf der DJ-Seite muss nichts konfiguriert werden.
+2. Stecke das Netzteil ein. Das Gerät bezieht eine DHCP-Adresse, wo ein
+   DHCP-Server antwortet; sonst nimmt es nach etwa 15 Sekunden eine feste
+   Link-Local-Adresse (169.254.x.x, abgeleitet aus der Seriennummer der
+   Platine), wie die Player. Auf der DJ-Seite muss nichts konfiguriert werden.
    **UNGETESTET:** die feste Adresse und das DHCP-Verhalten an einem echten
    Switch sowie der ganze Datenweg mit echten Playern sind noch mit dem
    0.1.8-Image zu prüfen.

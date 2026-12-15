@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its private network namespace could not be set up this early, so the
   profile without a fixed address stayed. The log download now includes this
   unit and the system files step; the container smoke test checks the profile.
+- Ethernet on a DJ network without DHCP server: the fixed link-local address
+  is now a profile of its own (`tip-ethernet`, method manual) that
+  NetworkManager falls back to when the DHCP profile (`tip-ethernet-dhcp`,
+  tried first, 15 s) fails. NetworkManager 1.42 applied the static address
+  next to method auto only after DHCP succeeded, so the device had no address.
 
 ## [0.1.8] - 2026-12-15
 
