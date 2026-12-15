@@ -471,15 +471,15 @@ Pi ([ADR 0010](adr/0010-hardware-free-testability.md)).
 
 ## Open questions
 
-Tracked as issues on the corresponding milestones ([roadmap](roadmap.md)):
+Tracked as issues ([roadmap](roadmap.md)):
 
 - Do CDJ-2000NXS2 and CDJ-3000 send status packets to an announced device
-  with a virtual device number, like the CDJ-900NXS? (M6)
-- Which mixers provide usable on-air information? (M3, M6)
+  with a virtual device number, like the CDJ-900NXS?
+- Which mixers provide usable on-air information?
 - Behaviour with several media containing the same rekordbox IDs, and with
-  link loads between players. (M3)
-- Update process from ADR 0015 and ADR 0022 on a real device: the update from
-  the web interface end to end and a full rollback after a failed trial boot,
-  not yet tested. (M5)
-- The fixed link-local address and the DHCP behaviour on a real DJ network,
-  and the data path with real players, not yet tested on a device. (M3, M5)
+  link loads between players.
+- Update process from ADR 0015 and ADR 0022 on a real device: a full rollback
+  after a failed trial boot is not yet tested (the update from the web
+  interface end to end has been).
+- The DHCP behaviour on a real DJ network with a DHCP server, and the
+  behaviour of players other than the CDJ-900NXS, not yet tested on a device.

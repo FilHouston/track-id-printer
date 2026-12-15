@@ -1,7 +1,9 @@
 # Example scenarios
 
-Scenario files for `track-id-printer simulate`. They cover the exit scenarios
-of milestone M1 and use invented titles and artists only.
+Scenario files for `track-id-printer simulate`. They cover the basic scenarios
+(single deck, transition, mixed-out master, track just started, no metadata)
+and use
+invented titles and artists only.
 
 ```sh
 track-id-printer simulate examples/scenarios/transition.toml --out out

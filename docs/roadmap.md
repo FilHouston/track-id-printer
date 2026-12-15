@@ -6,9 +6,9 @@
 | --- | --- | --- |
 | M1 Simulation | done | — |
 | M2 Printing on real hardware | done (ESC/POS over Bluetooth, button, LED, RTC) | verified on a device: Bluetooth printing, button, LED ring (breathing and access-point blink; paper-out pattern open), RTC |
-| M3 Operation with CDJ-900NXS | done (listener, announcer, service, test protocol) | verified on a device (test builds, 2026-12-15, network without DHCP server): Ethernet with the link-local fallback, announcing as virtual device 7, player status, `export.pdb` over NFS, receipt on a button press; open: a network with a DHCP server |
-| M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | verified on a device except Wi-Fi client mode and the Bluetooth printer search (open, 0.1.9 image) |
-| M5 Robust image | done (image configuration, signed updates, boot guard) | partly verified (boot, read-only root, data partition, power cuts, polkit, update from the web interface incl. system files and trial boot confirmation, fixed address on Ethernet); open: boot guard rollback, firewall on Ethernet in operation, log of the previous start, the `/data` fix of the boot guard (0.1.9 image) |
+| M3 Operation with CDJ-900NXS | software done (listener, announcer, service, test protocol); exit criterion open (two-hour test set not run) | device test partly done: verified on a device (test builds, 2026-12-15, network without DHCP server): Ethernet with the link-local fallback, announcing as virtual device 7, player status, `export.pdb` over NFS, receipt on a button press; open: a network with a DHCP server |
+| M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | verified on a device except Wi-Fi client mode and the Bluetooth printer search (open) |
+| M5 Robust image | software done (image configuration, signed updates, boot guard); exit criterion open (100 random power cuts not run) | device test partly done (boot, read-only root, data partition, power cuts, polkit, update from the web interface incl. system files and trial boot confirmation, fixed address on Ethernet); open: boot guard rollback, firewall on Ethernet in operation, log of the previous start, the `/data` fix of the boot guard |
 | M6 Compatibility test | — | open |
 
 The enclosure and the rest of the reference build's wiring and
@@ -17,15 +17,15 @@ build). They are not open milestone work.
 
 The data path does not start from zero: announcing with a virtual device
 number, reading `export.pdb` over NFS from CDJ-900NXS players and printing
-raster receipts over Bluetooth to the reference printer have been in live use
-on a Raspberry Pi 4 for months ([ADR 0019](adr/0019-print-over-bluetooth.md),
-[ADR 0020](adr/0020-announce-with-a-virtual-device-number.md)). The image has run on a
+raster receipts over Bluetooth to the reference printer are described in
+[ADR 0019](adr/0019-print-over-bluetooth.md) and
+[ADR 0020](adr/0020-announce-with-a-virtual-device-number.md). The image has run on a
 Raspberry Pi 4 with the printer, the button and a DS3231 clock, and test
 builds of this code were verified with a CDJ-900NXS on a network without DHCP
 server (2026-12-15). What remains is a network with a DHCP server, Wi-Fi
 client mode, the remaining items of the test list, and players other than the
 CDJ-900NXS. The list is in
-[image/README.md](../image/README.md#to-be-tested-with-the-019-image); every
+[image/README.md](../image/README.md#to-be-tested); every
 open issue describes what has to be verified.
 
 Each milestone exists as a
@@ -79,7 +79,8 @@ Milestone: [M3](https://github.com/FilHouston/track-id-printer/milestone/3) · f
   [no-disturbance-protocol.md](testing/no-disturbance-protocol.md).
 
 **Exit:** a two-hour test set on CDJ-900NXS players without any measurable
-disturbance, with correct receipts.
+disturbance, with correct receipts. Not run yet; the data path itself has been
+verified on a device (see the status table).
 
 ## M4 – Setup interface
 
@@ -110,8 +111,9 @@ Milestone: [M5](https://github.com/FilHouston/track-id-printer/milestone/5) · f
 - Power-loss test (repeated unplugging during operation and during setup).
 
 **Exit:** 100 random power cuts without corruption; update and rollback work.
-Power cuts during operation, an update from the web interface and the trial
-boot confirmation have been verified on a device; the rest is open.
+Open. Power cuts during operation (not 100 of them), an update from the web
+interface and the trial boot confirmation have been verified on a device; the
+rollback after a failed trial boot and the 100-cut series are open.
 
 ## M6 – Compatibility test CDJ-2000NXS2 / CDJ-3000
 
