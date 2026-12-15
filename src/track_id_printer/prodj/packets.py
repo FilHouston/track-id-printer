@@ -30,7 +30,7 @@ from __future__ import annotations
 import enum
 import ipaddress
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 MAGIC: Final = b"Qspt1WmJOL"
@@ -138,6 +138,11 @@ class KeepAlive:
     name: str
     mac: str
     ip: ipaddress.IPv4Address
+    sender: ipaddress.IPv4Address | None = field(default=None, compare=False)
+    """Source address of the datagram, set by the listener; ``None`` if unknown.
+
+    The ``ip`` field comes from the payload and is not trustworthy on its own.
+    """
 
     @property
     def is_mixer(self) -> bool:

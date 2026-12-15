@@ -26,6 +26,7 @@ File layout (all integers little-endian):
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Final
 
@@ -79,6 +80,14 @@ _ALBUM_NAME_FAR: Final = 0x16
 _STRING_LONG_ASCII: Final = 0x40
 _STRING_LONG_UTF16: Final = 0x90
 _STRING_LONG_HEADER: Final = 4
+
+# Resource limits against crafted files (rows may share one long string).
+MAX_STRING_BYTES: Final = 1024
+"""Bytes decoded per string; longer strings are truncated."""
+MAX_ROWS_PER_TABLE: Final = 200_000
+"""Live rows visited per table (tracks, artists, albums)."""
+MAX_TRACKS: Final = 200_000
+"""Tracks kept in the index."""
 
 _UNKNOWN_ID: Final = 0
 """Artist and album ID of a track without artist or album."""
@@ -174,14 +183,20 @@ def _read_string(data: bytes, pos: int, end: int) -> str:
         total = _u16(data, pos + 1, end)
         if total < _STRING_LONG_HEADER or pos + total > end:
             raise _OutOfBoundsError
-        raw = data[pos + _STRING_LONG_HEADER : pos + total]
+        raw = data[
+            pos + _STRING_LONG_HEADER : min(
+                pos + total, pos + _STRING_LONG_HEADER + MAX_STRING_BYTES
+            )
+        ]
         encoding = "ascii" if first == _STRING_LONG_ASCII else "utf-16-le"
     else:
         length = (first >> 1) - 1
         if length < 0 or pos + 1 + length > end:
             raise _OutOfBoundsError
-        raw = data[pos + 1 : pos + 1 + length]
+        raw = data[pos + 1 : pos + 1 + min(length, MAX_STRING_BYTES)]
         encoding = "ascii"
+    if encoding == "utf-16-le":
+        raw = raw[: len(raw) & ~1]
     return raw.decode(encoding, errors="replace")
 
 
@@ -206,8 +221,8 @@ def _table_directory(data: bytes, page_size: int) -> dict[int, tuple[int, int]]:
 
 def _walk_rows(
     data: bytes, page_size: int, table_type: int, table: tuple[int, int]
-) -> list[tuple[int, int]]:
-    """Return ``(row start, row limit)`` of all live rows of one table.
+) -> Iterator[tuple[int, int]]:
+    """Yield ``(row start, row limit)`` of the live rows of one table.
 
     Follows the page chain from the first page until the last page has been
     processed. A page that was seen before or lies outside the (possibly
@@ -216,7 +231,7 @@ def _walk_rows(
     """
     first, last = table
     page_count = len(data) // page_size
-    rows: list[tuple[int, int]] = []
+    yielded = 0
     seen: set[int] = set()
     page = first
     while page < page_count and page not in seen:
@@ -224,24 +239,31 @@ def _walk_rows(
         start = page * page_size
         page_type = int.from_bytes(data[start + _PAGE_TYPE : start + _PAGE_TYPE + 4], "little")
         if page_type == table_type:
-            rows.extend(_page_rows(data, start, start + page_size))
+            for row in _page_rows(data, start, start + page_size):
+                if yielded >= MAX_ROWS_PER_TABLE:
+                    return
+                yielded += 1
+                yield row
         if page == last:
             break
         page = int.from_bytes(data[start + _PAGE_NEXT : start + _PAGE_NEXT + 4], "little")
-    return rows
 
 
-def _page_rows(data: bytes, start: int, end: int) -> list[tuple[int, int]]:
-    """Return ``(row start, row limit)`` of the live rows of one data page."""
+def _page_rows(data: bytes, start: int, end: int) -> Iterator[tuple[int, int]]:
+    """Yield ``(row start, row limit)`` of the live rows of one data page.
+
+    A page whose row index would not fit into the page is skipped.
+    """
     if data[start + _PAGE_FLAGS] & _FLAG_NOT_DATA_PAGE:
-        return []
+        return
     counts = int.from_bytes(data[start + _PAGE_ROW_COUNTS : start + _PAGE_ROW_COUNTS + 3], "little")
     offset_count = counts & _ROW_OFFSETS_MASK
     group_count = -(-offset_count // _GROUP_ROWS)
     heap = start + _PAGE_HEAP_START
+    if group_count * _GROUP_SIZE > end - heap:
+        return
     # Rows must not reach into the row index.
     limit = end - group_count * _GROUP_SIZE
-    rows: list[tuple[int, int]] = []
     for group in range(group_count):
         base = end - group * _GROUP_SIZE
         presence_pos = base - _GROUP_PRESENCE
@@ -256,8 +278,7 @@ def _page_rows(data: bytes, start: int, end: int) -> list[tuple[int, int]]:
                 break
             row = heap + int.from_bytes(data[pos : pos + 2], "little")
             if row < limit:
-                rows.append((row, limit))
-    return rows
+                yield (row, limit)
 
 
 def _parse_track(data: bytes, row: int, limit: int) -> tuple[int, _RawTrack]:
@@ -332,7 +353,10 @@ def parse_export(data: bytes) -> ExportDatabase:
                 track_id, raw = _parse_track(data, row, limit)
             except _OutOfBoundsError:
                 continue
-            raw_tracks.setdefault(track_id, raw)
+            if track_id not in raw_tracks:
+                if len(raw_tracks) >= MAX_TRACKS:
+                    break
+                raw_tracks[track_id] = raw
 
     # Only names that some track refers to are kept.
     wanted_artists = {t.artist_id for t in raw_tracks.values()} - {_UNKNOWN_ID}

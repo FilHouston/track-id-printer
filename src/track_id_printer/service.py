@@ -103,6 +103,7 @@ from track_id_printer.printer.escpos import PrintDensity
 from track_id_printer.printer.serial_printer import DEFAULT_PORT, FlowControl
 from track_id_printer.privileged import DataPartition, PrivilegedActions
 from track_id_printer.prodj.announcer import Announcer
+from track_id_printer.prodj.host_check import PlayerHostCheck
 from track_id_printer.prodj.listener import ListenerPorts, ProDjListener
 from track_id_printer.prodj.packets import KeepAlive, Packet
 from track_id_printer.prodj.packets import PlayerStatus as PlayerStatusPacket
@@ -639,6 +640,10 @@ AnnouncerFactory = Callable[[str, Callable[[], float]], Announcer]
 """Builds the announcer for an interface name and the service clock."""
 
 
+HostCheckFactory = Callable[[str], Callable[[KeepAlive], bool]]
+"""Creates the check for the address of a player (given the DJ interface)."""
+
+
 def _create_announcer(interface: str, clock: Callable[[], float]) -> Announcer:
     return Announcer(interface, clock=clock)
 
@@ -682,6 +687,7 @@ class DeviceService:
         privileged: PrivilegedActions | None = None,
         announcer_factory: AnnouncerFactory = _create_announcer,
         bluetooth_setup: BluetoothSetup | None = None,
+        host_check_factory: HostCheckFactory = PlayerHostCheck,
     ) -> None:
         """Create the service; nothing is opened until :meth:`start` (or :meth:`run`)."""
         self._options = options
@@ -698,6 +704,7 @@ class DeviceService:
         self._healthy_after_s = healthy_after_s
         self._healthy_due: float | None = None
         self._announcer_factory = announcer_factory
+        self._host_check_factory = host_check_factory
         self._bluetooth_setup = bluetooth_setup or (
             FakeBluetoothSetup() if options.fake_hardware else BluetoothctlSetup()
         )
@@ -822,7 +829,12 @@ class DeviceService:
         )
         self._trust.want(self._trust_target(settings))
         self._fetch = _TrackingFetcher(self._fetcher_override or ExportPdbFetcher())
-        self._source = ProDjLinkPdbSource(self._fetch)
+        host_check = (
+            self._host_check_factory(self._options.interface)
+            if self._options.interface is not None
+            else None
+        )
+        self._source = ProDjLinkPdbSource(self._fetch, host_check)
         self._selection_settings = to_selection_settings(settings)
         self._controller = PrintController(
             self._source,

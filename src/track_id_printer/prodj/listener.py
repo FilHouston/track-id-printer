@@ -22,19 +22,21 @@ example a development tool) can coexist.
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import selectors
 import socket
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from track_id_printer.prodj.packets import (
     KEEP_ALIVE_PORT,
     MAX_DATAGRAM_SIZE,
     STATUS_PORT,
+    KeepAlive,
     Packet,
     parse_packet,
 )
@@ -83,12 +85,17 @@ class ReceiveOnlySocket:
         """Remove the socket from ``selector``."""
         selector.unregister(self._sock)
 
-    def receive(self) -> bytes | None:
-        """Return the next datagram, or ``None`` if none is waiting."""
+    def receive(self) -> tuple[bytes, ipaddress.IPv4Address | None] | None:
+        """Return the next datagram with its sender, or ``None`` if none is waiting."""
         try:
-            return self._sock.recv(_RECEIVE_BUFFER_SIZE)
+            data, address = self._sock.recvfrom(_RECEIVE_BUFFER_SIZE)
         except (BlockingIOError, InterruptedError):
             return None
+        try:
+            sender: ipaddress.IPv4Address | None = ipaddress.IPv4Address(address[0])
+        except ValueError:
+            sender = None
+        return data, sender
 
     def close(self) -> None:
         """Close the socket."""
@@ -225,9 +232,12 @@ class ProDjListener:
                 return
             if data is None:
                 return
-            packet = parse_packet(logical_port, data)
+            payload, sender = data
+            packet = parse_packet(logical_port, payload)
             if packet is None:
                 continue
+            if isinstance(packet, KeepAlive):
+                packet = replace(packet, sender=sender)
             try:
                 self._on_packet(packet, self._clock())
             except Exception:

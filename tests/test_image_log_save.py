@@ -10,6 +10,7 @@ directory.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -67,7 +68,7 @@ def test_script_units_equal_the_download_units() -> None:
 class Sandbox:
     """A copy of the script that works in a temporary directory with stub programs."""
 
-    def __init__(self, directory: Path, journal_lines: int) -> None:
+    def __init__(self, directory: Path, journal_lines: int, owner: int | None = None) -> None:
         self.dir = directory
         self.log = directory / "calls.log"
         (directory / "data").mkdir()
@@ -88,7 +89,11 @@ class Sandbox:
         )
         install.chmod(0o755)
         text = SCRIPT.read_text(encoding="utf-8")
-        text = text.replace("LOG_DIR=/data/log", f"LOG_DIR={directory}/data/log")
+        text = text.replace("LOG_DIR=/data/log\n", f"LOG_DIR={directory}/data/log\n")
+        # the test does not run as root: the directory belongs to the current user
+        text = text.replace(
+            "LOG_DIR_OWNER=0", f"LOG_DIR_OWNER={os.getuid() if owner is None else owner}"
+        )
         text = text.replace(
             "ACTION=/usr/local/lib/track-id-printer/privileged-action", f"ACTION={action}"
         )
@@ -151,3 +156,66 @@ def test_script_returns_data_to_read_only_when_writing_fails(tmp_path: Path) -> 
     (tmp_path / "data" / "log").write_text("a file where the directory should be")
     assert box.run().returncode != 0
     assert box.actions() == ["action data-rw", "action data-ro"]
+
+
+@needs_sh
+def test_script_creates_the_directory_without_write_access_for_others(tmp_path: Path) -> None:
+    box = Sandbox(tmp_path, journal_lines=1)
+    assert box.run().returncode == 0
+    assert (tmp_path / "data" / "log").stat().st_mode & 0o022 == 0
+
+
+@needs_sh
+def test_script_refuses_a_symlinked_log_directory(tmp_path: Path) -> None:
+    box = Sandbox(tmp_path, journal_lines=1)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    elsewhere.chmod(0o700)
+    (tmp_path / "data" / "log").symlink_to(elsewhere)
+    result = box.run()
+    assert result.returncode != 0
+    assert "symbolic link" in result.stderr
+    assert list(elsewhere.iterdir()) == []
+    assert elsewhere.stat().st_mode & 0o777 == 0o700  # not chmod'ed through the link
+    assert box.actions() == ["action data-rw", "action data-ro"]
+
+
+@needs_sh
+def test_script_refuses_a_directory_of_another_owner(tmp_path: Path) -> None:
+    box = Sandbox(tmp_path, journal_lines=1, owner=os.getuid() + 1)
+    (tmp_path / "data" / "log").mkdir()
+    result = box.run()
+    assert result.returncode != 0
+    assert "wrong owner" in result.stderr
+    assert list((tmp_path / "data" / "log").iterdir()) == []
+    assert box.actions() == ["action data-rw", "action data-ro"]
+
+
+@needs_sh
+@pytest.mark.parametrize("mode", [0o775, 0o757, 0o777])
+def test_script_refuses_a_directory_writable_by_others(tmp_path: Path, mode: int) -> None:
+    box = Sandbox(tmp_path, journal_lines=1)
+    log_dir = tmp_path / "data" / "log"
+    log_dir.mkdir()
+    log_dir.chmod(mode)
+    result = box.run()
+    assert result.returncode != 0
+    assert "writable by others" in result.stderr
+    assert list(log_dir.iterdir()) == []
+
+
+@needs_sh
+def test_script_replaces_links_at_the_target_names(tmp_path: Path) -> None:
+    box = Sandbox(tmp_path, journal_lines=1)
+    log_dir = tmp_path / "data" / "log"
+    log_dir.mkdir(mode=0o755)
+    log_dir.chmod(0o755)
+    victim = tmp_path / "victim"
+    victim.write_text("untouched")
+    (log_dir / "previous-start.txt.tmp").symlink_to(victim)
+    (log_dir / "previous-start.txt").symlink_to(victim)
+    assert box.run().returncode == 0
+    assert victim.read_text() == "untouched"
+    assert not box.target.is_symlink()
+    assert "Saved at shutdown" in box.target.read_text(encoding="utf-8")
+    assert not (log_dir / "previous-start.txt.tmp").exists()

@@ -99,6 +99,18 @@ SystemCallFilter=capset
 # AF_BLUETOOTH is the RFCOMM socket to the receipt printer.
 RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK AF_BLUETOOTH
 
+# Resources: a crafted export.pdb or a flood of connections must not take the
+# whole device down (the smallest supported Pi 4 has 1 GB of RAM, ADR 0018).
+# Above MemoryHigh the service is throttled and reclaimed; at MemoryMax the
+# kernel kills it and Restart=on-failure starts it again. The service runs
+# about 20 threads (main, listener, announcer, printer, system, wifi and
+# export-pdb workers, web, web-control, button, 4 web workers with their
+# dispatcher); TasksMax leaves room for the programs it starts (ip, nmcli,
+# journalctl, hwclock).
+MemoryHigh=384M
+MemoryMax=512M
+TasksMax=128
+
 # Devices: only the GPIO controller. The printer is a socket, not a device
 # node; ttyAMA0 belongs to the Bluetooth controller and stays closed.
 DevicePolicy=closed

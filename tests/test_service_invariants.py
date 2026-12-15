@@ -177,7 +177,15 @@ def announcing_harness(
         png_dir=tmp_path / "png",
         interface="lo",
     )
-    return build_harness(options=options, announcer_factory=rig.factory), rig
+    # The simulated player sits on the loopback address, which the real check rejects.
+    return (
+        build_harness(
+            options=options,
+            announcer_factory=rig.factory,
+            host_check_factory=lambda interface: lambda packet: True,
+        ),
+        rig,
+    )
 
 
 def run(harness: Harness, rig: AnnouncerRig, seconds: float) -> None:
@@ -268,3 +276,22 @@ def test_the_status_reports_the_announcer_only_with_an_interface(
     assert (status.state, status.device_number, status.collisions) == ("waiting", None, 0)
     harness.service.shutdown()
     assert rig.announcer.stopped
+
+
+def test_a_player_address_outside_the_dj_network_is_not_used_for_track_data(
+    build_harness: Callable[..., Harness],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    rig = AnnouncerRig()
+    options = ServiceOptions(
+        settings_path=tmp_path / "settings" / "settings.json",
+        printer=PrinterKind.PNG,
+        png_dir=tmp_path / "png",
+        interface="lo",
+    )
+    # The default check applies; the loopback "player" is not a valid NFS target.
+    harness = build_harness(options=options, announcer_factory=rig.factory)
+    with caplog.at_level("WARNING"):
+        harness.feed_deck(mixer=True)
+    assert "ignoring the address 127.0.0.1" in caplog.text
