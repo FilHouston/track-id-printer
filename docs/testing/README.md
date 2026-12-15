@@ -6,7 +6,7 @@ describe the tests that need real players.
 
 | Document | Purpose | Milestones |
 | --- | --- | --- |
-| [no-disturbance-protocol.md](no-disturbance-protocol.md) | Proves that the device never disturbs a running DJ set (invariant 1): measurements with and without the device, and a packet capture of the device's own traffic | [M3](../roadmap.md#m3--operation-with-cdj-900nxs), [M6](../roadmap.md#m6--compatibility-test-cdj-2000nxs2--cdj-3000) |
+| [no-disturbance-protocol.md](no-disturbance-protocol.md) | Checks that the device never disturbs a running DJ set (invariant 1): measurements with and without the device, and a packet capture of the device's own traffic | [M3](../roadmap.md#m3--operation-with-cdj-900nxs), [M6](../roadmap.md#m6--compatibility-test-cdj-2000nxs2--cdj-3000) |
 
 ## Runs
 

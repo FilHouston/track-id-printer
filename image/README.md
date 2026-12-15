@@ -15,12 +15,12 @@ that applies it. Decisions: [ADR 0018](../docs/adr/0018-platform-raspberry-pi-4.
 [0022](../docs/adr/0022-system-files-in-update-bundles.md). Pins: [hardware/wiring.md](../hardware/wiring.md).
 
 **Status: run on a device (Raspberry Pi 4, with test builds of this code), except for the
-points listed under "To be tested with the 0.1.9 image".** The image is built
+points listed under "To be tested".** The image is built
 by the release workflow (`.github/workflows/release.yml`) on a GitHub-hosted
 ARM runner, including the data partition with the application. What CI can
 check is listed under "Checks"; what was observed on the device is listed
 under "Verified on a device"; everything else is marked **UNTESTED** below
-and is checked with the 0.1.9 image.
+and still has to be checked on a device.
 
 ## Layout
 
@@ -576,8 +576,7 @@ fail in the container; that is expected.
 ## Verified on a device
 
 Observed on a Raspberry Pi 4 with the Bluetooth printer Netum NT-1809DD, the
-button, the LED ring and a DS3231 real-time clock. Earlier checks ran with a
-0.1.7 image:
+button, the LED ring and a DS3231 real-time clock, with test builds of this code:
 
 - Boot of the image, the read-only overlay root and writes to the data
   partition (remount through the privileged action).
@@ -615,17 +614,7 @@ unmanaged link without a DHCP server:
 - The button gestures; the long press was triggered by bridging the button
   pins.
 
-Earlier versions failed on the device (see the changelog). One example: saving failed with "Read-only
-file system" on 0.1.1 and 0.1.2. Two causes, both fixed in 0.1.4: `mount`
-merged the `ro` of the fstab entry into every remount (now
-`--options-source=disable`), and the service's copy of the mount kept the
-mount point flag it was created with (now `data-ro` leaves the mount point
-writable and the file system read-only, and runs before every start). In 0.1.4
-and 0.1.5 `data-ro` ran as `ExecStartPre=+`, which does not reach the system's
-mount; now the service pulls in `tip-action@data-ro.service`, and the
-container test mounts `/data` read-only as the device does.
-
-## To be tested with the 0.1.9 image
+## To be tested
 
 These are **UNTESTED**. The files exist and pass the checks above; none of
 these behaviours has been observed on a device yet.
@@ -653,15 +642,14 @@ these behaviours has been observed on a device yet.
 - The log of the previous start (`tip-log-save.service`) after a clean
   shutdown and reboot.
 - The boot guard's `/data` fix (writes to `/data` after a confirmed trial
-  boot) and the hysteresis of the printer reachability check, both new in
-  0.1.9: to be checked with the 0.1.9 image.
+  boot) and the hysteresis of the printer reachability check.
 - The stability of the printer connection while the setup access point is
   open: drop-outs were seen with the access point open for hours.
 
 ## Open points
 
-- None in the software. Everything marked UNTESTED above is verified with the
-  0.1.9 image on a device.
+- Everything listed under "To be tested" is open: the software for it exists
+  and passes the checks above, but it has not been observed on a device yet.
 
 The image deliberately targets Raspberry Pi OS Bookworm (pi-gen branch
 `bookworm-arm64`). Trixie is not supported until the Bookworm image has passed

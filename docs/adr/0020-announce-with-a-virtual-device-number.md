@@ -11,11 +11,12 @@ never announces itself. That question could only be answered by measurement,
 and a design that might receive nothing is a poor base for a device others
 are meant to rebuild.
 
-Announcing as a non-player device is a known and proven behaviour: a
-Raspberry Pi 4 has announced itself with a virtual device number in the range
-7–15 for months during live DJ sets on CDJ-900NXS players while reading
-`export.pdb` over NFS, without disturbing a set. Measured over 120 seconds
-there: twelve claim packets after five seconds of observation, then exactly
+Announcing as a non-player device is a known behaviour: an earlier,
+separate setup on a Raspberry Pi 4 announced itself with a virtual device
+number in the range 7–15 on CDJ-900NXS players while reading `export.pdb`
+over NFS, with no disturbance reported. This project has not measured that
+yet (see the [no-disturbance protocol](../testing/no-disturbance-protocol.md)).
+Measured over 120 seconds there: twelve claim packets after five seconds of observation, then exactly
 one keep-alive packet every 1.5 seconds, and nothing on the beat and status
 ports. Two details turned out to matter:
 

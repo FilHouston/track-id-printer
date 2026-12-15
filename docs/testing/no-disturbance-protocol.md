@@ -1,11 +1,16 @@
 # No-disturbance test protocol
 
-This protocol proves [invariant 1](../architecture.md#invariants): the device
+This protocol checks [invariant 1](../architecture.md#invariants): the device
 never disturbs a running DJ set. It compares a Pro DJ Link setup without the
 device to the same setup with the device, on real players. It is run in
 milestone M3 on CDJ-900NXS players and again in M6 on CDJ-2000NXS2 and
 CDJ-3000 setups. Everyone who has a Pro DJ Link setup is welcome to run it and
 contribute the results.
+
+**Status:** the protocol has not been run on real players yet (see the runs
+table in [README.md](README.md)). Until it has, "does not disturb a set" is a
+design goal, not a measured result. Do not use the device in a live
+performance before you have run it on your own setup.
 
 The protocol has two parts:
 

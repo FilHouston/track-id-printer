@@ -1,7 +1,7 @@
 # Settings
 
 This is the catalogue of settings that the web interface offers
-([ADR 0014](adr/0014-wifi-client-and-timed-access-point.md), milestone M4).
+([ADR 0014](adr/0014-wifi-client-and-timed-access-point.md)).
 
 Settings are stored on the settings partition and written only when the user
 saves ([ADR 0008](adr/0008-read-only-root-and-rtc.md)).

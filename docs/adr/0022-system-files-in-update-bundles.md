@@ -197,7 +197,7 @@ broken application code.
 
 A device can only install a format 2 bundle if its installed application
 understands format 2, and it can only apply the system files if its image has
-the boot step. Devices with version 0.1.7 or older need one flash of an
+the boot step. Devices with a pre-release build before 0.1.9 need one flash of an
 image with this change; after that, both come with every update.
 
 The allow-list is part of the installed application (for installing) and of
@@ -256,7 +256,7 @@ that the service started with it.
 - Reloading systemd during early boot and queueing `default.target` again
   are only checked in the container smoke test so far; they have to be
   confirmed on a device.
-- Devices with 0.1.7 or older need one more flash.
+- Devices with a pre-release build before 0.1.9 need one more flash.
 
 ## Alternatives considered
 
@@ -279,7 +279,7 @@ that the service started with it.
 - **Verifying only at installation and trusting the files at boot:** turns
   write access to `/data` as `tip` into root access at the next boot.
 - **Packing the system files into a wheel**, so that format 1 and devices
-  with 0.1.7 accept the bundle: those devices keep no signature with the
+  with a pre-release build accept the bundle: those devices keep no signature with the
   release, so the boot step could not verify the files, and they have no boot
   step anyway.
 - **Letting a bundle replace the boot guard** (with or without a trial for

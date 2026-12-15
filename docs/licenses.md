@@ -92,7 +92,7 @@ project's code.
 
 | Component | Purpose | License | Notes |
 | --- | --- | --- | --- |
-| Raspberry Pi OS Lite | Operating system | Various free licenses (Debian) | Distributed as part of the image (M5) with its own source offer. |
+| Raspberry Pi OS Lite | Operating system | Various free licenses (Debian) | Distributed as part of the image with its own source offer. |
 | NetworkManager or dhcpcd | DHCP client with link-local fallback, setup access point | GPL-2.0-or-later / BSD-2-Clause | |
 | hostapd | Setup access point (if not via NetworkManager) | BSD-3-Clause | |
 | dnsmasq | DHCP/DNS on the setup Wi-Fi only (never on Ethernet) | GPL-2.0-only OR GPL-3.0-only | Separate program. |
