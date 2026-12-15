@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Ethernet profile with the fixed link-local address is written again at
+  boot: `tip-ethernet-profile.service` failed before its script ran, because
+  its private network namespace could not be set up this early, so the
+  profile without a fixed address stayed. The log download now includes this
+  unit and the system files step; the container smoke test checks the profile.
+- The device announces itself on the DJ network: the service's system call
+  filter killed `ip`, which the announcer runs to read the addresses of eth0
+  (`ip` drops its capabilities with `capset`), so it never saw an address.
+- Ethernet on a DJ network without DHCP server: the fixed link-local address
+  is now a profile of its own (`tip-ethernet`, method manual) that
+  NetworkManager falls back to when the DHCP profile (`tip-ethernet-dhcp`,
+  tried first, 15 s) fails. NetworkManager 1.42 applied the static address
+  next to method auto only after DHCP succeeded, so the device had no address.
+
 ## [0.1.8] - 2026-12-15
 
 First release. Versions 0.1.0 to 0.1.7 were withdrawn before publication

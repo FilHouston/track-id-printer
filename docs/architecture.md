@@ -38,7 +38,8 @@ them is a bug, regardless of what it enables.
    player's medium can slow down track loading on older players.
 6. **No DHCP server, no router.** On Ethernet the device has a fixed link-local
    address in 169.254.0.0/16 derived from the board's serial number, as the
-   players have one, plus a DHCP address where a DHCP server answers. It never hands out addresses there, never serves the web
+   players have one, or a DHCP address where a DHCP server answers (tried
+   first, 15 seconds). It never hands out addresses there, never serves the web
    interface there, and never routes or bridges between Wi-Fi and Ethernet.
 7. **Print nothing rather than something wrong.** If the device cannot tell
    with certainty what is playing, it prints nothing and the LED ring does not
@@ -395,8 +396,8 @@ Details: [hardware/](../hardware/).
 - **Time.** The DS3231 provides the time at boot. There is usually no internet
   on a DJ network; the web interface can set the clock from the browser's
   time, and NTP is used when a known Wi-Fi network has internet access.
-- **Network.** On Ethernet: a fixed link-local address plus DHCP where a
-  server answers; no other network services, and a firewall that admits only the data path. Wi-Fi is
+- **Network.** On Ethernet: DHCP where a server answers, otherwise a fixed
+  link-local address; no other network services, and a firewall that admits only the data path. Wi-Fi is
   used only for configuration (see below).
 - **Image configuration.** Boot configuration, overlay root, fstab, network
   profiles, firewall, systemd units and the pi-gen build recipe are in

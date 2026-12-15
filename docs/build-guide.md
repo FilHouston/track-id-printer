@@ -507,9 +507,10 @@ All settings are described in [docs/settings.md](settings.md).
 
 1. Plug the network cable into a free port of the DJ network switch, or into a
    LAN port of a link-capable mixer that has a built-in hub.
-2. Plug in the power supply. The device always has a fixed link-local address
-   (169.254.x.x, derived from the board's serial number), like the players, and
-   takes an additional DHCP address where a DHCP server answers. Nothing has to be configured on the DJ side.
+2. Plug in the power supply. The device takes a DHCP address where a DHCP
+   server answers; otherwise, after about 15 seconds, it uses a fixed link-local
+   address (169.254.x.x, derived from the board's serial number), like the
+   players. Nothing has to be configured on the DJ side.
    **UNTESTED:** the fixed address and the DHCP behaviour on a real switch,
    and the whole data path with real players, are still to be checked with
    the 0.1.8 image.

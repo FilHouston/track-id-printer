@@ -24,7 +24,7 @@ JOURNALCTL=/usr/bin/journalctl
 MAX_BYTES=1048576
 LOG_LINES=2000
 KERNEL_LOG_LINES=500
-UNITS="track-id-printer.service tip-action@*.service tip-boot-guard*.service tip-rtc-load.service tip-wifi-off.service tip-bluetooth-on.service NetworkManager.service"
+UNITS="track-id-printer.service tip-action@*.service tip-boot-guard*.service tip-rtc-load.service tip-wifi-off.service tip-bluetooth-on.service tip-ethernet-profile.service tip-system-files.service NetworkManager.service"
 
 work="$(mktemp -d /run/tip-log-save.XXXXXX)"
 rw=no

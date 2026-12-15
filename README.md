@@ -65,9 +65,10 @@ a goal:
   in sync.
 - It never writes to players or media. Media access is read-only, rate limited
   and paused while a player is loading a track.
-- It never runs a DHCP server on the DJ network. It has a fixed
+- It never runs a DHCP server on the DJ network. It takes a DHCP address where
+  a DHCP server answers, and otherwise falls back after 15 seconds to a fixed
   link-local address (169.254.0.0/16) derived from the board's serial number,
-  like the players have one, plus a DHCP address where a DHCP server answers.
+  like the players have one.
 - It never offers its web interface on the DJ network and never connects the
   DJ network to Wi-Fi.
 - If it does not know for sure what is playing, it prints nothing and the LED

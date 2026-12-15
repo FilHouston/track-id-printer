@@ -38,6 +38,8 @@ LOG_UNITS: Final = (
     "tip-rtc-load.service",
     "tip-wifi-off.service",
     "tip-bluetooth-on.service",
+    "tip-ethernet-profile.service",
+    "tip-system-files.service",
     "NetworkManager.service",
 )
 """Units whose messages are part of the download (journalctl accepts patterns)."""

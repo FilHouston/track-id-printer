@@ -189,43 +189,49 @@ timeout" mode for `ipv4.method auto`. With `ipv4.link-local=enabled` and the
 default DHCP timeout (45 s) the activation fails on a network without a DHCP
 server (`ip-config-unavailable`; `ipv4.may-fail` only helps when another IP
 family succeeds, and IPv6 is disabled), the connection is torn down and tried
-again, and the link-local address never stays. The image therefore gives the
-device a fixed link-local address, like the players on an unmanaged switch:
+again, and the link-local address never stays. A static address next to
+`ipv4.method auto` does not help either: NetworkManager 1.42 applies it only
+once DHCP succeeded (seen on a device with an infinite DHCP timeout). The image
+therefore uses two profiles and lets NetworkManager fall back from one to the
+other:
+
+- `tip-ethernet-dhcp`: `ipv4.method=auto`, `ipv4.dhcp-timeout=15`,
+  `ipv4.may-fail=false`, `connection.autoconnect-priority=10`,
+  `connection.autoconnect-retries=1`. Tried first; used where a DHCP server
+  answers.
+- `tip-ethernet`: `ipv4.method=manual` with a fixed link-local address,
+  `connection.autoconnect-priority=0`, `connection.autoconnect-retries=0`
+  (retried forever). When the DHCP profile failed, NetworkManager activates
+  this one, as on an unmanaged switch where the players use link-local
+  addresses. So the device announces itself about 15 seconds after the cable
+  is plugged in.
+
+Both have IPv6 disabled, no mDNS or LLMNR and no host name in DHCP requests.
 
 - `tip-ethernet-profile.service` runs `ethernet-profile` at every boot before
-  NetworkManager starts and writes the complete keyfile
-  `/etc/NetworkManager/system-connections/tip-ethernet.nmconnection` (atomically,
-  mode 0600; the root file system is a RAM overlay, so the file is new at every
-  boot). Nothing requires the unit: if it fails, the keyfile of the image
-  stays (same settings, no fixed address: DHCP only).
-- The address is `169.254.A.B/16`, `address1` of `ipv4`. A and B are the first
-  two bytes of the SHA-256 of the board's serial number
+  NetworkManager starts and writes both keyfiles to
+  `/etc/NetworkManager/system-connections/` (atomically, mode 0600; the root
+  file system is a RAM overlay, so the files are new at every boot). Nothing
+  requires the unit: if it fails, the keyfile `tip-ethernet` of the image stays
+  (DHCP without timeout, no fixed address).
+- The address is `169.254.A.B/16`. A and B are the first two bytes of the
+  SHA-256 of the board's serial number
   (`/sys/firmware/devicetree/base/serial-number`; else `/etc/machine-id`, else the
   MAC address of `eth0`, else a fixed string with a warning), each mapped to
   1..254. The address is the same at every boot, never in 169.254.0.0/24 or
   169.254.255.0/24 (reserved by RFC 3927), and differs between devices except
-  for a chance of 1 in 64516; a collision is reported by NetworkManager's
-  address conflict detection. The script prints the address and the kind of
+  for a chance of 1 in 64516. The script prints the address and the kind of
   identity it used (not the serial number) to the journal.
-- `ipv4.method=auto` keeps the DHCP client: for `auto`, static addresses are added
-  to the automatic configuration. `ipv4.dhcp-timeout=2147483647` (infinity)
-  means the activation never fails for lack of a server, and a lease is taken
-  whenever a server answers; the fixed address stays alongside.
-  `ipv4.link-local=disabled` (value 1) because the fixed address replaces the
-  random one, so the device has one predictable link-local source address.
-  `connection.autoconnect-retries=0` retries forever if an activation fails.
-  `ipv4.may-fail=true` stays, but it is not what keeps the connection up.
 
 The settings are those of
 [NetworkManager 1.42](https://networkmanager.dev/docs/api/1.42.4/nm-settings-nmcli.html).
 The script and the unit are on the allow-list of update bundles
-([ADR 0022](../docs/adr/0022-system-files-in-update-bundles.md)); the keyfile
-is not (it is written at boot). Tests: `tests/test_image_ethernet_profile.py`.
+([ADR 0022](../docs/adr/0022-system-files-in-update-bundles.md)); the keyfiles
+are not (they are written at boot). Tests: `tests/test_image_ethernet_profile.py`.
 
-**UNTESTED:** on a real device, whether NetworkManager 1.42 applies the
-fixed address immediately while DHCP is still pending, that the connection
-stays up for a long time on a network without a DHCP server, and that a late
-DHCP lease is applied next to the fixed address.
+**UNTESTED:** on a real device, the fallback from `tip-ethernet-dhcp` to
+`tip-ethernet` on a network without a DHCP server, that it stays up for a long
+time, and DHCP on a network with a server.
 
 ### Privileges
 

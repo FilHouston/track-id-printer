@@ -90,6 +90,11 @@ LockPersonality=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged
+# capset is in @privileged, but `ip` (iproute2), which the announcer runs to
+# read the addresses of eth0, drops its inherited capabilities with capset at
+# start; without it `ip` is killed and the device never announces itself.
+# Capabilities can only be lowered: NoNewPrivileges and the bounding set above.
+SystemCallFilter=capset
 # IPv6 is not used; AF_NETLINK is for interface information and nmcli;
 # AF_BLUETOOTH is the RFCOMM socket to the receipt printer.
 RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK AF_BLUETOOTH
