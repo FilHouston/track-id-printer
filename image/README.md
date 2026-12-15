@@ -14,13 +14,13 @@ that applies it. Decisions: [ADR 0018](../docs/adr/0018-platform-raspberry-pi-4.
 [0015](../docs/adr/0015-update-bundles.md),
 [0022](../docs/adr/0022-system-files-in-update-bundles.md). Pins: [hardware/wiring.md](../hardware/wiring.md).
 
-**Status: run on a device (Raspberry Pi 4, with a 0.1.7 image), except for the
-points listed under "To be tested with the 0.1.8 image".** The image is built
+**Status: run on a device (Raspberry Pi 4, with test builds of this code), except for the
+points listed under "To be tested with the 0.1.9 image".** The image is built
 by the release workflow (`.github/workflows/release.yml`) on a GitHub-hosted
 ARM runner, including the data partition with the application. What CI can
 check is listed under "Checks"; what was observed on the device is listed
 under "Verified on a device"; everything else is marked **UNTESTED** below
-and is checked with the 0.1.8 image.
+and is checked with the 0.1.9 image.
 
 ## Layout
 
@@ -576,7 +576,8 @@ fail in the container; that is expected.
 ## Verified on a device
 
 Observed on a Raspberry Pi 4 with the Bluetooth printer Netum NT-1809DD, the
-button and a DS3231 real-time clock, running a 0.1.7 image:
+button, the LED ring and a DS3231 real-time clock. Earlier checks ran with a
+0.1.7 image:
 
 - Boot of the image, the read-only overlay root and writes to the data
   partition (remount through the privileged action).
@@ -594,6 +595,26 @@ button and a DS3231 real-time clock, running a 0.1.7 image:
 - The power supply of ADR 0021: the USB-C panel socket with the printer's
   soldered charging cable.
 
+Verified on 2026-12-15 with test builds of this code, with a CDJ-900NXS on an
+unmanaged link without a DHCP server:
+
+- Ethernet without a DHCP server: the DHCP profile fails after 15 s and the
+  fixed link-local address derived from the serial number takes over.
+- Pro DJ Link with a real CDJ-900NXS: announcing as virtual device 7, the
+  player status, the read of `export.pdb` over NFS (2.1 MB in 67 s), and title
+  and artist of the track on the status page.
+- A button press printed a receipt with the playing track: the data path end
+  to end.
+- An update from the web interface end to end, including the system files of
+  the bundle (ADR 0022) and the confirmation of the trial boot.
+- The update is refused while players were seen within the last 60 s.
+- The boot file `track-id-printer.txt` with CRLF line ends and a UTF-8 byte
+  order mark.
+- The LED ring: breathing and the blink pattern of the open access point (the
+  paper-out pattern is **not** part of this).
+- The button gestures; the long press was triggered by bridging the button
+  pins.
+
 Earlier versions failed on the device (see the changelog). One example: saving failed with "Read-only
 file system" on 0.1.1 and 0.1.2. Two causes, both fixed in 0.1.4: `mount`
 merged the `ro` of the fstab entry into every remount (now
@@ -604,35 +625,19 @@ and 0.1.5 `data-ro` ran as `ExecStartPre=+`, which does not reach the system's
 mount; now the service pulls in `tip-action@data-ro.service`, and the
 container test mounts `/data` read-only as the device does.
 
-## To be tested with the 0.1.8 image
+## To be tested with the 0.1.9 image
 
 These are **UNTESTED**. The files exist and pass the checks above; none of
 these behaviours has been observed on a device yet.
 
-- Ethernet: the fixed link-local address with and without a DHCP server, the
-  connection stays up for minutes on a network without one, and a late lease
-  is applied (see "Ethernet and link-local"); interface name `eth0`.
-- Pro DJ Link with real players: the announcement (claim, keep-alive), the
-  status packets and the download of `export.pdb` over NFS, including the
-  resume of an interrupted download.
-- The firewall on Ethernet in operation: no forwarding between Wi-Fi and
-  Ethernet while the access point is active (NetworkManager adds its own
-  sharing rules; the `forward` drop at priority -10 is meant to win), web
-  interface unreachable on Ethernet, data path not blocked, and the output
-  drops leave the DHCP client, NFS and the access point's DHCP server alone.
-- An update from the web interface end to end: upload, verification with the
-  real key, `pip install` into a `--system-site-packages` environment on
-  `/data`, `gpiozero` and `lgpio` found from the system packages, reboot and
-  trial boot.
-- The boot guard's rollback and its timing on real boots: the 120 s deadline
-  against the real boot time, the reboot after a rollback, `mount` and
-  `systemctl reboot` from the unit.
-- System files from an update (ADR 0022) on real boots:
-  `tip-system-files.service` runs after `/data` is mounted and before
-  `nftables.service` and `sysinit.target` without an ordering cycle; a changed
-  unit, drop-in, polkit rule, NetworkManager file, firewall file and wrapper
-  take effect in the same boot; after a rollback the previous release's files
-  (or the image's) are in place.
+- Ethernet on a network **with** a DHCP server: that the lease is taken and a
+  late lease is applied (see "Ethernet and link-local").
+- The firewall on Ethernet in operation: the rules are loaded, but there was
+  no deliberate negative test. No forwarding between Wi-Fi and Ethernet while
+  the access point is active (NetworkManager adds its own sharing rules; the
+  `forward` drop at priority -10 is meant to win), web interface unreachable
+  on Ethernet, and the output drops leave the DHCP client, NFS and the access
+  point's DHCP server alone.
 - Wi-Fi client mode with a known network, and the `<name>.local` name
   (`avahi-daemon` announcing the host name after its restart).
 - Bluetooth printer search in the web interface: `bluetoothctl --timeout 8 scan
@@ -640,16 +645,23 @@ these behaviours has been observed on a device yet.
   the printer shows up in a search while it is idle (the renewal of the trust
   after a reboot needs that), and how a search affects a print running at the
   same time.
-- The boot file `track-id-printer.txt` on the FAT partition: the service reads
-  it, and a file saved by common editors on Windows and macOS (byte order mark,
-  CRLF line ends) is accepted.
+- The paper-out pattern of the LED ring.
+- The boot guard's rollback after a failed trial boot and its timing: the
+  120 s deadline against the real boot time, the reboot after a rollback,
+  `mount` and `systemctl reboot` from the unit; and that after a rollback the
+  previous release's system files (or the image's) are in place.
 - The log of the previous start (`tip-log-save.service`) after a clean
   shutdown and reboot.
+- The boot guard's `/data` fix (writes to `/data` after a confirmed trial
+  boot) and the hysteresis of the printer reachability check, both new in
+  0.1.9: to be checked with the 0.1.9 image.
+- The stability of the printer connection while the setup access point is
+  open: drop-outs were seen with the access point open for hours.
 
 ## Open points
 
 - None in the software. Everything marked UNTESTED above is verified with the
-  0.1.8 image on a device.
+  0.1.9 image on a device.
 
 The image deliberately targets Raspberry Pi OS Bookworm (pi-gen branch
 `bookworm-arm64`). Trixie is not supported until the Bookworm image has passed

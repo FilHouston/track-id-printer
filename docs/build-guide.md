@@ -11,17 +11,20 @@ This guide takes you from a pile of parts to a working Track ID Printer: parts,
 tools, wiring, image build, flashing, first setup and use at the DJ booth.
 
 > **Status: partly tested on a device.** A Raspberry Pi 4 with the Bluetooth
-> printer Netum NT-1809DD, the button and a DS3231 clock has run with a 0.1.7
-> image: boot, read-only root, data partition, first-time setup, web
+> printer Netum NT-1809DD, the button, the LED ring and a DS3231 clock has
+> run: boot, read-only root, data partition, first-time setup, web
 > interface, Bluetooth printing, setup access point with captive portal,
 > button gestures, setting the clock and power cuts work, and so does the
 > power supply of section 4 (USB-C panel socket with the printer's soldered
-> charging cable). Steps marked **UNTESTED** are still to be checked with the
-> 0.1.8 image (see the
-> [test list](../image/README.md#to-be-tested-with-the-018-image)) and are
+> charging cable). Test builds of the 0.1.9 code were also run on a DJ
+> network without a DHCP server with a real CDJ-900NXS (Ethernet with the
+> fixed link-local fallback, Pro DJ Link, `export.pdb` over NFS, a receipt on
+> a button press, an update from the web interface). Steps marked
+> **UNTESTED** are still to be checked with the 0.1.9 image (see the
+> [test list](../image/README.md#to-be-tested-with-the-019-image)) and are
 > expected to need corrections. Steps marked **not verified on a reference
-> build** are designed but not built or tested: the enclosure, the LED ring
-> and the wiring of the rest of the reference build. If you build one, please
+> build** are designed but not built or tested: the enclosure and the wiring
+> of the rest of the reference build. If you build one, please
 > report what worked and what did not in an
 > [issue](https://github.com/FilHouston/track-id-printer/issues) – that is
 > exactly the information the open milestones need.
@@ -331,9 +334,10 @@ later releases (see [12](#12-updates-and-backups)). Build the image yourself (8.
 if you want to change it or sign updates with your own key.
 
 The process is described in detail in [image/README.md](../image/README.md).
-The image is built automatically for every release. A 0.1.7 image has run on
-a device; what is still to be checked with the 0.1.8 image is listed in
-[image/README.md](../image/README.md#to-be-tested-with-the-018-image).
+The image is built automatically for every release. Test builds
+of this code have run on a device; what is still to be checked with the 0.1.9
+image is listed in
+[image/README.md](../image/README.md#to-be-tested-with-the-019-image).
 
 The result is a Raspberry Pi OS Lite (Bookworm, 64-bit) with a read-only root
 file system, without SSH and without login. The application lives on its own
@@ -511,9 +515,9 @@ All settings are described in [docs/settings.md](settings.md).
    server answers; otherwise, after about 15 seconds, it uses a fixed link-local
    address (169.254.x.x, derived from the board's serial number), like the
    players. Nothing has to be configured on the DJ side.
-   **UNTESTED:** the fixed address and the DHCP behaviour on a real switch,
-   and the whole data path with real players, are still to be checked with
-   the 0.1.8 image.
+   Verified with a CDJ-900NXS on a link without a DHCP server: the DHCP
+   attempt fails after 15 seconds and the fixed address takes over.
+   **UNTESTED:** the behaviour on a network with a DHCP server.
 
 Tracks must be played from a USB stick or SD card that was exported with
 rekordbox. Tracks from a laptop (Link Export), CDs and unanalysed files are

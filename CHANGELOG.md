@@ -7,48 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+## [0.1.9] - 2026-12-15
 
-- The printer counts as not reachable only after two failed checks in a row
-  (a failed probe is repeated after 5 s, one success resets at once). Only the
-  transitions are logged (single failed probes at debug level). A probe is
-  skipped when a receipt is queued and does not follow a print right away.
-- Printing over Bluetooth makes up to three attempts (pauses of 2 s, then 4 s)
-  and retries only errors that usually pass (host down, busy, timeout,
-  connection refused or reset); the worst case is 36 s.
-
-### Fixed
-
-- A press prints whenever there is something to print, even if the printer was
-  not reachable at the last check: that state is only a hint for the LED ring
-  and the status page, which now says a press will still try. Previously a
-  single radio drop-out could make a press print nothing.
-- Writes to `/data` failed with "Read-only file system" after a trial boot
-  was confirmed: the boot guard's `remount,ro` also set the read-only flag of
-  the mount point, which reached the running service's mount namespace. The
-  guard now follows it with `remount,bind,rw`, like the `data-ro` action. The
-  boot guard is protected from update bundles (ADR 0022), so this fix only
-  reaches devices that get a new image.
-- The Ethernet profile with the fixed link-local address is written again at
-  boot: `tip-ethernet-profile.service` failed before its script ran, because
-  its private network namespace could not be set up this early, so the
-  profile without a fixed address stayed. The log download now includes this
-  unit and the system files step; the container smoke test checks the profile.
-- The device announces itself on the DJ network: the service's system call
-  filter killed `ip`, which the announcer runs to read the addresses of eth0
-  (`ip` drops its capabilities with `capset`), so it never saw an address.
-- Ethernet on a DJ network without DHCP server: the fixed link-local address
-  is now a profile of its own (`tip-ethernet`, method manual) that
-  NetworkManager falls back to when the DHCP profile (`tip-ethernet-dhcp`,
-  tried first, 15 s) fails. NetworkManager 1.42 applied the static address
-  next to method auto only after DHCP succeeded, so the device had no address.
-
-## [0.1.8] - 2026-12-15
-
-First release. Versions 0.1.0 to 0.1.7 were withdrawn before publication
+First release. Versions 0.1.0 to 0.1.8 were withdrawn before publication
 because they failed on the device (the first-time setup could not be saved,
-setting the clock stopped the service, and 0.1.7 could not reach players on a
-DJ network without a DHCP server).
+setting the clock stopped the service, 0.1.7 could not reach players on a DJ
+network without a DHCP server, and 0.1.8 still had no address on such a
+network, the announcer could not read its own address and writes to `/data`
+failed after a confirmed update).
 
 ### Added
 
@@ -152,7 +118,8 @@ DJ network without a DHCP server).
 - Log download on the Status and System pages (login required): the journal of
   the application, the boot checks, NetworkManager and the kernel for the
   current start, or for the previous start if the device kept it, as a text
-  file for troubleshooting. The service user joins the group `systemd-journal`
+  file for troubleshooting (including the Ethernet profile and system files
+  steps). The service user joins the group `systemd-journal`
   to read it.
 - Release from the captive portal after login: once a client has logged in or
   finished the first-time setup, its connectivity probes are answered like a
@@ -191,9 +158,16 @@ DJ network without a DHCP server).
   supersedes ADR 0004). Bill of materials, wiring, build guide and the
   enclosure's electronics compartment updated.
 - Printing: receipts go to the printer over Bluetooth Classic SPP (RFCOMM),
-  with a fresh connection per receipt, one retry and a reachability check
-  every 20 seconds; the LED ring only breathes while the printer is
-  reachable. The printer is chosen in the web interface; its USB cable only
+  with a fresh connection per receipt and up to three attempts (pauses of 2 s,
+  then 4 s; only errors that usually pass are retried, worst case 36 s), and a
+  reachability check every 20 seconds; the LED ring only breathes while the
+  printer is reachable. The printer counts as not reachable only after two
+  failed checks in a row (a failed probe is repeated after 5 s, one success
+  resets at once; only the transitions are logged), a probe is skipped when a
+  receipt is queued and does not follow a print right away. A press prints
+  whenever there is something to print, even if the printer was not reachable
+  at the last check: that state is only a hint for the LED ring and the status
+  page. The printer is chosen in the web interface; its USB cable only
   charges it. New settings `printer.transport`, `printer.bluetooth_address`
   and `printer.bluetooth_channel` (settings schema 2). The image switches
   Bluetooth on and no longer reserves the UART (ADR 0019).
@@ -226,19 +200,27 @@ DJ network without a DHCP server).
 
 ### Fixed
 
-- On a DJ network without a DHCP server, Ethernet never got an address: the
-  DHCP attempt timed out after 45 seconds, NetworkManager tore the connection
-  down and the link-local address never stayed. The device now has a fixed
-  link-local address (169.254.x.y/16, derived from the board's serial number,
-  written at every boot by `tip-ethernet-profile.service`), the DHCP attempt
-  never times out and a lease is taken whenever a server answers. Needs a new
-  SD card image or an update bundle; the fixed address is not yet tested on a real
-  switch.
+- On a DJ network without a DHCP server, Ethernet never got an address. The
+  device now has two Ethernet profiles: `tip-ethernet-dhcp` is tried first
+  (15 s) and a lease is taken whenever a server answers; if it fails,
+  NetworkManager falls back to `tip-ethernet` (method manual) with a fixed
+  link-local address (169.254.x.y/16, derived from the board's serial number).
+  `tip-ethernet-profile.service` writes both at every boot. Needs a new SD
+  card image or an update bundle.
+- The announcer reads the addresses of eth0 with `ip`; the service's system
+  call filter now allows what `ip` needs (it drops its capabilities with
+  `capset`), so the device announces itself on the DJ network.
+- Writes to `/data` failed with "Read-only file system" after a trial boot
+  was confirmed: the boot guard's `remount,ro` also set the read-only flag of
+  the mount point, which reached the running service's mount namespace. The
+  guard now follows it with `remount,bind,rw`, like the `data-ro` action. The
+  boot guard is protected from update bundles (ADR 0022), so this fix only
+  reaches devices that get a new image.
 - An interrupted `export.pdb` download continues at the byte offset reached
   instead of starting over, if size and modification time of the file are
   unchanged (at most two partial downloads are kept in memory).
 - The ONC RPC credentials sent to players carry the machine name
   `track-id-printer` instead of an empty one.
 
-[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.8...HEAD
-[0.1.8]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.8
+[Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.9

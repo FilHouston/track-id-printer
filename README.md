@@ -14,7 +14,7 @@ playing right now: title, artist, time, an optional logo and a QR code.
 It needs no laptop, no cloud service and no other infrastructure: one network
 cable to the DJ switch, one USB-C power supply.
 
-> **Status: first release 0.1.8, partly tested on a device.** The software
+> **Status: first release 0.1.9, partly tested on a device.** The software
 > runs end to end in the simulation: packet parsing, metadata from
 > `export.pdb` over NFS, track selection, receipt rendering, ESC/POS printing,
 > button and LED logic, Wi-Fi and web interface, signed updates and the image
@@ -22,15 +22,20 @@ cable to the DJ switch, one USB-C power supply.
 > Raspberry Pi 4 announcing itself with a virtual device number, reading
 > `export.pdb` over NFS from CDJ-900NXS players and printing raster receipts
 > over Bluetooth to the reference printer has been in live use for months.
-> The image has also run on a Raspberry Pi 4 with the printer, the button and
-> a DS3231 clock (with a 0.1.7 image): boot, read-only root, first-time setup,
-> web interface, Bluetooth printing, setup access point with captive portal,
-> button gestures and power cuts work. To be tested with the 0.1.8 image: the
-> device on a DJ network with real players (Ethernet, Pro DJ Link, `export.pdb`
-> over NFS), updates from the web interface, Wi-Fi client mode and the
-> Bluetooth printer search. The enclosure and the LED ring are designed but
-> not verified on a reference build. See the [roadmap](docs/roadmap.md) and
-> the [test list](image/README.md#to-be-tested-with-the-018-image).
+> This device has also run on a Raspberry Pi 4 with the printer, the button
+> and a DS3231 clock: boot, read-only root, first-time setup, web interface,
+> Bluetooth printing, setup access point with captive portal, button gestures
+> and power cuts work. Test builds of this code (2026-12-15) also worked on a
+> DJ network without a DHCP server with a real CDJ-900NXS: Ethernet with the
+> fixed link-local fallback, announcing as a virtual device, reading
+> `export.pdb` over NFS and a receipt with the playing track on a button
+> press, and an update from the web interface. Still to be tested, among
+> others, with the 0.1.9 image: Ethernet with a DHCP server, Wi-Fi client
+> mode, the Bluetooth printer search and the printer connection while the
+> setup access point stays open for hours. The enclosure and the reference
+> build's wiring and parts list are designed but not verified on a reference
+> build. See the [roadmap](docs/roadmap.md) and the
+> [test list](image/README.md#to-be-tested-with-the-019-image).
 
 <p align="center">
   <img src="docs/images/sample-receipt.png" alt="Sample receipt: logo, header, two tracks with title and artist, the tempo master marked, date and time, QR code, footer" width="288">
@@ -91,7 +96,7 @@ portal). A log download helps with troubleshooting. See
 | Setup | Status |
 | --- | --- |
 | Pioneer DJ / AlphaTheta players that support Pro DJ Link, playing tracks from a rekordbox USB/SD export | Target |
-| CDJ-900NXS | Data path proven in live use; this device with real players: to be tested with 0.1.8 (milestone M3) |
+| CDJ-900NXS | Data path proven in live use and verified with this device on 2026-12-15 (test builds, network without DHCP server; milestone M3) |
 | CDJ-2000NXS2, CDJ-3000 | Planned (milestone M6, compatibility test) |
 | Link-capable mixer for on-air detection | Optional, improves the selection |
 | Tracks played from rekordbox on a laptop (Link Export), CDs, unanalysed files | Not supported |
