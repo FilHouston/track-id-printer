@@ -22,6 +22,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The firewall admits mDNS (UDP 5353) on Wi-Fi so that the `.local` host name
   works; Ethernet is unchanged.
 - SECURITY.md describes the threat model of the web interface.
+- The `export.pdb` parser is bounded against crafted files: strings are
+  truncated to 1024 bytes before decoding, rows are walked lazily and capped
+  per table, the track index is capped at 200,000 tracks, and pages whose row
+  index cannot fit into the page are skipped. Many row offsets pointing at one
+  long string no longer multiply memory use.
+- The service unit sets `MemoryHigh=384M`, `MemoryMax=512M` and `TasksMax=128`,
+  so a runaway process is restarted instead of taking the device down.
+- The address in a keep-alive packet is only used as a player's NFS host if it
+  equals the datagram's source address, is a unicast IPv4 address on a network
+  of the DJ interface and is not one of the device's own addresses. Other
+  addresses are ignored with a rate-limited warning.
+- The shutdown log save refuses to write if `/data/log` is a symbolic link, not
+  a directory, not owned by root or writable by others. It creates the
+  directory without following links and writes its temporary file inside it.
 
 ## [0.1.9] - 2026-12-15
 

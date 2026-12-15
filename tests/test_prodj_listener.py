@@ -246,3 +246,11 @@ def test_the_listener_never_sends(monkeypatch: pytest.MonkeyPatch, received: Rec
     finally:
         listener.stop()
     assert sent == []
+
+
+def test_keep_alive_carries_the_sender_address(listener: ProDjListener, received: Received) -> None:
+    send(build_keep_alive(ip="10.9.9.9"), listener.bound_ports.keep_alive)
+    packet, _ = received.get(timeout=WAIT_S)
+    assert isinstance(packet, KeepAlive)
+    assert str(packet.ip) == "10.9.9.9"  # claimed in the payload
+    assert str(packet.sender) == LOCALHOST  # where it really came from

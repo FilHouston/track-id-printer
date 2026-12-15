@@ -8,6 +8,8 @@ from __future__ import annotations
 import contextlib
 import random
 import struct
+import time
+import tracemalloc
 
 import pytest
 
@@ -23,7 +25,8 @@ from pdb_builder import (
     build_export,
     encode_string,
 )
-from track_id_printer.library.pdb import PdbFormatError, TrackInfo, parse_export
+from track_id_printer.library import pdb
+from track_id_printer.library.pdb import MAX_STRING_BYTES, PdbFormatError, TrackInfo, parse_export
 
 _DIRECTORY_START = 28
 _ENTRY = 16
@@ -442,3 +445,64 @@ def test_random_garbage_with_valid_header() -> None:
         body = bytes(rng.randrange(256) for _ in range(PAGE_SIZE * 4))
         with contextlib.suppress(PdbFormatError):
             parse_export(header + body)
+
+
+# --- resource limits -------------------------------------------------------------
+
+
+def _amplification_file(page_size: int, groups: int) -> bytes:
+    """Return a file whose track page lists many rows that all share one long title."""
+    built = build_export([SynthTrack(1, "x" * 8000, title_encoding="ascii")], page_size=page_size)
+    data = bytearray(built.data)
+    page = built.page_offset(TABLE_TRACKS)
+    end = page + page_size
+    rows = groups * 16
+    data[page + 24 : page + 27] = rows.to_bytes(3, "little")
+    for group in range(groups):
+        base = end - group * 0x24
+        struct.pack_into("<H", data, base - 4, 0xFFFF)
+        for j in range(16):
+            struct.pack_into("<H", data, base - 6 - 2 * j, 0)
+    return bytes(data)
+
+
+def test_shared_long_string_is_truncated_and_fast() -> None:
+    data = _amplification_file(65536, 500)
+    start = time.monotonic()
+    tracemalloc.start()
+    try:
+        database = parse_export(data)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert time.monotonic() - start < 5
+    assert peak < 8 * 1024 * 1024
+    track = database.track(1)
+    assert track is not None
+    assert track.title == "x" * MAX_STRING_BYTES
+
+
+def test_page_with_more_rows_than_fit_is_skipped() -> None:
+    # 8191 rows need far more index space than a 4 KiB page has.
+    built = build_export([SynthTrack(1, "A")])
+    data = bytearray(built.data)
+    page = built.page_offset(TABLE_TRACKS)
+    data[page + 24 : page + 27] = 0x1FFF.to_bytes(3, "little")
+    assert len(parse_export(bytes(data))) == 0
+
+
+def test_track_count_is_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pdb, "MAX_TRACKS", 10)
+    assert len(parse_export(_library(100).data)) == 10
+
+
+def test_rows_per_table_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pdb, "MAX_ROWS_PER_TABLE", 25)
+    assert len(parse_export(_library(100).data)) == 25
+
+
+def test_long_utf16_string_is_truncated() -> None:
+    built = build_export([SynthTrack(1, "ä" * 1500, title_encoding="utf16")])
+    track = parse_export(built.data).track(1)
+    assert track is not None
+    assert track.title == "ä" * (MAX_STRING_BYTES // 2)

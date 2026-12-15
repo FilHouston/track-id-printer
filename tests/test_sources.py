@@ -21,6 +21,7 @@ from track_id_printer.library.pdb import ExportDatabase, parse_export
 from track_id_printer.prodj.packets import (
     KEEP_ALIVE_PORT,
     STATUS_PORT,
+    KeepAlive,
     Packet,
     PlayState,
     TrackSlot,
@@ -507,3 +508,29 @@ def test_fetch_request_is_logged(
     for step in range(5):
         tick(source, step * 0.2)
     assert caplog.text.count("reading track data of player 2 slot") == 1
+
+
+def test_rejected_host_is_not_fetched_from(fetcher: FakeFetcher) -> None:
+    rejected: list[int] = []
+
+    def check(packet: KeepAlive) -> bool:
+        rejected.append(packet.device_number)
+        return packet.device_number != 1
+
+    source = ProDjLinkPdbSource(fetcher, check)
+    tick(source, 0.0, ips={1: "198.51.100.7", 2: IP_2}, source_player=1)
+    assert rejected == [1, 2]
+    assert fetcher.requests == []
+
+
+def test_host_that_turns_implausible_is_forgotten(fetcher: FakeFetcher) -> None:
+    plausible = True
+    source = ProDjLinkPdbSource(fetcher, lambda packet: plausible)
+    tick(source, 0.0, ips={1: IP_1}, source_player=1)
+    assert len(fetcher.requests) == 1
+    plausible = False
+    source.handle_packet(keep_alive(1, "198.51.100.7"), 0.2)
+    fetcher.requests.clear()
+    source.deliver((1, TrackSlot.USB), RuntimeError("x"), 100.0)
+    tick(source, 200.0, ips={}, source_player=1)
+    assert fetcher.requests == []

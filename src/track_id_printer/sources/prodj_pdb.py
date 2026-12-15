@@ -93,8 +93,18 @@ def retry_delay_s(failures: int) -> float:
 class ProDjLinkPdbSource:
     """Decks from status packets, metadata from the players' ``export.pdb``."""
 
-    def __init__(self, fetcher: MetadataFetcher) -> None:
-        """Create a source that uses ``fetcher`` for database downloads."""
+    def __init__(
+        self,
+        fetcher: MetadataFetcher,
+        host_check: Callable[[KeepAlive], bool] | None = None,
+    ) -> None:
+        """Create a source that uses ``fetcher`` for database downloads.
+
+        ``host_check`` decides whether the address in a keep-alive may be used
+        as the player's host (see :mod:`track_id_printer.prodj.host_check`);
+        without it every address is accepted (simulation and tests).
+        """
+        self._host_check = host_check
         self._fetcher = fetcher
         self._tracker = DeckTracker()
         self._hosts: dict[int, str] = {}
@@ -116,7 +126,10 @@ class ProDjLinkPdbSource:
         """Feed one parsed packet received at time ``now``."""
         with self._lock:
             if isinstance(packet, KeepAlive):
-                self._hosts[packet.device_number] = str(packet.ip)
+                if self._host_check is None or self._host_check(packet):
+                    self._hosts[packet.device_number] = str(packet.ip)
+                else:
+                    self._hosts.pop(packet.device_number, None)
                 self._player_seen_at[packet.device_number] = now
             elif isinstance(packet, PlayerStatus):
                 self._player_seen_at[packet.device_number] = now

@@ -237,6 +237,10 @@ time, and DHCP on a network with a server.
 
 ### Privileges
 
+Resource limits (`MemoryHigh=384M`, `MemoryMax=512M`, `TasksMax=128`) are
+part of the same hardening in `track-id-printer.service`; they keep a
+crafted `export.pdb` or a flood of connections from exhausting the device.
+
 The service runs as `tip` (groups `gpio`, `i2c`, `bluetooth`, `systemd-journal`), not as root, with
 `NoNewPrivileges=yes` and these capabilities only:
 
