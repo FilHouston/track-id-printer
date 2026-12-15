@@ -71,7 +71,8 @@ def test_unit_is_not_required_by_anything() -> None:
 def test_unit_is_hardened_but_may_write_the_profile_directory() -> None:
     assert _values("ProtectSystem") == ["strict"]
     assert _values("ReadWritePaths") == ["/etc/NetworkManager/system-connections"]
-    assert _values("PrivateNetwork") == ["yes"]
+    assert _values("PrivateNetwork") == []
+    assert _values("PrivateTmp") == []
     assert _values("NoNewPrivileges") == ["yes"]
     assert _values("ProtectHome") == ["yes"]
     assert _values("RestrictAddressFamilies") == ["AF_UNIX"]

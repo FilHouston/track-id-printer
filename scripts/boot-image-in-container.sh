@@ -193,6 +193,16 @@ grep -qx 'TIP_SMOKE_SYSTEM_FILES=applied' <<< "${service_environment}" \
     || fail "the service did not start with the release's system file"
 pass "tip-system-files.service installed the release's signed drop-in before the service started"
 
+# The Ethernet profile with the fixed link-local address is written at boot.
+systemctl -M "${machine}" is-active --quiet tip-ethernet-profile \
+    || fail "tip-ethernet-profile.service is not active"
+grep -q '^address1=169\.254\.' \
+    "${work}/root/etc/NetworkManager/system-connections/tip-ethernet.nmconnection" 2> /dev/null \
+    || systemd-run -M "${machine}" --pipe --wait -q \
+        grep -q '^address1=169\.254\.' /etc/NetworkManager/system-connections/tip-ethernet.nmconnection \
+    || fail "the Ethernet profile has no fixed link-local address"
+pass "tip-ethernet-profile active; the profile has a fixed link-local address"
+
 # First-time setup through the real web interface.
 rm -f "${jar}"
 page="$(tipcurl -c "${jar}" -b "${jar}" -w '\n%{http_code}' "http://127.0.0.1:${port}/first-run")"

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Ethernet profile with the fixed link-local address is written again at
+  boot: `tip-ethernet-profile.service` failed before its script ran, because
+  its private network namespace could not be set up this early, so the
+  profile without a fixed address stayed. The log download now includes this
+  unit and the system files step; the container smoke test checks the profile.
+
 ## [0.1.8] - 2026-12-15
 
 First release. Versions 0.1.0 to 0.1.7 were withdrawn before publication

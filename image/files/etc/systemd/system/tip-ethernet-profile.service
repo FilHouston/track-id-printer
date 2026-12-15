@@ -20,11 +20,12 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/lib/track-id-printer/ethernet-profile
 UMask=0077
+# No PrivateNetwork= or PrivateTmp=: this early in the boot a new namespace
+# can fail to set up, and the unit would not run at all (seen in a container
+# boot of the image). The script needs no network and no /tmp.
 ProtectSystem=strict
 ReadWritePaths=/etc/NetworkManager/system-connections
 ProtectHome=yes
-PrivateTmp=yes
-PrivateNetwork=yes
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX
 RestrictRealtime=yes
