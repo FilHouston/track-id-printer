@@ -199,10 +199,19 @@ with the Wi-Fi access point.
 """
 
 PROBE_RETRY_S: Final = 5.0
-"""After a printer that was reachable fails a check, the next check follows this soon.
+"""After a failed check that does not yet make the printer unreachable, the next one follows.
 
-A single radio drop-out darkens the LED ring only for these few seconds; once
-the printer is known to be unreachable, :data:`PROBE_INTERVAL_S` applies again.
+Together with :data:`UNREACHABLE_AFTER_FAILURES` this confirms a single radio
+drop-out quickly; once the printer is known to be unreachable,
+:data:`PROBE_INTERVAL_S` applies again.
+"""
+
+UNREACHABLE_AFTER_FAILURES: Final = 2
+"""Consecutive failed connections (probes or prints) before the printer counts as not reachable.
+
+A single failure is common with Bluetooth printers and is gone at the next
+check; one success resets the count at once. Only the state that follows from
+this goes to the LED ring, the status page and the journal.
 """
 
 PLAYER_TIMEOUT_S: Final = 10.0
@@ -327,8 +336,10 @@ class PrintWorker:
     it also keeps the printer's reachability: :meth:`probe_if_due` queues a
     probe on the same thread while no receipt is waiting, so a probe and a
     print never compete for the printer's channel. Every print counts as a
-    probe as well. The printer is :attr:`ready` only while the last connection
-    succeeded; before the first one it is not.
+    probe as well. The printer is :attr:`ready` once a connection succeeded and
+    until :data:`UNREACHABLE_AFTER_FAILURES` connections in a row failed; before
+    the first success it is not. That state is a hint for the LED ring and the
+    status page, not a gate: a press prints regardless.
     """
 
     def __init__(
@@ -352,6 +363,7 @@ class PrintWorker:
         self._reachable: bool | None = None
         self._reachability_at: datetime | None = None
         self._reachability_detail = ""
+        self._failures = 0
 
     @property
     def busy(self) -> bool:
@@ -379,7 +391,7 @@ class PrintWorker:
 
     @property
     def ready(self) -> bool:
-        """Whether a press may print: the last connection succeeded, or nothing is checked."""
+        """Whether the printer counts as reachable (or is not checked); a hint, not a gate."""
         with self._lock:
             return not isinstance(self._printer, ProbedPrinter) or self._reachable is True
 
@@ -442,6 +454,7 @@ class PrintWorker:
             self._reachable = None
             self._reachability_at = None
             self._reachability_detail = ""
+            self._failures = 0
             self._next_probe = -math.inf
 
     def close(self) -> None:
@@ -467,9 +480,18 @@ class PrintWorker:
             self._recent.append(outcome)
         if connected is not None:
             self._note_reachability(printer, connected, "" if connected else outcome.detail)
+        else:
+            with self._lock:
+                # No probe right behind a print: the channel needs its settle time.
+                self._next_probe = max(self._next_probe, self._clock() + PROBE_RETRY_S)
         return outcome
 
     def _probe(self, printer: ProbedPrinter) -> None:
+        with self._lock:
+            if self._pending:
+                # A receipt was queued after this probe: the print goes first.
+                self._probing = False
+                return
         detail = ""
         try:
             printer.probe()
@@ -484,22 +506,40 @@ class PrintWorker:
         self._note_reachability(printer, not detail, detail)
 
     def _note_reachability(self, printer: ReceiptPrinter, reachable: bool, detail: str) -> None:
-        """Record the outcome of a connection to ``printer`` (a probe or a print)."""
+        """Record the outcome of a connection to ``printer`` (a probe or a print).
+
+        One success makes the printer reachable at once; it counts as not
+        reachable only after :data:`UNREACHABLE_AFTER_FAILURES` failures in a row.
+        """
         with self._lock:
             if printer is not self._printer or not isinstance(printer, ProbedPrinter):
                 return  # replaced meanwhile, or nothing to check
             before = self._reachable
-            self._reachable = reachable
-            self._reachability_at = self._wall_clock()
-            self._reachability_detail = detail
-            fresh_failure = not reachable and before is not False
-            delay = PROBE_RETRY_S if fresh_failure else PROBE_INTERVAL_S
+            if reachable:
+                self._failures = 0
+                self._reachable = True
+                self._reachability_at = self._wall_clock()
+                self._reachability_detail = ""
+                delay = PROBE_INTERVAL_S
+            else:
+                self._failures += 1
+                if self._failures >= UNREACHABLE_AFTER_FAILURES:
+                    self._reachable = False
+                    self._reachability_at = self._wall_clock()
+                    self._reachability_detail = detail
+                    delay = PROBE_INTERVAL_S
+                else:
+                    delay = PROBE_RETRY_S
             self._next_probe = self._clock() + delay
+            failures = self._failures
         # Only the change goes to the journal, not every probe.
         if reachable and before is not True:
-            _LOGGER.info("printer reachable: %s", printer.target)
-        elif not reachable and before is not False:
+            again = " again" if before is False else ""
+            _LOGGER.info("printer reachable%s: %s", again, printer.target)
+        elif not reachable and failures >= UNREACHABLE_AFTER_FAILURES and before is not False:
             _LOGGER.warning("printer not reachable: %s (%s)", printer.target, detail)
+        elif not reachable:
+            _LOGGER.debug("printer check failed (%d): %s (%s)", failures, printer.target, detail)
 
 
 class RateLimiter:
@@ -1124,9 +1164,8 @@ class DeviceService:
             _LOGGER.info("press ignored: the printer is still printing")
             return
         if not self._print_worker.ready:
-            # The LED ring is dark in this state; a print would only fail.
-            _LOGGER.info("press ignored: the printer is not reachable")
-            return
+            # Only a hint (the LED ring is dark): the printer may be back already.
+            _LOGGER.info("the printer was not reachable at the last check; trying anyway")
         if not self._limiter.allow(now):
             _LOGGER.info("press ignored: rate limit reached")
             return

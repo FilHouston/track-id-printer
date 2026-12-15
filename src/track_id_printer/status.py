@@ -111,7 +111,7 @@ class PrinterStatus:
     reachability_detail: str = ""
     """Why the last connection failed; empty after a success."""
     ready: bool = True
-    """Whether the printer side lets a press print: reachable, or not checked at all."""
+    """Whether the printer counts as reachable (or is not checked); a hint, not a gate."""
     trust: str = ""
     """Renewal of the Bluetooth trust: ``pending``, ``waiting``, ``trusted``, ``failed`` or
     empty (no Bluetooth printer address)."""

@@ -322,7 +322,7 @@ def test_build_view_presence_copes_with_odd_data() -> None:
     assert presence["collisions"] == ""
 
 
-def test_an_unreachable_printer_explains_why_a_press_prints_nothing(tmp_path: Path) -> None:
+def test_an_unreachable_printer_is_a_hint_and_a_press_still_tries(tmp_path: Path) -> None:
     printer = PrinterStatus(
         "bluetooth",
         False,
@@ -336,7 +336,9 @@ def test_an_unreachable_printer_explains_why_a_press_prints_nothing(tmp_path: Pa
     )
     data = status_with(deck(1, Reason.SELECTED), printer=printer)
     page = html_of(env_with(tmp_path, data).client.get("/status"))
-    assert "A press prints nothing right now: the printer is not reachable." in page
+    assert "A press would print now." in page
+    assert "The printer was not reachable at the last check; a press will still try." in page
+    assert "prints nothing right now" not in page
     assert "not reachable (checked 2026-05-06 07:08:09): TimeoutError: timed out" in page
 
 
@@ -344,7 +346,7 @@ def test_a_printer_not_checked_yet(tmp_path: Path) -> None:
     printer = PrinterStatus("bluetooth", False, None, checked=True, ready=False)
     data = status_with(deck(1, Reason.SELECTED), printer=printer)
     page = html_of(env_with(tmp_path, data).client.get("/status"))
-    assert "the printer has not been reached yet" in page
+    assert "The printer has not been reached yet; a press will still try." in page
     assert "not checked yet" in page
 
 

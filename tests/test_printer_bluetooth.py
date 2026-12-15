@@ -26,6 +26,7 @@ from track_id_printer.printer import bluetooth_printer as module
 from track_id_printer.printer.bluetooth_printer import (
     CHANNEL_SETTLE_S,
     CONNECT_TIMEOUT_S,
+    PRINT_ATTEMPTS,
     PROBE_TIMEOUT_S,
     RETRY_DELAY_S,
     PrinterNotConfiguredError,
@@ -98,7 +99,7 @@ def test_every_receipt_gets_a_fresh_connection() -> None:
     assert time.sleeps == []  # long enough apart: no waiting
 
 
-def test_a_busy_channel_is_retried_once_after_a_pause() -> None:
+def test_a_busy_channel_is_retried_after_a_pause() -> None:
     printer, link, time = printer_with(busy())
     printer.print_receipt(image())
     assert len(link.attempts) == 2
@@ -106,14 +107,45 @@ def test_a_busy_channel_is_retried_once_after_a_pause() -> None:
     assert link.stream == escpos.encode_receipt(image(), paper_width_dots=384)
 
 
-def test_gives_up_after_the_retry_and_raises_the_last_error() -> None:
-    printer, link, time = printer_with(busy(), host_down(), None)
+def test_gives_up_after_the_last_attempt_and_raises_the_last_error() -> None:
+    printer, link, time = printer_with(busy(), host_down(), host_down(), None)
     with pytest.raises(OSError) as raised:
         printer.print_receipt(image())
     assert raised.value.errno == errno.EHOSTDOWN
-    assert len(link.attempts) == 2  # no third attempt
+    assert len(link.attempts) == PRINT_ATTEMPTS == 3  # no fourth attempt
     assert link.connections == []
-    assert time.sleeps == [RETRY_DELAY_S]
+    assert time.sleeps == [RETRY_DELAY_S, 2 * RETRY_DELAY_S]  # 2 s, then 4 s
+
+
+def test_the_worst_case_stays_well_below_the_budget() -> None:
+    worst = PRINT_ATTEMPTS * CONNECT_TIMEOUT_S + sum(
+        RETRY_DELAY_S * 2**n for n in range(PRINT_ATTEMPTS - 1)
+    )
+    assert worst < 45
+
+
+@pytest.mark.parametrize(
+    "code",
+    [errno.EHOSTDOWN, errno.EBUSY, errno.ETIMEDOUT, errno.ECONNREFUSED],
+)
+def test_transient_errors_are_retried(code: int) -> None:
+    printer, link, _ = printer_with(OSError(code, "transient"), OSError(code, "transient"), None)
+    printer.print_receipt(image())
+    assert len(link.attempts) == 3
+
+
+def test_a_timeout_without_errno_is_retried() -> None:
+    printer, link, _ = printer_with(TimeoutError("timed out"), None)
+    printer.print_receipt(image())
+    assert len(link.attempts) == 2
+
+
+def test_an_error_that_cannot_pass_is_raised_at_once() -> None:
+    printer, link, time = printer_with(OSError(errno.EACCES, "Permission denied"), None)
+    with pytest.raises(OSError, match="Permission denied"):
+        printer.print_receipt(image())
+    assert len(link.attempts) == 1
+    assert time.sleeps == []
 
 
 def test_a_failed_send_closes_the_connection_and_is_retried() -> None:

@@ -10,6 +10,7 @@ cases use the harness of ``test_service``.
 from __future__ import annotations
 
 import errno
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -126,21 +127,21 @@ def test_a_probed_printer_is_ready_only_after_a_successful_probe(clock: FakeCloc
         worker.close()
 
 
-def test_a_failed_probe_is_checked_again_soon_then_at_the_normal_interval(
-    clock: FakeClock,
-) -> None:
+def test_two_failed_probes_in_a_row_make_the_printer_unreachable(clock: FakeClock) -> None:
     printer = ProbedFake(on=False)
     worker = PrintWorker(printer, lambda: WALL, clock=clock)
     try:
         probed(worker, T0)
-        assert not ready(worker)
         status = worker.printer_status("bluetooth")
-        assert status.reachable is False
-        assert "Host is down" in status.reachability_detail
+        assert (status.reachable, status.ready) == (None, False)  # one failure: no verdict yet
+        assert status.reachability_detail == ""
         assert not worker.probe_if_due(T0 + PROBE_RETRY_S - 0.1)
         clock.now = T0 + PROBE_RETRY_S
-        probed(worker, clock.now)  # still off: now known to be unreachable
-        assert not worker.probe_if_due(clock.now + PROBE_RETRY_S)
+        probed(worker, clock.now)  # the confirmation fails as well
+        status = worker.printer_status("bluetooth")
+        assert (status.reachable, status.ready) == (False, False)
+        assert "Host is down" in status.reachability_detail
+        assert not worker.probe_if_due(clock.now + PROBE_RETRY_S)  # now the normal interval
         clock.now += PROBE_INTERVAL_S
         printer.on = True
         probed(worker, clock.now)
@@ -149,7 +150,7 @@ def test_a_failed_probe_is_checked_again_soon_then_at_the_normal_interval(
         worker.close()
 
 
-def test_a_reachable_printer_that_fails_once_is_checked_again_soon(clock: FakeClock) -> None:
+def test_a_reachable_printer_survives_a_single_failed_probe(clock: FakeClock) -> None:
     printer = ProbedFake()
     worker = PrintWorker(printer, lambda: WALL, clock=clock)
     try:
@@ -157,8 +158,54 @@ def test_a_reachable_printer_that_fails_once_is_checked_again_soon(clock: FakeCl
         printer.on = False
         clock.now = T0 + PROBE_INTERVAL_S
         probed(worker, clock.now)
-        assert not ready(worker)  # the last check failed: not ready
-        assert worker.probe_if_due(clock.now + PROBE_RETRY_S)
+        assert ready(worker)  # one failure is not enough
+        assert worker.printer_status("bluetooth").reachable is True
+        assert not worker.probe_if_due(clock.now + PROBE_RETRY_S - 0.1)
+        clock.now += PROBE_RETRY_S  # confirmed soon
+        probed(worker, clock.now)
+        assert not ready(worker)
+    finally:
+        worker.close()
+
+
+def test_one_success_resets_the_failure_count(clock: FakeClock) -> None:
+    printer = ProbedFake()
+    worker = PrintWorker(printer, lambda: WALL, clock=clock)
+    try:
+        probed(worker, T0)
+        for step in range(1, 4):  # fail, succeed, fail, succeed ...: never two in a row
+            printer.on = step % 2 == 0
+            clock.now += PROBE_INTERVAL_S
+            probed(worker, clock.now)
+            assert ready(worker)
+    finally:
+        worker.close()
+
+
+def test_only_the_transitions_are_logged(
+    clock: FakeClock, caplog: pytest.LogCaptureFixture
+) -> None:
+    printer = ProbedFake()
+    worker = PrintWorker(printer, lambda: WALL, clock=clock)
+    try:
+        with caplog.at_level(logging.DEBUG, logger="track_id_printer.service"):
+            probed(worker, T0)  # reachable
+            printer.on = False
+            for _ in range(4):  # failures below the threshold or after the warning: debug
+                clock.now += PROBE_INTERVAL_S
+                probed(worker, clock.now)
+            printer.on = True
+            clock.now += PROBE_INTERVAL_S
+            probed(worker, clock.now)
+        important = [r for r in caplog.records if r.levelno >= logging.INFO]
+        assert [(r.levelno, r.getMessage().split(":")[0]) for r in important] == [
+            (logging.INFO, "printer reachable"),
+            (logging.WARNING, "printer not reachable"),
+            (logging.INFO, "printer reachable again"),
+        ]
+        assert "Host is down" in important[1].getMessage()
+        debug = [r for r in caplog.records if r.levelno == logging.DEBUG]
+        assert len(debug) == 3  # the first failure and the two after the warning
     finally:
         worker.close()
 
@@ -196,9 +243,51 @@ def test_every_print_counts_as_a_probe(clock: FakeClock) -> None:
         printer.on = False
         outcome = worker.print_receipt(Image.new("1", (8, 8))).result(timeout=WAIT_S)
         assert not outcome.ok
+        assert ready(worker)  # a failed print counts like a failed probe: one is not enough
+        outcome = worker.print_receipt(Image.new("1", (8, 8))).result(timeout=WAIT_S)
+        assert not outcome.ok
         assert not ready(worker)
         assert "Host is down" in worker.printer_status("bluetooth").reachability_detail
     finally:
+        worker.close()
+
+
+def test_no_probe_right_behind_a_print_that_failed_for_another_reason(clock: FakeClock) -> None:
+    printer = ProbedFake()
+    printer.error = ValueError("image is too wide")
+    worker = PrintWorker(printer, lambda: WALL, clock=clock)
+    try:
+        assert not worker.print_receipt(Image.new("1", (8, 8))).result(timeout=WAIT_S).ok
+        assert not worker.probe_if_due(T0)  # the channel settles first
+        assert worker.probe_if_due(T0 + PROBE_RETRY_S)
+    finally:
+        worker.close()
+
+
+def test_a_queued_probe_steps_aside_for_a_receipt(clock: FakeClock) -> None:
+    release = threading.Event()
+
+    started = threading.Event()
+
+    class Blocked(ProbedFake):
+        def probe(self) -> None:
+            started.set()
+            release.wait(WAIT_S)
+            super().probe()
+
+    printer = Blocked()
+    worker = PrintWorker(printer, lambda: WALL, clock=clock)
+    try:
+        assert worker.probe_if_due(T0)  # running, blocked
+        assert started.wait(WAIT_S)
+        assert worker.probe_if_due(T0) is False  # one probe at a time
+        future = worker.print_receipt(Image.new("1", (8, 8)))
+        assert not worker.probe_if_due(T0 + 100)  # nothing is queued next to a receipt
+        release.set()
+        assert future.result(timeout=WAIT_S).ok
+        assert printer.printed == 1
+    finally:
+        release.set()
         worker.close()
 
 
@@ -334,7 +423,9 @@ def test_led_and_press_follow_the_printer_reachability(
     options = ServiceOptions(settings_path=tmp_path / "settings" / "settings.json", wifi=False)
     harness = build_harness(printer=printer, options=options)
     service = harness.service
-    harness.settle(lambda: service.status().printer.reachable is False, "the first probe")
+    harness.settle(lambda: printer.probes >= 1, "the first probe")
+    harness.clock.now += PROBE_RETRY_S  # the confirmation of the first failure
+    harness.settle(lambda: service.status().printer.reachable is False, "the second probe")
 
     harness.clock.now = BREATH_PHASE
     harness.feed_deck()
@@ -345,8 +436,11 @@ def test_led_and_press_follow_the_printer_reachability(
     assert not status.printer.ready  # ... but the printer cannot be reached
     assert harness.led.brightness == 0.0
 
-    harness.press()
-    assert printer.printed == 0  # the press is ignored, not queued
+    harness.press()  # the state is only a hint: the press still tries ...
+    harness.wait_for_printer()
+    assert printer.printed == 0  # ... and fails because the printer really is off
+    last = service.status().printer.last
+    assert last is not None and not last.ok
 
     printer.on = True
     harness.clock.now = BREATH_PHASE + 2 * PROBE_INTERVAL_S  # same breath phase, probe due

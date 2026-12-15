@@ -172,11 +172,6 @@ def _verdict(data: Mapping[str, Any]) -> tuple[bool, str]:
     printable = data.get("printable") is True
     printer = _mapping(data.get("printer"))
     notes = []
-    if printer.get("ready") is False:
-        if printer.get("reachable") is False:
-            notes.append("the printer is not reachable")
-        else:
-            notes.append("the printer has not been reached yet")
     if data.get("cooldown_running") is True:
         notes.append("the cooldown after the last print is running, so presses are ignored")
     if data.get("rate_limited") is True:
@@ -184,7 +179,14 @@ def _verdict(data: Mapping[str, Any]) -> tuple[bool, str]:
     if notes:
         return False, "A press prints nothing right now: " + " and ".join(notes) + "."
     if printable:
-        return True, "A press would print now."
+        text = "A press would print now."
+        if printer.get("ready") is False:
+            # The state is only a hint: a press tries to print whatever it says.
+            if printer.get("reachable") is False:
+                text += " The printer was not reachable at the last check; a press will still try."
+            else:
+                text += " The printer has not been reached yet; a press will still try."
+        return True, text
     return False, "A press would print nothing: no deck qualifies (see the reasons below)."
 
 
