@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageFont, UnidentifiedImageError
 
 from track_id_printer.selection import SelectionSettings
-from track_id_printer.settings.schema import ReceiptProfile, Settings
+from track_id_printer.settings.schema import LOGO_IMAGE_FORMATS, ReceiptProfile, Settings
 from track_id_printer.ticket import ReceiptLayout
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ def load_logo(assets_dir: Path | None, name: str | None) -> Image.Image | None:
     if assets_dir is None or name is None:
         return None
     try:
-        with Image.open(assets_dir / name) as image:
+        with Image.open(assets_dir / name, formats=LOGO_IMAGE_FORMATS) as image:
             if image.width * image.height > _MAX_LOGO_PIXELS:
                 _LOGGER.warning("logo %s is too large and is ignored", name)
                 return None

@@ -61,6 +61,8 @@ PAPER_WIDTHS_MM: Final = (58, 80)
 SERIAL_SPEEDS: Final = (9600, 19200, 38400, 115200)
 
 LOGO_SUFFIXES: Final = (".png", ".jpg", ".jpeg")
+LOGO_IMAGE_FORMATS: Final = ("PNG", "JPEG")
+"""Pillow formats accepted for logos; other formats are never decoded."""
 FONT_SUFFIXES: Final = (".ttf", ".otf")
 _ASSET_NAME: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 _HOST_NAME: Final = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")

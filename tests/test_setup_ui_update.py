@@ -371,3 +371,34 @@ def test_before_the_setup_only_the_update_is_opened_and_it_needs_a_csrf_token(
     )
     assert response.status_code == 403
     assert rig.applied == []
+
+
+def test_a_large_upload_is_linked_instead_of_copied_again(
+    tmp_path: Path, signing_keys: KeyPair
+) -> None:
+    links: list[int] = []
+
+    def apply(path: Path, rig: Rig) -> ApplyResult:
+        links.append(path.stat().st_nlink)
+        assert path.read_bytes() == payload
+        raise UpdateRejected("not a real bundle")
+
+    payload = b"x" * (700 * 1024)  # more than the 500 KiB kept in memory
+    rig = make_rig(tmp_path, signing_keys, apply=apply)
+    rig.upload(payload)
+    # The parsed upload in the work directory was linked, not written a second time.
+    assert links == [2]
+    assert not list(tmp_path.glob("tip-upload-*"))
+    assert not list(tmp_path.glob("tip-update-*"))
+
+
+def test_a_small_upload_is_copied(tmp_path: Path, signing_keys: KeyPair) -> None:
+    links: list[int] = []
+
+    def apply(path: Path, rig: Rig) -> ApplyResult:
+        links.append(path.stat().st_nlink)
+        raise UpdateRejected("not a real bundle")
+
+    rig = make_rig(tmp_path, signing_keys, apply=apply)
+    rig.upload(b"small")
+    assert links == [1]

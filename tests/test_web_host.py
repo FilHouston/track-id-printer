@@ -226,3 +226,17 @@ def test_an_unsafe_address_is_never_served(tmp_path: Path) -> None:
         assert started == []
     finally:
         host.close()
+
+
+def test_waitress_limits_bound_what_an_anonymous_client_can_buffer(tmp_path: Path) -> None:
+    app = make_env(tmp_path).app
+    server = WebServer(app, port=0)
+    server.start()
+    try:
+        adjustments = server._server.adj
+        assert adjustments.connection_limit <= 6
+        assert adjustments.channel_timeout <= 30
+        assert adjustments.max_request_header_size <= 16 * 1024
+        assert adjustments.max_request_body_size == app.config["MAX_CONTENT_LENGTH"]
+    finally:
+        server.stop()

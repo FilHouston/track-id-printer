@@ -22,6 +22,7 @@ from track_id_printer.setup_ui import (
     create_app,
 )
 from track_id_printer.setup_ui.app import MAX_REQUEST_BYTES
+from track_id_printer.setup_ui.security import SessionRegistry
 
 FIRST_RUN_FORM = {
     "password": PASSWORD,
@@ -432,3 +433,80 @@ def test_first_run_shows_and_logs_why_saving_failed(
     html = response.get_data(as_text=True)
     assert "The settings could not be saved: [Errno 30] Read-only file system" in html
     assert "first-time setup could not be saved" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# Global login limit and server-side sessions
+# ---------------------------------------------------------------------------
+
+
+def _login_from(env, address: str, password: str = "wrong password"):  # type: ignore[no-untyped-def]  # noqa: S107
+    token = env.token("/login")
+    return env.client.post(
+        "/login",
+        data={"password": password, "csrf_token": token},
+        environ_overrides={"REMOTE_ADDR": address},
+    )
+
+
+def test_failures_from_many_addresses_lock_every_login(tmp_path: Path) -> None:
+    env = make_env(tmp_path)
+    for number in range(14):
+        assert _login_from(env, f"10.0.0.{number + 1}").status_code == 401
+    assert _login_from(env, "10.0.0.15").status_code == 429  # the 15th starts the lock
+    # A fresh address is locked, too, and the right password does not help.
+    response = _login_from(env, "10.0.9.9", PASSWORD)
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "30"
+    env.clock.advance(31)
+    assert _login_from(env, "10.0.9.9", PASSWORD).status_code == 302
+
+
+def test_the_global_lock_grows_with_repeated_attacks(tmp_path: Path) -> None:
+    env = make_env(tmp_path)
+    waits = []
+    for round_ in range(3):
+        for number in range(15):
+            _login_from(env, f"10.{round_}.0.{number + 1}")
+        response = _login_from(env, "10.9.9.9")
+        waits.append(int(response.headers["Retry-After"]))
+        env.clock.advance(waits[-1] + 1)
+    assert waits == [30, 60, 120]
+
+
+def test_the_global_lock_is_forgotten_after_a_quiet_hour(tmp_path: Path) -> None:
+    env = make_env(tmp_path)
+    for number in range(15):
+        _login_from(env, f"10.0.0.{number + 1}")
+    env.clock.advance(31 + 3600)
+    for number in range(15):
+        _login_from(env, f"10.1.0.{number + 1}")
+    assert _login_from(env, "10.9.9.9").headers["Retry-After"] == "30"
+
+
+def test_logout_revokes_a_copied_session_cookie(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    stolen = env.app.test_client()
+    cookie = env.client.get_cookie("tip_session")
+    assert cookie is not None
+    stolen.set_cookie("tip_session", cookie.value, domain="localhost")
+    assert stolen.get("/").status_code == 200
+    env.post("/logout", token_from="/")
+    assert stolen.get("/").status_code == 302
+
+
+def test_a_session_unknown_to_the_server_is_not_accepted(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    env.app.extensions["setup_ui"].sessions.revoke_all()
+    assert env.client.get("/").status_code == 302
+
+
+def test_session_registry_is_bounded() -> None:
+    registry = SessionRegistry(limit=3)
+    ids = [registry.create() for _ in range(5)]
+    assert [registry.is_valid(i) for i in ids] == [False, False, True, True, True]
+    registry.revoke(ids[2])
+    assert not registry.is_valid(ids[2])
+    assert not registry.is_valid(None)
+    registry.revoke_all()
+    assert not registry.is_valid(ids[4])

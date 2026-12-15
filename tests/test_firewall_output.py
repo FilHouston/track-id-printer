@@ -83,3 +83,22 @@ def test_output_chain_follows_the_interface_names() -> None:
 def test_output_chain_rejects_unsafe_interface_names() -> None:
     with pytest.raises(ValueError, match="interface"):
         nftables_ruleset(ethernet_interface='eth0" accept #')
+
+
+def input_chain(rules: str) -> list[str]:
+    """Return the rules of the ``input`` chain."""
+    body = rules.split("chain input {", 1)[1].split("\n    }", 1)[0]
+    return [line.strip() for line in body.splitlines() if line.strip()]
+
+
+def test_mdns_is_admitted_in_on_wifi_only() -> None:
+    rules = input_chain(nftables_ruleset())
+    assert 'iifname "wlan0" udp dport 5353 accept' in rules
+    mdns = [rule for rule in rules if "5353" in rule]
+    assert all(rule.startswith('iifname "wlan0" ') for rule in mdns)
+    assert not any('"eth0"' in rule and "5353" in rule for rule in rules)
+
+
+def test_mdns_input_rule_follows_the_wifi_interface_name() -> None:
+    rules = input_chain(nftables_ruleset(wifi_interface="wlan1"))
+    assert 'iifname "wlan1" udp dport 5353 accept' in rules

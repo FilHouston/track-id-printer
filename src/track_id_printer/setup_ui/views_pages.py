@@ -9,12 +9,13 @@ The receipt designer and the status page have their own modules.
 from __future__ import annotations
 
 import logging
+import os
 import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import IO, Final
 
 from flask import (
     Blueprint,
@@ -41,7 +42,13 @@ from track_id_printer.settings import (
 )
 from track_id_printer.settings.passwords import check_admin_password
 from track_id_printer.settings.transfer import MAX_IMPORT_BYTES
-from track_id_printer.setup_ui.app import Services, error_page, services, start_session
+from track_id_printer.setup_ui.app import (
+    Services,
+    end_session,
+    error_page,
+    services,
+    start_session,
+)
 from track_id_printer.setup_ui.forms import (
     FormResult,
     WifiResult,
@@ -393,7 +400,8 @@ def system_password() -> ResponseReturnValue:
     except OSError as error:
         flash(f"The password could not be saved: {error.strerror or error}", "error")
         return redirect(url_for("pages.system"))
-    # The old session belongs to the old password; continue with a new one.
+    # The old sessions belong to the old password; continue with a new one.
+    shared.sessions.revoke_all()
     start_session(saved)
     flash("Admin password changed.", "success")
     return redirect(url_for("pages.system"))
@@ -511,12 +519,27 @@ def system_update() -> ResponseReturnValue:
         with tempfile.TemporaryDirectory(dir=support.work_dir, prefix="tip-update-") as directory:
             path = Path(directory) / f"upload{BUNDLE_SUFFIX}"
             try:
-                save_upload(upload.stream, path, support.max_bytes)
+                _store_upload(upload.stream, path, support.max_bytes)
             except UploadTooLargeError as error:
                 return _update_failed(shared, f"{error}.", 413)
             return _apply_update(shared, path)
     finally:
         support.lock.release()
+
+
+def _store_upload(stream: IO[bytes], target: Path, max_bytes: int) -> None:
+    """Put the uploaded file at ``target``; link it when it is already a file next to it."""
+    name = getattr(stream, "name", None)
+    if isinstance(name, str) and Path(name).is_file():
+        if Path(name).stat().st_size > max_bytes:
+            raise UploadTooLargeError(f"The file is larger than {max_bytes // (1024 * 1024)} MiB")
+        try:
+            os.link(name, target)
+        except OSError:
+            pass  # another file system: copy below
+        else:
+            return
+    save_upload(stream, target, max_bytes)
 
 
 def _apply_update(shared: Services, path: Path) -> ResponseReturnValue:
@@ -551,7 +574,7 @@ def _apply_update(shared: Services, path: Path) -> ResponseReturnValue:
             " The new version is confirmed after it has run for 30 seconds; "
             "otherwise the device returns to the previous version by itself."
         )
-    session.clear()
+    end_session()
     return _page("message.html", title="Update installed", text=text)
 
 
@@ -571,7 +594,7 @@ def system_restart() -> ResponseReturnValue:
     except HookError as error:
         flash(f"The restart failed: {error}", "error")
         return redirect(url_for("pages.system"))
-    session.clear()
+    end_session()
     return _page(
         "message.html",
         title="Restarting",
@@ -581,19 +604,28 @@ def system_restart() -> ResponseReturnValue:
 
 @pages.post("/system/factory-reset")
 def system_factory_reset() -> ResponseReturnValue:
-    """Delete all settings after a typed confirmation."""
-    if request.form.get("confirm", "").strip() != FACTORY_RESET_WORD:
-        return _render_system(
-            services().load(),
-            form="factory-reset",
-            status=422,
-            errors={"confirm": [f"Type {FACTORY_RESET_WORD} to confirm"]},
+    """Delete all settings after a typed confirmation and the current admin password."""
+    shared = services()
+    settings = shared.load()
+    wait = shared.throttle.seconds_locked(client_key())
+    if wait:
+        return throttled_response(
+            wait, "system.html", **_system_context(settings, "factory-reset", {})
         )
+    form = request.form
+    errors: dict[str, list[str]] = {}
+    if form.get("confirm", "").strip() != FACTORY_RESET_WORD:
+        errors["confirm"] = [f"Type {FACTORY_RESET_WORD} to confirm"]
+    if not check_current_password(shared, settings, form.get("current_password", "")):
+        errors["current_password"] = ["The current password is wrong"]
+    if errors:
+        return _render_system(settings, form="factory-reset", status=422, errors=errors)
     try:
-        services().hooks.factory_reset()
+        shared.hooks.factory_reset()
     except HookError as error:
         flash(f"The factory reset failed: {error}", "error")
         return redirect(url_for("pages.system"))
+    shared.sessions.revoke_all()
     session.clear()
     return _page(
         "message.html",

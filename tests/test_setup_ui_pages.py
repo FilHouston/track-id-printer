@@ -854,17 +854,41 @@ def test_restart_failure_is_shown(tmp_path: Path) -> None:
 def test_factory_reset_needs_the_typed_confirmation(tmp_path: Path) -> None:
     env = make_logged_in(tmp_path)
     for word in ("", "reset", "yes"):
-        response = env.post("/system/factory-reset", {"confirm": word}, token_from="/system")
+        form = {"confirm": word, "current_password": PASSWORD}
+        response = env.post("/system/factory-reset", form, token_from="/system")
         assert response.status_code == 422
         assert "Type RESET to confirm" in html_of(response)
     assert "factory_reset" not in env.hooks.calls
     assert env.settings().system.admin_password_hash is not None
 
 
+def test_factory_reset_needs_the_current_password(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    for password in ("", "wrong password"):
+        form = {"confirm": "RESET", "current_password": password}
+        response = env.post("/system/factory-reset", form, token_from="/system")
+        assert response.status_code == 422
+        assert "The current password is wrong" in html_of(response)
+    assert "factory_reset" not in env.hooks.calls
+    assert env.settings().system.admin_password_hash is not None
+
+
+def test_factory_reset_failures_count_towards_the_lock(tmp_path: Path) -> None:
+    env = make_logged_in(tmp_path)
+    form = {"confirm": "RESET", "current_password": "wrong password"}
+    for _ in range(6):
+        response = env.post("/system/factory-reset", form, token_from="/system")
+    assert response.status_code == 429
+    good = {"confirm": "RESET", "current_password": PASSWORD}
+    assert env.post("/system/factory-reset", good, token_from="/system").status_code == 429
+    assert "factory_reset" not in env.hooks.calls
+
+
 def test_factory_reset_calls_the_hook_and_starts_over(tmp_path: Path) -> None:
     env = make_logged_in(tmp_path)
     env.hooks.on_factory_reset = env.path.unlink  # like the device service
-    response = env.post("/system/factory-reset", {"confirm": "RESET"}, token_from="/system")
+    form = {"confirm": "RESET", "current_password": PASSWORD}
+    response = env.post("/system/factory-reset", form, token_from="/system")
     assert response.status_code == 200
     assert "factory_reset" in env.hooks.calls
     assert env.store.load().status is LoadStatus.DEFAULTS_NO_FILE
