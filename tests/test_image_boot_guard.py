@@ -220,7 +220,36 @@ def test_data_writable_remounts_and_restores(
 
     with guard.data_writable(tmp_path, run, remount=True):
         assert commands == [[*guard.REMOUNT, "remount,rw", str(tmp_path)]]
-    assert commands[-1] == [*guard.REMOUNT, "remount,ro", str(tmp_path)]
+    # The mount point stays writable, so the service's mount namespace can write later.
+    assert commands == [
+        [*guard.REMOUNT, "remount,rw", str(tmp_path)],
+        [*guard.REMOUNT, "remount,ro", str(tmp_path)],
+        [*guard.REMOUNT, "remount,bind,rw", str(tmp_path)],
+    ]
+
+
+def test_restore_read_only_reports_failures_without_raising(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    commands: list[Sequence[str]] = []
+
+    def fail_ro(args: Sequence[str]) -> int:
+        commands.append(list(args))
+        return 1
+
+    guard.restore_read_only(tmp_path, fail_ro)
+    assert [c[-2] for c in commands] == ["remount,ro"]  # no bind step after a failed ro
+    assert "cannot remount" in capsys.readouterr().err
+
+    commands.clear()
+
+    def fail_bind(args: Sequence[str]) -> int:
+        commands.append(list(args))
+        return 1 if args[-2] == "remount,bind,rw" else 0
+
+    guard.restore_read_only(tmp_path, fail_bind)
+    assert [c[-2] for c in commands] == ["remount,ro", "remount,bind,rw"]
+    assert "mount point" in capsys.readouterr().err
 
 
 def test_data_writable_leaves_a_writable_partition_alone(
@@ -250,7 +279,7 @@ def test_data_writable_restores_read_only_after_an_error(
 
     with pytest.raises(RuntimeError), guard.data_writable(tmp_path, run, remount=True):
         raise RuntimeError("boom")
-    assert commands[-1][-2] == "remount,ro"
+    assert [c[-2] for c in commands] == ["remount,rw", "remount,ro", "remount,bind,rw"]
 
 
 def test_data_writable_fails_if_remount_fails(
