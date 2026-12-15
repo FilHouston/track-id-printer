@@ -5,13 +5,13 @@
 | Milestone | Software | On hardware |
 | --- | --- | --- |
 | M1 Simulation | done | — |
-| M2 Printing on real hardware | done (ESC/POS over Bluetooth, button, LED, RTC) | verified on a device (0.1.7 image): Bluetooth printing, button, RTC |
-| M3 Operation with CDJ-900NXS | done (listener, announcer, service, test protocol) | open: this device with real players (0.1.8 image); announcing and NFS reads on CDJ-900NXS proven in live use |
-| M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | verified on a device (0.1.7 image) except Wi-Fi client mode and the Bluetooth printer search (open, 0.1.8 image) |
-| M5 Robust image | done (image configuration, signed updates, boot guard) | partly verified (0.1.7 image: boot, read-only root, data partition, power cuts, polkit); open: update from the web interface, boot guard rollback, firewall and fixed address on Ethernet |
+| M2 Printing on real hardware | done (ESC/POS over Bluetooth, button, LED, RTC) | verified on a device: Bluetooth printing, button, LED ring (breathing and access-point blink; paper-out pattern open), RTC |
+| M3 Operation with CDJ-900NXS | done (listener, announcer, service, test protocol) | verified on a device (test builds, 2026-12-15, network without DHCP server): Ethernet with the link-local fallback, announcing as virtual device 7, player status, `export.pdb` over NFS, receipt on a button press; open: a network with a DHCP server |
+| M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | verified on a device except Wi-Fi client mode and the Bluetooth printer search (open, 0.1.9 image) |
+| M5 Robust image | done (image configuration, signed updates, boot guard) | partly verified (boot, read-only root, data partition, power cuts, polkit, update from the web interface incl. system files and trial boot confirmation, fixed address on Ethernet); open: boot guard rollback, firewall on Ethernet in operation, log of the previous start, the `/data` fix of the boot guard (0.1.9 image) |
 | M6 Compatibility test | — | open |
 
-The enclosure, the LED ring and the rest of the reference build's wiring and
+The enclosure and the rest of the reference build's wiring and
 parts list are designed but not built or tested (not verified on a reference
 build). They are not open milestone work.
 
@@ -20,10 +20,12 @@ number, reading `export.pdb` over NFS from CDJ-900NXS players and printing
 raster receipts over Bluetooth to the reference printer have been in live use
 on a Raspberry Pi 4 for months ([ADR 0019](adr/0019-print-over-bluetooth.md),
 [ADR 0020](adr/0020-announce-with-a-virtual-device-number.md)). The image has run on a
-Raspberry Pi 4 with the printer, the button and a DS3231 clock (0.1.7). What
-remains is this device on a DJ network with real players, updates, and players
-other than the CDJ-900NXS. The list is in
-[image/README.md](../image/README.md#to-be-tested-with-the-018-image); every
+Raspberry Pi 4 with the printer, the button and a DS3231 clock, and test
+builds of this code were verified with a CDJ-900NXS on a network without DHCP
+server (2026-12-15). What remains is a network with a DHCP server, Wi-Fi
+client mode, the remaining items of the test list, and players other than the
+CDJ-900NXS. The list is in
+[image/README.md](../image/README.md#to-be-tested-with-the-019-image); every
 open issue describes what has to be verified.
 
 Each milestone exists as a
@@ -60,9 +62,9 @@ Milestone: [M2](https://github.com/FilHouston/track-id-printer/milestone/2) · f
 - First wiring documented in `hardware/`.
 
 **Exit:** a receipt from the simulation scenario prints on the 58 mm printer
-from the Pi, triggered by the real button. Met on a device (0.1.7 image). The
-LED ring and the enclosure are not verified on a reference build and are not
-open work.
+from the Pi, triggered by the real button. Met on a device. The LED ring runs on
+the test device (paper-out pattern open); the enclosure is not verified on a
+reference build and is not open work.
 
 ## M3 – Operation with CDJ-900NXS
 
@@ -108,8 +110,8 @@ Milestone: [M5](https://github.com/FilHouston/track-id-printer/milestone/5) · f
 - Power-loss test (repeated unplugging during operation and during setup).
 
 **Exit:** 100 random power cuts without corruption; update and rollback work.
-Power cuts during operation have been verified on a device; the rest is
-open.
+Power cuts during operation, an update from the web interface and the trial
+boot confirmation have been verified on a device; the rest is open.
 
 ## M6 – Compatibility test CDJ-2000NXS2 / CDJ-3000
 

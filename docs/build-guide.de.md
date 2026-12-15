@@ -11,17 +11,21 @@ Diese Anleitung führt dich von einem Haufen Teile zu einem funktionierenden Tra
 Werkzeug, Verdrahtung, Image-Build, Flashen, Ersteinrichtung und Einsatz am DJ-Pult.
 
 > **Status: teilweise auf einem Gerät getestet.** Ein Raspberry Pi 4 mit dem
-> Bluetooth-Drucker Netum NT-1809DD, dem Taster und einer DS3231-Uhr lief mit
-> einem 0.1.7-Image: Boot, schreibgeschütztes Root, Datenpartition,
+> Bluetooth-Drucker Netum NT-1809DD, dem Taster, dem LED-Ring und einer
+> DS3231-Uhr lief: Boot, schreibgeschütztes Root, Datenpartition,
 > Ersteinrichtung, Weboberfläche, Bluetooth-Druck, Einrichtungs-Access-Point
 > mit Captive Portal, Tastergesten, Setzen der Uhr und Stromausfälle
 > funktionieren, ebenso die Stromversorgung aus Abschnitt 4 (USB-C-Einbaubuchse
-> mit dem angelöteten Ladekabel des Druckers). Schritte mit der Markierung
-> **UNGETESTET** sind noch mit dem 0.1.8-Image zu prüfen (siehe die
-> [Testliste](../image/README.md#to-be-tested-with-the-018-image), englisch)
+> mit dem angelöteten Ladekabel des Druckers). Testbuilds des 0.1.9-Codes
+> liefen außerdem in einem DJ-Netz ohne DHCP-Server mit einem echten
+> CDJ-900NXS (Ethernet mit festem Link-Local-Fallback, Pro DJ Link,
+> `export.pdb` über NFS, ein Bon bei Tastendruck, ein Update über die
+> Weboberfläche). Schritte mit der Markierung
+> **UNGETESTET** sind noch mit dem 0.1.9-Image zu prüfen (siehe die
+> [Testliste](../image/README.md#to-be-tested-with-the-019-image), englisch)
 > und brauchen voraussichtlich Korrekturen. Schritte mit der Markierung
 > **an keinem Referenzaufbau verifiziert** sind entworfen, aber nicht gebaut
-> oder getestet: das Gehäuse, der LED-Ring und die Verdrahtung des übrigen
+> oder getestet: das Gehäuse und die Verdrahtung des übrigen
 > Referenzaufbaus. Wenn du ein Gerät baust, melde bitte, was funktioniert hat
 > und was nicht, in einem [Issue](https://github.com/FilHouston/track-id-printer/issues) –
 > genau diese Informationen brauchen die offenen Meilensteine.
@@ -333,9 +337,9 @@ nimmt deshalb die signierten Update-Bundles späterer Releases an (siehe
 Updates mit eigenem Schlüssel signieren willst.
 
 Der Ablauf ist ausführlich in [image/README.md](../image/README.md)
-beschrieben. Das Image wird für jedes Release automatisch gebaut. Ein 0.1.7-Image lief auf
-einem Gerät; was mit dem 0.1.8-Image noch zu prüfen ist, steht in
-[image/README.md](../image/README.md#to-be-tested-with-the-018-image) (englisch).
+beschrieben. Das Image wird für jedes Release automatisch gebaut. Testbuilds dieses Codes liefen
+auf einem Gerät; was mit dem 0.1.9-Image noch zu prüfen ist, steht in
+[image/README.md](../image/README.md#to-be-tested-with-the-019-image) (englisch).
 
 Das Ergebnis ist ein Raspberry Pi OS Lite (Bookworm, 64 Bit) mit schreibgeschütztem Root-Dateisystem,
 ohne SSH und ohne Login. Die Anwendung liegt auf einer eigenen
@@ -515,9 +519,9 @@ Alle Einstellungen sind in [docs/settings.md](settings.md) beschrieben.
    DHCP-Server antwortet; sonst nimmt es nach etwa 15 Sekunden eine feste
    Link-Local-Adresse (169.254.x.x, abgeleitet aus der Seriennummer der
    Platine), wie die Player. Auf der DJ-Seite muss nichts konfiguriert werden.
-   **UNGETESTET:** die feste Adresse und das DHCP-Verhalten an einem echten
-   Switch sowie der ganze Datenweg mit echten Playern sind noch mit dem
-   0.1.8-Image zu prüfen.
+   Verifiziert mit einem CDJ-900NXS an einer Strecke ohne DHCP-Server: Der
+   DHCP-Versuch scheitert nach 15 Sekunden, dann übernimmt die feste Adresse.
+   **UNGETESTET:** das Verhalten in einem Netz mit DHCP-Server.
 
 Die Tracks müssen von einem USB-Stick oder einer SD-Karte gespielt werden, der oder die mit
 rekordbox exportiert wurde. Tracks von einem Laptop (Link Export), CDs und nicht analysierte Dateien werden
