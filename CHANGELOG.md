@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Web interface: fewer simultaneous connections, a shorter idle timeout and a
+  smaller header limit, so that an unauthenticated client on the Wi-Fi can tie
+  up much less memory with large uploads. Uploaded update bundles are no longer
+  copied a second time in memory-backed storage.
+- Login: failed attempts from all clients together now lock the login for a
+  growing time, in addition to the lock per client.
+- Sessions are registered on the device: logging out, changing the admin
+  password and a factory reset invalidate copied session cookies.
+- A factory reset now also asks for the current admin password.
+- Logos are only decoded as PNG or JPEG when they are imported or loaded.
+- The firewall admits mDNS (UDP 5353) on Wi-Fi so that the `.local` host name
+  works; Ethernet is unchanged.
+- SECURITY.md describes the threat model of the web interface.
+
 ## [0.1.9] - 2026-12-15
 
 First release. Versions 0.1.0 to 0.1.8 were withdrawn before publication

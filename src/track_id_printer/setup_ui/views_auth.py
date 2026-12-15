@@ -9,7 +9,7 @@ import ipaddress
 import logging
 from dataclasses import replace
 
-from flask import Blueprint, Response, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 
 from track_id_printer.network.credentials import ACCESS_POINT_ADDRESS, ACCESS_POINT_CIDR
@@ -27,6 +27,7 @@ from track_id_printer.settings.passwords import (
 )
 from track_id_printer.setup_ui.app import (
     Services,
+    end_session,
     error_page,
     services,
     start_session,
@@ -115,8 +116,8 @@ def login_submit() -> ResponseReturnValue:
 
 @auth.post("/logout")
 def logout() -> ResponseReturnValue:
-    """End the session."""
-    session.clear()
+    """End the session; the server forgets it, so a copied cookie is useless."""
+    end_session()
     return redirect(url_for("auth.login"))
 
 

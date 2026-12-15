@@ -89,6 +89,7 @@
 <form method="post" action="{{ url_for('pages.system_factory_reset') }}" data-confirm="Delete all settings?">
   {{ csrf() }}
   {{ field("confirm", "Type RESET to confirm", {}, errors, autocomplete="off", autocapitalize="characters") }}
+  {{ field("current_password", "Current password", {}, errors, type="password", autocomplete="current-password", required="required") }}
   <button type="submit" class="danger">Factory reset</button>
 </form>
 

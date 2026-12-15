@@ -44,6 +44,7 @@ from track_id_printer.settings import (
     hash_password,
     import_json,
     import_settings,
+    load_logo,
     migrate_document,
     provision_first_start,
     settings_to_dict,
@@ -931,3 +932,26 @@ def test_remove_assets_refuses_names_with_a_path(tmp_path: Path, name: str) -> N
         store.remove_assets(["a.png", name])
     assert (tmp_path / "settings.json").exists()
     assert (store.assets_dir / "a.png").exists()
+
+
+def _gif_bytes() -> bytes:
+    buffer = BytesIO()
+    Image.new("P", (4, 4)).save(buffer, format="GIF")
+    return buffer.getvalue()
+
+
+def test_import_rejects_a_logo_in_another_image_format(tmp_path: Path) -> None:
+    # A GIF with a logo name is not decoded at all.
+    document = export_settings(
+        sample_settings(), assets_dir=tmp_path, include_assets=False
+    ).document
+    document["assets"] = {"logo.png": base64.b64encode(_gif_bytes()).decode("ascii")}
+    with pytest.raises(SettingsValidationError, match="not a usable file"):
+        import_settings(document, Settings(), assets_dir=tmp_path)
+
+
+def test_loading_a_logo_refuses_other_image_formats(tmp_path: Path) -> None:
+    (tmp_path / "logo.png").write_bytes(_gif_bytes())
+    assert load_logo(tmp_path, "logo.png") is None
+    (tmp_path / "good.png").write_bytes(png_bytes())
+    assert load_logo(tmp_path, "good.png") is not None

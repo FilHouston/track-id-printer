@@ -24,7 +24,14 @@ _LOGGER = logging.getLogger(__name__)
 DEFAULT_HOST: Final = "127.0.0.1"
 DEFAULT_PORT: Final = 8080
 WORKER_THREADS: Final = 4
-MAX_CONNECTIONS: Final = 20
+MAX_CONNECTIONS: Final = 6
+"""Open connections at the same time. Waitress buffers a whole request body before the
+application sees it, so every connection may hold one upload (up to the update size)
+in the RAM-backed ``/tmp`` before any login check; a low limit bounds that."""
+CHANNEL_TIMEOUT_S: Final = 30
+"""Seconds an idle connection is kept (waitress default 120)."""
+LISTEN_BACKLOG: Final = 32
+MAX_HEADER_BYTES: Final = 16 * 1024
 
 _LINK_LOCAL: Final = ipaddress.ip_network("169.254.0.0/16")
 """Fallback range of the Ethernet side (the same behaviour as the players)."""
@@ -62,6 +69,11 @@ def _waitress_options(app: Flask) -> dict[str, Any]:
     return {
         "threads": WORKER_THREADS,
         "connection_limit": MAX_CONNECTIONS,
+        "channel_timeout": CHANNEL_TIMEOUT_S,
+        "backlog": LISTEN_BACKLOG,
+        "max_request_header_size": MAX_HEADER_BYTES,
+        # Waitress has one body limit for all routes (no per-route limit), so it must
+        # fit the update bundle; the application lowers it for every other route.
         "max_request_body_size": int(app.config["MAX_CONTENT_LENGTH"]),
         "ident": "track-id-printer",
     }

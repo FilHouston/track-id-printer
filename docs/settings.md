@@ -146,7 +146,7 @@ Tools:
   current start or for the previous start. The previous start is the tail the
   device saved at its last clean shutdown or reboot; after a power cut there is
   none, and an older file is marked with its save time.
-- Restart (the service process, a few seconds), factory reset (deletes all
+- Restart (the service process, a few seconds), factory reset (needs typing RESET and the admin password; deletes all
   settings and assets, then restarts).
 
 ## Status page

@@ -6,16 +6,18 @@
 from __future__ import annotations
 
 import secrets
+import tempfile
 import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final
+from typing import IO, Final
 
 from flask import (
     Flask,
+    Request,
     Response,
     current_app,
     flash,
@@ -38,6 +40,7 @@ from track_id_printer.settings.transfer import MAX_IMPORT_BYTES
 from track_id_printer.setup_ui.hooks import SetupHooks
 from track_id_printer.setup_ui.security import (
     LoginThrottle,
+    SessionRegistry,
     new_token,
     password_fingerprint,
     tokens_match,
@@ -46,6 +49,8 @@ from track_id_printer.setup_ui.server import DEFAULT_HOST, check_bind_host
 from track_id_printer.setup_ui.updates import UpdateSupport
 from track_id_printer.update.commands import CommandRunner, run_command
 
+_SPOOL_BYTES: Final = 500 * 1024
+"""Uploads up to this size stay in memory while the form is parsed (the werkzeug default)."""
 SESSION_TIMEOUT_S: Final = 30 * 60.0
 """A session ends after this many seconds without a request."""
 MAX_REQUEST_BYTES: Final = MAX_IMPORT_BYTES + 64 * 1024
@@ -127,6 +132,8 @@ class Services:
     assets_dir: Path
     clock: Callable[[], float]
     throttle: LoginThrottle
+    sessions: SessionRegistry = field(default_factory=SessionRegistry)
+    """Valid session ids; the cookie alone does not make a session."""
     updates: UpdateSupport | None = None
     log_runner: CommandRunner = run_command
     """Runs journalctl for the log download; replaced in tests."""
@@ -199,15 +206,53 @@ def csrf_token() -> str:
 
 def start_session(settings: Settings) -> None:
     """Begin an authenticated session with a fresh CSRF token (no session fixation)."""
+    shared = services()
+    shared.sessions.revoke(session.get("sid"))
     session.clear()
+    session["sid"] = shared.sessions.create()
     session["auth"] = password_fingerprint(settings.system.admin_password_hash)
     session["seen"] = services().clock()
     session["csrf"] = new_token()
 
 
+def end_session() -> None:
+    """Revoke the session of the request on the server and clear its cookie."""
+    services().sessions.revoke(session.get("sid"))
+    session.clear()
+
+
 def is_authenticated() -> bool:
     """Whether the request belongs to a valid, unexpired session."""
     return bool(g.get("authenticated"))
+
+
+class _UploadRequest(Request):
+    """Request that keeps large uploads in the update work directory, not in ``/tmp``.
+
+    ``/tmp`` is RAM-backed on the device, and the server has already buffered
+    the body there once. A second copy of a bundle in RAM is avoided by parsing
+    the upload into the work directory (named, so that the view can link it
+    instead of copying it again).
+    """
+
+    def _get_file_stream(
+        self,
+        total_content_length: int | None,
+        content_type: str | None,
+        filename: str | None = None,
+        content_length: int | None = None,
+    ) -> IO[bytes]:
+        updates = current_app.extensions["setup_ui"].updates
+        if (
+            updates is None
+            or updates.work_dir is None
+            or total_content_length is None
+            or total_content_length <= _SPOOL_BYTES
+        ):
+            return super()._get_file_stream(
+                total_content_length, content_type, filename, content_length
+            )
+        return tempfile.NamedTemporaryFile("w+b", dir=updates.work_dir, prefix="tip-upload-")
 
 
 def create_app(
@@ -234,6 +279,7 @@ def create_app(
     """
     check_bind_host(host, force=force_all_interfaces)
     app = Flask(__name__)
+    app.request_class = _UploadRequest
     app.config.update(
         # A new key at every start: a restart ends all sessions.
         SECRET_KEY=secrets.token_bytes(32),
@@ -365,7 +411,11 @@ def _check_session(settings: Settings, shared: Services) -> None:
     seen = session.get("seen")
     now = shared.clock()
     expected = password_fingerprint(settings.system.admin_password_hash)
-    valid = isinstance(fingerprint, str) and tokens_match(expected, fingerprint)
+    valid = (
+        isinstance(fingerprint, str)
+        and tokens_match(expected, fingerprint)
+        and shared.sessions.is_valid(session.get("sid"))
+    )
     if not valid or not isinstance(seen, (int, float)):
         session.clear()
         return
@@ -413,6 +463,7 @@ __all__ = [
     "SettingsUnavailableError",
     "create_app",
     "csrf_token",
+    "end_session",
     "error_page",
     "is_authenticated",
     "services",

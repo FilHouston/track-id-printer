@@ -26,6 +26,7 @@ from PIL import Image, ImageFont, UnidentifiedImageError
 from track_id_printer.settings.migrations import MigrationError, migrate_document
 from track_id_printer.settings.schema import (
     FONT_SUFFIXES,
+    LOGO_IMAGE_FORMATS,
     LOGO_SUFFIXES,
     SCHEMA_VERSION,
     Settings,
@@ -126,7 +127,7 @@ def _check_asset(name: str, data: bytes) -> str | None:
         if name.lower().endswith(FONT_SUFFIXES):
             ImageFont.truetype(BytesIO(data), 12)
         else:
-            with Image.open(BytesIO(data)) as image:
+            with Image.open(BytesIO(data), formats=LOGO_IMAGE_FORMATS) as image:
                 if image.width * image.height > MAX_LOGO_PIXELS:
                     return f"has more than {MAX_LOGO_PIXELS} pixels"
                 image.verify()
