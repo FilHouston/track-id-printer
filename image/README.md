@@ -372,7 +372,11 @@ use the same window. The service's mount namespace marks
 partition itself changes what it can do. The remount to read-only fails with
 `EBUSY` while a file is still open for writing; the caller must have closed it.
 The boot guard does the same remount itself (it runs as root) and restores the
-previous mode.
+previous mode the same way: `remount,ro`, then `remount,bind,rw`, so the file
+system is read-only but the mount point stays writable. A plain `remount,ro`
+also sets the read-only flag of the mount point, which reaches the service's
+mount namespace and makes every later write fail with `EROFS` until the next
+boot (seen after the guard confirmed a trial boot while the service was running).
 
 ## Boot guard
 

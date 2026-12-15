@@ -87,6 +87,23 @@ def mount_is_read_only(mounts: str, mount_point: Path) -> bool | None:
     return result
 
 
+def restore_read_only(data_dir: Path, runner: Runner) -> None:
+    """Make the file system of ``data_dir`` read-only, leaving the mount point writable.
+
+    A plain ``remount,ro`` also sets the read-only flag of the mount point, and
+    that reaches the application's mount namespace (``ProtectSystem=strict``):
+    its writes would then fail with EROFS until the next boot, although its own
+    ``data-rw`` action remounts the file system read-write. So the mount point
+    is made writable again with ``remount,bind,rw``, as ``privileged-action
+    data-ro`` does. Failures are reported, not raised: the write is done.
+    """
+    if runner([*REMOUNT, "remount,ro", str(data_dir)]) != 0:
+        print(f"boot-guard: cannot remount {data_dir} read-only", file=sys.stderr)
+        return
+    if runner([*REMOUNT, "remount,bind,rw", str(data_dir)]) != 0:
+        print(f"boot-guard: cannot make the mount point {data_dir} writable", file=sys.stderr)
+
+
 @contextlib.contextmanager
 def data_writable(data_dir: Path, runner: Runner, *, remount: bool) -> Iterator[None]:
     """Make ``data_dir`` writable for the block; restore read-only afterwards.
@@ -108,7 +125,7 @@ def data_writable(data_dir: Path, runner: Runner, *, remount: bool) -> Iterator[
         yield
     finally:
         if was_read_only:
-            runner([*REMOUNT, "remount,ro", str(data_dir)])
+            restore_read_only(data_dir, runner)
 
 
 @dataclass(frozen=True, slots=True)

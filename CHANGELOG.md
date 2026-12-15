@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not reachable at the last check: that state is only a hint for the LED ring
   and the status page, which now says a press will still try. Previously a
   single radio drop-out could make a press print nothing.
+- Writes to `/data` failed with "Read-only file system" after a trial boot
+  was confirmed: the boot guard's `remount,ro` also set the read-only flag of
+  the mount point, which reached the running service's mount namespace. The
+  guard now follows it with `remount,bind,rw`, like the `data-ro` action. The
+  boot guard is protected from update bundles (ADR 0022), so this fix only
+  reaches devices that get a new image.
 - The Ethernet profile with the fixed link-local address is written again at
   boot: `tip-ethernet-profile.service` failed before its script ran, because
   its private network namespace could not be set up this early, so the
