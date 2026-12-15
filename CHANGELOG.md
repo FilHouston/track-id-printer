@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its private network namespace could not be set up this early, so the
   profile without a fixed address stayed. The log download now includes this
   unit and the system files step; the container smoke test checks the profile.
+- The device announces itself on the DJ network: the service's system call
+  filter killed `ip`, which the announcer runs to read the addresses of eth0
+  (`ip` drops its capabilities with `capset`), so it never saw an address.
 - Ethernet on a DJ network without DHCP server: the fixed link-local address
   is now a profile of its own (`tip-ethernet`, method manual) that
   NetworkManager falls back to when the DHCP profile (`tip-ethernet-dhcp`,
