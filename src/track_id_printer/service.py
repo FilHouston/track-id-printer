@@ -54,7 +54,6 @@ from track_id_printer.hardware.gpio import GpioButton, GpioLed
 from track_id_printer.hardware.led import BreathingSpeed as LedSpeed
 from track_id_printer.hardware.led import LedOutput, LedRing, choose_pattern
 from track_id_printer.hardware.rtc import HwClock, RealTimeClock, RtcError
-from track_id_printer.library.pdb import ExportDatabase
 from track_id_printer.network.credentials import (
     WIFI_QR_CAPTION,
     credentials_receipt_lines,
@@ -128,12 +127,9 @@ from track_id_printer.sources import (
     ProDjLinkPdbSource,
     to_selection_inputs,
 )
-from track_id_printer.sources.prodj_pdb import DeliverFunction, FetchResult, MediumKey
 from track_id_printer.status import (
     AnnouncerStatus,
     DeckStatus,
-    MediaReadState,
-    MediaStatus,
     PlayerStatus,
     PrinterStatus,
     PrintStatus,
@@ -580,59 +576,11 @@ class RateLimiter:
 # --- Media read state --------------------------------------------------------------------
 
 
-class _TrackingFetcher:
-    """Passes everything to the real fetcher and remembers what happened to each medium."""
-
-    def __init__(self, inner: MetadataFetcher) -> None:
-        self._inner = inner
-        self._lock = threading.Lock()
-        self._states: dict[MediumKey, tuple[MediaReadState, str | None]] = {}
-        self._loading = False
-
-    @property
-    def loading(self) -> bool:
-        with self._lock:
-            return self._loading
-
-    def media(self) -> tuple[MediaStatus, ...]:
-        with self._lock:
-            return tuple(
-                MediaStatus(key[0], key[1], state, error)
-                for key, (state, error) in sorted(self._states.items())
-            )
-
-    def bind(self, deliver: DeliverFunction) -> None:
-        def record(key: MediumKey, result: FetchResult, now: float) -> None:
-            with self._lock:
-                if isinstance(result, ExportDatabase):
-                    self._states[key] = (MediaReadState.READY, None)
-                else:
-                    self._states[key] = (
-                        MediaReadState.FAILED,
-                        f"{type(result).__name__}: {result}",
-                    )
-            deliver(key, result, now)
-
-        self._inner.bind(record)
-
-    def request(self, host: str, slot: int, key: MediumKey) -> None:
-        with self._lock:
-            previous = self._states.get(key)
-            # A refetch keeps showing the database that is already loaded.
-            if previous is None or previous[0] is not MediaReadState.READY:
-                self._states[key] = (MediaReadState.READING, None)
-        self._inner.request(host, slot, key)
-
-    def set_loading(self, loading: bool) -> None:
-        with self._lock:
-            self._loading = loading
-        self._inner.set_loading(loading)
-
-    def close(self) -> None:
-        self._inner.set_loading(False)  # A paused pacer would keep the worker thread waiting.
-        close = getattr(self._inner, "close", None)
-        if callable(close):
-            close()
+def _close_fetcher(fetcher: MetadataFetcher) -> None:
+    fetcher.set_loading(False)  # A paused pacer would keep the worker thread waiting.
+    close = getattr(fetcher, "close", None)
+    if callable(close):
+        close()
 
 
 # --- The service -------------------------------------------------------------------------
@@ -745,7 +693,7 @@ class DeviceService:
         self._settings: Settings | None = None
         self._hardware: Hardware | None = None
         self._ring: LedRing | None = None
-        self._fetch: _TrackingFetcher | None = None
+        self._fetch: MetadataFetcher | None = None
         self._source: ProDjLinkPdbSource | None = None
         self._controller: PrintController | None = None
         self._print_worker: PrintWorker | None = None
@@ -836,7 +784,7 @@ class DeviceService:
             self._build_printer(settings), wall_clock, clock=self._clock
         )
         self._trust.want(self._trust_target(settings))
-        self._fetch = _TrackingFetcher(self._fetcher_override or ExportPdbFetcher())
+        self._fetch = self._fetcher_override or ExportPdbFetcher()
         host_check = (
             self._host_check_factory(self._options.interface)
             if self._options.interface is not None
@@ -1098,7 +1046,7 @@ class DeviceService:
         if self._listener is not None:
             self._listener.stop()
         if self._fetch is not None:
-            self._fetch.close()
+            _close_fetcher(self._fetch)
         if self._wifi_executor is not None:
             self._wifi_executor.shutdown(wait=False, cancel_futures=True)
         if self._system_executor is not None:
@@ -1600,8 +1548,8 @@ class DeviceService:
             printable=bool(selection.tracks),
             cooldown_running=self._controller.cooldown_running(now),
             rate_limited=not self._limiter.allow(now),
-            media=self._fetch.media(),
-            media_paused=self._fetch.loading,
+            media=self._source.media(),
+            media_paused=self._source.any_loading,
             printer=self._printer_status(),
             wifi=self._wifi_status(now),
             healthy_reported=self._healthy_reported,

@@ -45,7 +45,7 @@ from track_id_printer.simulation.scenario import (
     Scenario,
 )
 from track_id_printer.sources import ProDjLinkPdbSource
-from track_id_printer.sources.prodj_pdb import DeliverFunction, MediumKey
+from track_id_printer.sources.prodj_pdb import DeliverFunction, FetchJob, MediumKey
 from track_id_printer.ticket import render_text_receipt
 
 STEP_S: Final = 0.2
@@ -86,15 +86,16 @@ class MemoryFetcher:
         """Set the function that receives every result."""
         self._deliver = deliver
 
-    def request(self, host: str, slot: int, key: MediumKey) -> None:
+    def request(self, job: FetchJob) -> None:
         """Deliver the database of the medium immediately (the source accepts that)."""
         if self._deliver is None:
             return
-        database = self._databases.get(key)
+        database = self._databases.get(job.key)
         if database is None:
-            self._deliver(key, SimulatedFetchError(f"no database for medium {key}"), self._clock())
+            error = SimulatedFetchError(f"no database for medium {job.key}")
+            self._deliver(job, error, self._clock())
         else:
-            self._deliver(key, database, self._clock())
+            self._deliver(job, database, self._clock())
 
     def set_loading(self, loading: bool) -> None:
         """Nothing to pause: there is no media access."""

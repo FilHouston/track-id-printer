@@ -65,6 +65,10 @@ class MediaStatus:
     slot: int
     state: MediaReadState
     error: str | None = None
+    bytes_read: int | None = None
+    """Bytes of ``export.pdb`` read so far while reading; ``None`` otherwise."""
+    total_bytes: int | None = None
+    """Size of ``export.pdb`` while reading, once known; ``None`` otherwise."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,8 +174,8 @@ def to_dict(value: object) -> Any:
     times ISO 8601 strings and tuples lists. The result of
     ``to_dict(service_status)`` has the keys of :class:`ServiceStatus`; its
     ``decks``, ``media``, ``players`` and ``recent_prints`` are lists of
-    objects, ``printer.last``, ``announcer`` and the ``error`` of a medium may
-    be ``None``.
+    objects, ``printer.last``, ``announcer`` and the ``error``,
+    ``bytes_read`` and ``total_bytes`` of a medium may be ``None``.
     """
     if is_dataclass(value) and not isinstance(value, type):
         return {f.name: to_dict(getattr(value, f.name)) for f in fields(value)}

@@ -118,6 +118,25 @@ def format_duration(seconds: float | None) -> str:
     return " ".join(shown) if shown else "0 s"
 
 
+def format_size(size: float) -> str:
+    """Format a byte count as KiB below one MiB and as MiB with one decimal above."""
+    if size < 1024 * 1024:
+        return f"{size / 1024:.0f} KiB"
+    return f"{size / (1024 * 1024):.1f} MiB"
+
+
+def format_read_progress(item: Mapping[str, Any]) -> str:
+    """Describe how much of a medium's ``export.pdb`` is read; empty if nothing is known."""
+    done = _number(item.get("bytes_read"))
+    total = _number(item.get("total_bytes"))
+    if done is None or done < 0:
+        return ""
+    if total is None or total <= 0:
+        return f"{format_size(done)} read"
+    percent = min(100, int(100 * done // total))
+    return f"{format_size(done)} of {format_size(total)} read ({percent} %)"
+
+
 def format_time(raw: object, time_zone: str) -> str:
     """Format an ISO time in the configured zone; the raw text if it cannot be read."""
     text = _text(raw)
@@ -254,6 +273,7 @@ def build_view(data: Mapping[str, Any], time_zone: str) -> dict[str, object]:
                 "slot": SLOT_NAMES.get(slot, f"slot {slot}") if isinstance(slot, int) else "slot",
                 "state": state,
                 "state_text": MEDIA_STATE_TEXTS.get(state, state or "unknown"),
+                "progress": format_read_progress(item) if state == "reading" else "",
                 "error": _text(item.get("error")),
             }
         )

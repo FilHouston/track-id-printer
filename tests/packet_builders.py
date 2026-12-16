@@ -58,6 +58,8 @@ def build_player_status(
     pitch_raw: int = 0x100000,
     bpm_raw: int = 12800,
     beat_number_raw: int = 0xFFFFFFFF,
+    usb_state: int = 0,
+    sd_state: int = 0,
     length: int = 0xD4,
 ) -> bytes:
     """Return a player status packet (port 50002)."""
@@ -68,6 +70,8 @@ def build_player_status(
     data[0x29] = slot
     data[0x2A] = track_type
     struct.pack_into(">I", data, 0x2C, rekordbox_id)
+    data[0x6F] = usb_state
+    data[0x73] = sd_state
     data[0x7B] = play_state
     flags = 0
     if on_air:

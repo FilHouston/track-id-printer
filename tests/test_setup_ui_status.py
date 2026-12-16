@@ -254,6 +254,39 @@ def test_media_states_and_pause(tmp_path: Path) -> None:
     assert "Reading is paused while a deck loads a track." in page
 
 
+def test_read_progress_of_a_medium(tmp_path: Path) -> None:
+    media = (
+        MediaStatus(1, 3, MediaReadState.READING, bytes_read=3 * 1024 * 1024, total_bytes=12 << 20),
+        MediaStatus(2, 3, MediaReadState.READING, bytes_read=0),
+        MediaStatus(3, 2, MediaReadState.READY),
+    )
+    page = html_of(env_with(tmp_path, status_with(media=media)).client.get("/status"))
+    assert "3.0 MiB of 12.0 MiB read (25 %)" in page
+    assert "0 KiB read" in page
+    rows = build_view(status_with(media=media), "UTC")["media"]
+    assert [row["progress"] for row in rows] == [  # type: ignore[attr-defined]
+        "3.0 MiB of 12.0 MiB read (25 %)",
+        "0 KiB read",
+        "",
+    ]
+
+
+def test_read_progress_copes_with_odd_data() -> None:
+    odd = [
+        {"state": "reading", "bytes_read": "x", "total_bytes": 10},
+        {"state": "reading", "bytes_read": 5000, "total_bytes": 0},
+        {"state": "reading", "bytes_read": 900, "total_bytes": 100},
+        {"state": "failed", "bytes_read": 10, "total_bytes": 100},
+    ]
+    rows = build_view({"media": odd}, "UTC")["media"]
+    assert [row["progress"] for row in rows] == [  # type: ignore[attr-defined]
+        "",
+        "5 KiB read",
+        "1 KiB of 0 KiB read (100 %)",
+        "",
+    ]
+
+
 def test_printer_and_wifi_texts(tmp_path: Path) -> None:
     last = PrintStatus(ok=False, at=datetime(2026, 5, 6, 7, 8, 9, tzinfo=UTC), detail="timeout")
     data = status_with(

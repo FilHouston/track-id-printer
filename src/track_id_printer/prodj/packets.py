@@ -88,6 +88,17 @@ class PlayState(enum.IntEnum):
     CUE_PLAYING = 7
 
 
+class MediumState(enum.IntEnum):
+    """State of a player's own USB or SD slot, as its status packets report it.
+
+    Other values occur while a medium is being mounted or ejected; they say
+    nothing certain and are ignored.
+    """
+
+    MOUNTED = 0
+    EMPTY = 4
+
+
 MEDIA_SLOTS: Final = frozenset({TrackSlot.SD, TrackSlot.USB})
 """Slots whose media carry a rekordbox export that can be read over NFS."""
 
@@ -111,6 +122,8 @@ _PS_SOURCE_PLAYER: Final = 0x28
 _PS_SLOT: Final = 0x29
 _PS_TRACK_TYPE: Final = 0x2A
 _PS_REKORDBOX_ID: Final = 0x2C
+_PS_USB_STATE: Final = 0x6F
+_PS_SD_STATE: Final = 0x73
 _PS_PLAY_STATE: Final = 0x7B
 _PS_FLAGS: Final = 0x89
 _PS_PITCH: Final = 0x8C
@@ -174,6 +187,10 @@ class PlayerStatus:
     beat_number: int | None
     """Beat counted from the start of the track, if the player reports it."""
     packet_length: int
+    usb_state: int = MediumState.MOUNTED
+    """Raw state of the player's own USB slot (see :class:`MediumState`)."""
+    sd_state: int = MediumState.MOUNTED
+    """Raw state of the player's own SD slot (see :class:`MediumState`)."""
 
     @property
     def is_playing(self) -> bool:
@@ -194,6 +211,24 @@ class PlayerStatus:
             and self.rekordbox_id != 0
             and self.track_source_player != 0
         )
+
+    def medium_mounted(self, slot: int) -> bool | None:
+        """Whether the player's own ``slot`` holds a mounted medium.
+
+        ``None`` for a slot that is not a medium slot and for states that are
+        neither mounted nor empty (a medium being mounted or ejected).
+        """
+        if slot == TrackSlot.USB:
+            raw = self.usb_state
+        elif slot == TrackSlot.SD:
+            raw = self.sd_state
+        else:
+            return None
+        if raw == MediumState.MOUNTED:
+            return True
+        if raw == MediumState.EMPTY:
+            return False
+        return None
 
     @property
     def effective_bpm(self) -> float | None:
@@ -273,6 +308,8 @@ def parse_player_status(data: bytes) -> PlayerStatus | None:
         bpm=None if bpm_raw == _BPM_UNKNOWN else bpm_raw / 100,
         beat_number=beat_number,
         packet_length=len(data),
+        usb_state=data[_PS_USB_STATE],
+        sd_state=data[_PS_SD_STATE],
     )
 
 
