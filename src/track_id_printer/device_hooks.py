@@ -49,7 +49,7 @@ class DeviceHooks:
         try:
             self._service.schedule_reboot()
         except RuntimeError as error:
-            # Der Timer-Thread liess sich nicht starten.
+            # The timer thread could not be started.
             raise HookError(str(error)) from error
 
     def factory_reset(self) -> None:
