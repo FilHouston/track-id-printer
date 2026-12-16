@@ -6,9 +6,9 @@
 | --- | --- | --- |
 | M1 Simulation | done | — |
 | M2 Printing on real hardware | done (ESC/POS over Bluetooth, button, LED, RTC) | verified on a device: Bluetooth printing, button, LED ring (breathing and access-point blink; paper-out pattern not available: the printer reports no paper status), RTC |
-| M3 Operation with CDJ-900NXS | software done (listener, announcer, service, test protocol); exit criterion open (two-hour test set not run) | device test partly done: verified on a device (test builds, 2026-12-15, network without DHCP server): Ethernet with the link-local fallback, announcing as virtual device 7, player status, `export.pdb` over NFS, receipt on a button press; open: a network with a DHCP server |
-| M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | verified on a device except Wi-Fi client mode and the Bluetooth printer search (open) |
-| M5 Robust image | software done (image configuration, signed updates, boot guard); exit criterion open (100 random power cuts not run) | device test partly done (boot, read-only root, data partition, power cuts, polkit, update from the web interface incl. system files and trial boot confirmation, fixed address on Ethernet); open: boot guard rollback, firewall on Ethernet in operation, log of the previous start, the `/data` fix of the boot guard |
+| M3 Operation with CDJ-900NXS | software done (listener, announcer, service, test protocol); exit criterion open (two-hour test set not run) | device test partly done: verified on a device (test builds, 2026-12-15, network without DHCP server): Ethernet with the link-local fallback, announcing as virtual device 7, player status, `export.pdb` over NFS, receipt on a button press; verified on a device (2026-12-16): Ethernet with a DHCP server, including a late lease; open: players other than the CDJ-900NXS, the no-disturbance measurement on real players |
+| M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | verified on a device, including Wi-Fi client mode and the Bluetooth printer search (2026-12-16); open: the search during a running print |
+| M5 Robust image | software done (image configuration, signed updates, boot guard); exit criterion open (100 random power cuts not run) | device test partly done (boot, read-only root, data partition, power cuts, polkit, update from the web interface incl. system files and trial boot confirmation, fixed address on Ethernet, firewall on Ethernet in operation); open: boot guard rollback, log of the previous start, the `/data` fix of the boot guard |
 | M6 Compatibility test | — | open |
 
 The enclosure and the rest of the reference build's wiring and
@@ -22,9 +22,10 @@ raster receipts over Bluetooth to the reference printer are described in
 [ADR 0020](adr/0020-announce-with-a-virtual-device-number.md). The image has run on a
 Raspberry Pi 4 with the printer, the button and a DS3231 clock, and test
 builds of this code were verified with a CDJ-900NXS on a network without DHCP
-server (2026-12-15). What remains is a network with a DHCP server, Wi-Fi
-client mode, the remaining items of the test list, and players other than the
-CDJ-900NXS. The list is in
+server (2026-12-15); on 2026-12-16 the 0.1.11 code was also verified on a
+network with a DHCP server, with the firewall on Ethernet, in Wi-Fi client
+mode and with the Bluetooth printer search. What remains is the rest of the
+test list and players other than the CDJ-900NXS. The list is in
 [image/README.md](../image/README.md#to-be-tested); every
 open issue describes what has to be verified.
 

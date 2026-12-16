@@ -20,7 +20,8 @@ Werkzeug, Verdrahtung, Image-Build, Flashen, Ersteinrichtung und Einsatz am DJ-P
 > liefen außerdem in einem DJ-Netz ohne DHCP-Server mit einem echten
 > CDJ-900NXS (Ethernet mit festem Link-Local-Fallback, Pro DJ Link,
 > `export.pdb` über NFS, ein Bon bei Tastendruck, ein Update über die
-> Weboberfläche). Schritte mit der Markierung
+> Weboberfläche). Ethernet mit DHCP-Server, WLAN-Client-Modus und die
+> Bluetooth-Druckersuche sind mit dem 0.1.11-Code verifiziert. Schritte mit der Markierung
 > **UNGETESTET** sind noch mit dem 0.1.11-Image zu prüfen (siehe die
 > [Testliste](../image/README.md#to-be-tested), englisch)
 > und brauchen voraussichtlich Korrekturen. Schritte mit der Markierung
@@ -528,7 +529,8 @@ Alle Einstellungen sind in [docs/settings.md](settings.md) beschrieben.
    Platine), wie die Player. Auf der DJ-Seite muss nichts konfiguriert werden.
    Verifiziert mit einem CDJ-900NXS an einer Strecke ohne DHCP-Server: Der
    DHCP-Versuch scheitert nach 15 Sekunden, dann übernimmt die feste Adresse.
-   **UNGETESTET:** das Verhalten in einem Netz mit DHCP-Server.
+   Ebenfalls verifiziert: In einem Netz mit DHCP-Server wird der Lease
+   bezogen, auch wenn das Kabel erst nach dem Boot eingesteckt wird.
 
 Die Tracks müssen von einem USB-Stick oder einer SD-Karte gespielt werden, der oder die mit
 rekordbox exportiert wurde. Tracks von einem Laptop (Link Export), CDs und nicht analysierte Dateien werden

@@ -53,7 +53,10 @@ never published.
   with a QR code to join the network.
 - **Web interface** with first-time setup, login, receipt designer with
   profiles, live preview and test print, printer, network and system pages,
-  status page, log download, settings export and import, and a factory reset.
+  status page (with the device uptime since boot), log download, settings
+  export and import, and a factory reset. The Restart button reboots the whole
+  device, so the log of the previous start is saved and can be downloaded
+  afterwards.
 - **Network safety on the DJ side:** DHCP where a server answers, otherwise a
   fixed link-local address after 15 seconds; no DHCP server, no web interface
   and no routing on Ethernet, enforced by an nftables firewall.
@@ -89,11 +92,11 @@ never published.
 
 ### Known limitations
 
-- Tested with a CDJ-900NXS on a network without a DHCP server. Other players,
-  Ethernet with a DHCP server, Wi-Fi client mode, the Bluetooth printer search,
-  the rollback after a failed update and the no-disturbance measurement on
-  real players are not verified yet (see the
-  [test list](image/README.md#to-be-tested)).
+- Tested with a CDJ-900NXS on a network without a DHCP server. Ethernet with a
+  DHCP server, Wi-Fi client mode and the Bluetooth printer search have been
+  verified on a device. Other players, the rollback after a failed update, the
+  log of the previous start and the no-disturbance measurement on real players
+  are not verified yet (see the [test list](image/README.md#to-be-tested)).
 - Metadata comes only from `export.pdb`; rekordbox Link, laptops, CDs and
   streaming are not supported.
 - The reference printer reports no paper status, so the device cannot warn

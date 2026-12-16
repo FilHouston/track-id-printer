@@ -33,7 +33,7 @@ Start here:
 | Cost | about 160 EUR for the reference build ([bill of materials](hardware/bom.md)) |
 | Computer | Raspberry Pi 4 Model B |
 | Printer | battery-powered 58 mm Bluetooth ESC/POS printer, reference model Netum NT-1809DD |
-| Tested with | CDJ-900NXS on a network without a DHCP server ([status](#status)) |
+| Tested with | CDJ-900NXS; Ethernet with and without a DHCP server ([status](#status)) |
 
 ## What it does
 
@@ -78,14 +78,20 @@ Verified on a device:
 - Bluetooth printing, button gestures, LED ring.
 - Ethernet without a DHCP server with a CDJ-900NXS: announcing as a virtual
   device, reading `export.pdb` over NFS, printing the playing track.
+- Ethernet with a DHCP server, including a late lease (cable plugged in after
+  boot).
+- The firewall on Ethernet: the web interface is unreachable there and
+  nothing is forwarded between Wi-Fi and Ethernet.
+- Wi-Fi client mode with a known network, including the `<hostname>.local`
+  name.
+- The Bluetooth printer search in the web interface.
 - An update from the web interface.
 
 Not yet verified:
 
-- Ethernet with a DHCP server, and Wi-Fi client mode.
-- The Bluetooth printer search in the web interface.
+- The Bluetooth printer search while a receipt is printing.
 - A long-term printer connection while the setup access point is open.
-- The rollback after a failed update.
+- The rollback after a failed update, and the log of the previous start.
 - Players other than the CDJ-900NXS.
 - The [no-disturbance measurement](docs/testing/README.md) on real players.
 
