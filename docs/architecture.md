@@ -288,8 +288,9 @@ from — which may be in a different player than the one playing it.
   so that metadata are usually ready before the first button press. An
   interrupted read continues at the byte offset reached if size and
   modification time of the file are unchanged.
-- The parsed tables needed for printing (tracks, artists, and optionally
-  albums) are kept in RAM, keyed by a fingerprint of the medium (size,
+- The parsed tables needed for printing (tracks and the artist, album, label,
+  genre and key names they refer to; the year is a field of the track row)
+  are kept in RAM, keyed by a fingerprint of the medium (size,
   modification time and a hash of the first page, excluding fields the player
   updates on every load). Nothing is written to the device's own storage.
 - If the database cannot be read (no rekordbox export, CD, unanalysed file, link

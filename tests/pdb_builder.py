@@ -17,9 +17,11 @@ from typing import Literal
 
 PAGE_SIZE = 4096
 TABLE_TRACKS = 0
-TABLE_OTHER = 1
+TABLE_GENRES = 1
 TABLE_ARTISTS = 2
 TABLE_ALBUMS = 3
+TABLE_LABELS = 4
+TABLE_KEYS = 5
 
 HEAP_START = 0x28
 GROUP_SIZE = 0x24
@@ -42,6 +44,10 @@ class SynthTrack:
     album_id: int = 0
     bpm_x100: int = 0
     duration_s: int = 0
+    label_id: int = 0
+    genre_id: int = 0
+    key_id: int = 0
+    year: int = 0
     title_encoding: Encoding = "short"
     deleted: bool = False
 
@@ -65,6 +71,16 @@ class SynthAlbum:
     name: str
     artist_id: int = 0
     far: bool = False
+    encoding: Encoding = "short"
+    deleted: bool = False
+
+
+@dataclass(frozen=True)
+class SynthNamed:
+    """A genre, label or key row to write (all three are an ID and a name)."""
+
+    row_id: int
+    name: str
     encoding: Encoding = "short"
     deleted: bool = False
 
@@ -100,10 +116,14 @@ def encode_string(text: str, encoding: Encoding = "short") -> bytes:
 def _track_row(track: SynthTrack) -> bytes:
     row = bytearray(TRACK_FIXED_SIZE)
     struct.pack_into("<H", row, 0, 0x24)
+    struct.pack_into("<I", row, 32, track.key_id)
+    struct.pack_into("<I", row, 40, track.label_id)
     struct.pack_into("<I", row, 56, track.bpm_x100)
+    struct.pack_into("<I", row, 60, track.genre_id)
     struct.pack_into("<I", row, 64, track.album_id)
     struct.pack_into("<I", row, 68, track.artist_id)
     struct.pack_into("<I", row, 72, track.track_id)
+    struct.pack_into("<H", row, 80, track.year)
     struct.pack_into("<H", row, 84, track.duration_s)
     empty = encode_string("")
     title = encode_string(track.title, track.title_encoding)
@@ -143,6 +163,15 @@ def _album_row(album: SynthAlbum) -> bytes:
     struct.pack_into("<I", row, 8, album.artist_id)
     struct.pack_into("<I", row, 12, album.album_id)
     return bytes(row) + name
+
+
+def _named_row(item: SynthNamed, name_offset: int) -> bytes:
+    """Genre and label rows: ID, name. Key rows: ID, second ID, name."""
+    row = bytearray(name_offset)
+    struct.pack_into("<I", row, 0, item.row_id)
+    if name_offset > 4:
+        struct.pack_into("<I", row, 4, item.row_id)
+    return bytes(row) + encode_string(item.name, item.encoding)
 
 
 def _build_page(
@@ -205,11 +234,14 @@ def build_export(
     artists: Sequence[SynthArtist] = (),
     albums: Sequence[SynthAlbum] = (),
     *,
+    genres: Sequence[SynthNamed] = (),
+    labels: Sequence[SynthNamed] = (),
+    keys: Sequence[SynthNamed] = (),
     page_size: int = PAGE_SIZE,
     rows_per_page: int | None = None,
     sequence: int = 1,
 ) -> BuiltExport:
-    """Write a database with a track, an artist, an album and one unrelated table.
+    """Write a database with tracks, artists, albums, genres, labels and keys.
 
     Each table gets as many pages as its rows need (or ``rows_per_page`` rows
     per page at most), chained like in a real file, plus one empty page that the
@@ -217,9 +249,11 @@ def build_export(
     """
     tables: list[tuple[int, list[tuple[bytes, bool]]]] = [
         (TABLE_TRACKS, [(_track_row(t), t.deleted) for t in tracks]),
-        (TABLE_OTHER, []),
+        (TABLE_GENRES, [(_named_row(g, 4), g.deleted) for g in genres]),
         (TABLE_ARTISTS, [(_artist_row(a), a.deleted) for a in artists]),
         (TABLE_ALBUMS, [(_album_row(a), a.deleted) for a in albums]),
+        (TABLE_LABELS, [(_named_row(x, 4), x.deleted) for x in labels]),
+        (TABLE_KEYS, [(_named_row(k, 8), k.deleted) for k in keys]),
     ]
     pages: list[bytes] = [b""]  # placeholder for the header page
     directory = bytearray()

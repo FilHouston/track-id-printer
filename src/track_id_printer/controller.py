@@ -248,7 +248,11 @@ def _receipt_track(snapshot: SourceSnapshot, selected: SelectionInput) -> Receip
         title=info.title,
         artist=info.artist or "",
         album=info.album or "",
+        label=info.label or "",
+        genre=info.genre or "",
         bpm=info.bpm,
+        key=info.key or "",
+        year=info.year,
         is_master=enriched.deck.status.tempo_master,
     )
 

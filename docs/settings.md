@@ -230,7 +230,8 @@ deliberately not exposed as settings:
 ## Tracklist receipt
 
 A double press of the button prints the tracks that were played most
-recently, newest first, when the setting is on. A track counts as played once
+recently, newest first, when the setting is on. The order follows the moment a
+track became audible, also if its metadata arrived later. A track counts as played once
 it has been audible long enough: 10 seconds on air when a link-capable mixer is
 present, otherwise 60 seconds of playing time. The history is kept in RAM only
 and starts empty after power-up. The long press stays reserved for the access

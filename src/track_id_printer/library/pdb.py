@@ -3,8 +3,11 @@
 
 """Resolve rekordbox track IDs from an ``export.pdb`` database.
 
-The parser is a pure function over the bytes of the file. It indexes the track,
-artist and album tables and keeps only what a :class:`TrackInfo` needs.
+The parser is a pure function over the bytes of the file. It indexes the track
+table and resolves artist, album, label, genre and key through their tables
+(linked by IDs in the track row); the year is a field of the track row. Only
+what a :class:`TrackInfo` needs is kept. The file is already in memory, so the
+additional tables cost no further reads.
 
 The file comes from removable media and is therefore untrusted. Only a file
 that is not a database at all raises :class:`PdbFormatError`. Anything wrong
@@ -34,8 +37,11 @@ PAGE_SIZE_MIN: Final = 512
 PAGE_SIZE_MAX: Final = 65536
 
 TABLE_TRACKS: Final = 0
+TABLE_GENRES: Final = 1
 TABLE_ARTISTS: Final = 2
 TABLE_ALBUMS: Final = 3
+TABLE_LABELS: Final = 4
+TABLE_KEYS: Final = 5
 
 # File header and table directory.
 _HEADER_PAGE_SIZE: Final = 4
@@ -57,10 +63,14 @@ _GROUP_PRESENCE: Final = 4
 _GROUP_FIRST_OFFSET: Final = 6
 
 # Track row.
+_TRACK_KEY_ID: Final = 32
+_TRACK_LABEL_ID: Final = 40
 _TRACK_BPM: Final = 56
+_TRACK_GENRE_ID: Final = 60
 _TRACK_ALBUM_ID: Final = 64
 _TRACK_ARTIST_ID: Final = 68
 _TRACK_ID: Final = 72
+_TRACK_YEAR: Final = 80
 _TRACK_DURATION: Final = 84
 _TRACK_STRING_OFFSETS: Final = 94
 _TRACK_TITLE_INDEX: Final = 17
@@ -76,6 +86,14 @@ _ALBUM_ID: Final = 12
 _ALBUM_NAME_NEAR: Final = 21
 _ALBUM_NAME_FAR: Final = 0x16
 
+# Genre, label and key rows: an ID, (for keys a second ID,) then the name string.
+_GENRE_ID: Final = 0
+_GENRE_NAME: Final = 4
+_LABEL_ID: Final = 0
+_LABEL_NAME: Final = 4
+_KEY_ID: Final = 0
+_KEY_NAME: Final = 8
+
 # Strings.
 _STRING_LONG_ASCII: Final = 0x40
 _STRING_LONG_UTF16: Final = 0x90
@@ -85,12 +103,12 @@ _STRING_LONG_HEADER: Final = 4
 MAX_STRING_BYTES: Final = 1024
 """Bytes decoded per string; longer strings are truncated."""
 MAX_ROWS_PER_TABLE: Final = 200_000
-"""Live rows visited per table (tracks, artists, albums)."""
+"""Live rows visited per table."""
 MAX_TRACKS: Final = 200_000
 """Tracks kept in the index."""
 
 _UNKNOWN_ID: Final = 0
-"""Artist and album ID of a track without artist or album."""
+"""ID of a track without artist, album, label, genre or key."""
 
 
 class PdbFormatError(ValueError):
@@ -111,6 +129,10 @@ class TrackInfo:
     album: str | None
     bpm: float | None
     duration_s: int
+    label: str | None = None
+    genre: str | None = None
+    key: str | None = None
+    year: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,14 +159,23 @@ class _RawTrack:
     album_id: int
     bpm: float | None
     duration_s: int
+    label_id: int
+    genre_id: int
+    key_id: int
+    year: int | None
 
 
 @dataclass(frozen=True, slots=True)
 class _NamedLayout:
-    """Field offsets of a table whose rows are an ID and one name."""
+    """Field offsets of a table whose rows are an ID and one name.
+
+    Artist and album rows have a subtype and a near or far name offset; genre,
+    label and key rows (``subtype`` ``None``) have the name right after their
+    fixed fields, at ``name_near``.
+    """
 
     table_type: int
-    subtype: int
+    subtype: int | None
     id_offset: int
     name_near: int
     name_far: int
@@ -156,6 +187,9 @@ _ARTISTS: Final = _NamedLayout(
 _ALBUMS: Final = _NamedLayout(
     TABLE_ALBUMS, _ALBUM_SUBTYPE, _ALBUM_ID, _ALBUM_NAME_NEAR, _ALBUM_NAME_FAR
 )
+_GENRES: Final = _NamedLayout(TABLE_GENRES, None, _GENRE_ID, _GENRE_NAME, _GENRE_NAME)
+_LABELS: Final = _NamedLayout(TABLE_LABELS, None, _LABEL_ID, _LABEL_NAME, _LABEL_NAME)
+_KEYS: Final = _NamedLayout(TABLE_KEYS, None, _KEY_ID, _KEY_NAME, _KEY_NAME)
 
 
 def _u8(data: bytes, pos: int, end: int) -> int:
@@ -285,25 +319,33 @@ def _parse_track(data: bytes, row: int, limit: int) -> tuple[int, _RawTrack]:
     title_pos = row + _TRACK_STRING_OFFSETS + 2 * _TRACK_TITLE_INDEX
     title = _read_string(data, row + _u16(data, title_pos, limit), limit)
     bpm_raw = _u32(data, row + _TRACK_BPM, limit)
+    year = _u16(data, row + _TRACK_YEAR, limit)
     raw = _RawTrack(
         title=title,
         artist_id=_u32(data, row + _TRACK_ARTIST_ID, limit),
         album_id=_u32(data, row + _TRACK_ALBUM_ID, limit),
         bpm=bpm_raw / 100 if bpm_raw else None,
         duration_s=_u16(data, row + _TRACK_DURATION, limit),
+        label_id=_u32(data, row + _TRACK_LABEL_ID, limit),
+        genre_id=_u32(data, row + _TRACK_GENRE_ID, limit),
+        key_id=_u32(data, row + _TRACK_KEY_ID, limit),
+        year=year or None,
     )
     return _u32(data, row + _TRACK_ID, limit), raw
 
 
 def _parse_named(data: bytes, row: int, limit: int, layout: _NamedLayout) -> tuple[int, str]:
-    """Parse an artist or album row, which differ only in their field offsets."""
-    subtype = _u16(data, row, limit)
-    if subtype & ~_FAR_FLAG != layout.subtype:
-        raise _OutOfBoundsError
-    if subtype & _FAR_FLAG:
-        name_offset = _u16(data, row + layout.name_far, limit)
+    """Parse a row of a named table; the tables differ only in their field offsets."""
+    if layout.subtype is None:
+        name_offset = layout.name_near
     else:
-        name_offset = _u8(data, row + layout.name_near, limit)
+        subtype = _u16(data, row, limit)
+        if subtype & ~_FAR_FLAG != layout.subtype:
+            raise _OutOfBoundsError
+        if subtype & _FAR_FLAG:
+            name_offset = _u16(data, row + layout.name_far, limit)
+        else:
+            name_offset = _u8(data, row + layout.name_near, limit)
     row_id = _u32(data, row + layout.id_offset, limit)
     return row_id, _read_string(data, row + name_offset, limit)
 
@@ -315,7 +357,7 @@ def _collect_names(
     layout: _NamedLayout,
     wanted: set[int],
 ) -> dict[int, str]:
-    """Return the names of the wanted IDs from an artist or album table."""
+    """Return the names of the wanted IDs from a named table."""
     names: dict[int, str] = {}
     if table is None or not wanted:
         return names
@@ -363,6 +405,12 @@ def parse_export(data: bytes) -> ExportDatabase:
     wanted_albums = {t.album_id for t in raw_tracks.values()} - {_UNKNOWN_ID}
     artists = _collect_names(data, page_size, tables.get(TABLE_ARTISTS), _ARTISTS, wanted_artists)
     albums = _collect_names(data, page_size, tables.get(TABLE_ALBUMS), _ALBUMS, wanted_albums)
+    wanted_labels = {t.label_id for t in raw_tracks.values()} - {_UNKNOWN_ID}
+    wanted_genres = {t.genre_id for t in raw_tracks.values()} - {_UNKNOWN_ID}
+    wanted_keys = {t.key_id for t in raw_tracks.values()} - {_UNKNOWN_ID}
+    labels = _collect_names(data, page_size, tables.get(TABLE_LABELS), _LABELS, wanted_labels)
+    genres = _collect_names(data, page_size, tables.get(TABLE_GENRES), _GENRES, wanted_genres)
+    keys = _collect_names(data, page_size, tables.get(TABLE_KEYS), _KEYS, wanted_keys)
     return ExportDatabase(
         tracks={
             track_id: TrackInfo(
@@ -372,6 +420,10 @@ def parse_export(data: bytes) -> ExportDatabase:
                 album=albums.get(raw.album_id) or None,
                 bpm=raw.bpm,
                 duration_s=raw.duration_s,
+                label=labels.get(raw.label_id) or None,
+                genre=genres.get(raw.genre_id) or None,
+                key=keys.get(raw.key_id) or None,
+                year=raw.year,
             )
             for track_id, raw in raw_tracks.items()
         }

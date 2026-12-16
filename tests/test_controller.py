@@ -10,13 +10,14 @@ from datetime import datetime, timedelta
 import pytest
 from PIL import Image
 
+from pdb_builder import SynthArtist, SynthNamed, SynthTrack, build_export
 from track_id_printer.controller import PressOutcome, PrintController
-from track_id_printer.library.pdb import TrackInfo
+from track_id_printer.library.pdb import TrackInfo, parse_export
 from track_id_printer.prodj.packets import PlayerStatus, PlayState, TrackSlot, TrackType
 from track_id_printer.prodj.state import DeckState
 from track_id_printer.selection import Reason, SelectionSettings
 from track_id_printer.sources import EnrichedDeck, SourceSnapshot
-from track_id_printer.ticket import ReceiptLayout
+from track_id_printer.ticket import QrMode, ReceiptLayout, build_qr_url
 
 PRINTED_AT = datetime(2026, 12, 4, 23, 42)
 
@@ -276,6 +277,53 @@ def test_receipt_content_mapping(controller: PrintController, source: FakeSource
         None,
     )
     assert not second.is_master
+
+
+def test_export_metadata_reaches_the_receipt_and_the_qr_target(
+    source: FakeSource, printer: RecordingPrinter
+) -> None:
+    """A synthetic export with known values, parsed and printed, end to end."""
+    built = build_export(
+        [
+            SynthTrack(
+                7,
+                "Night Drive",
+                artist_id=1,
+                album_id=1,
+                label_id=2,
+                genre_id=3,
+                key_id=4,
+                year=2022,
+                bpm_x100=13200,
+                duration_s=300,
+            )
+        ],
+        [SynthArtist(1, "Nova")],
+        genres=[SynthNamed(3, "Techno")],
+        labels=[SynthNamed(2, "Example Records")],
+        keys=[SynthNamed(4, "8A")],
+    )
+    track = parse_export(built.data).track(7)
+    assert track is not None
+    layout = ReceiptLayout(
+        qr_mode=QrMode.TEMPLATE, qr_url="https://example.invalid/?l={label}&t={title}"
+    )
+    controller = PrintController(
+        source, printer, layout, SelectionSettings(), cooldown_s=10.0, wall_clock=lambda: PRINTED_AT
+    )
+    play(source, deck(1, track))
+    result = controller.press(0.0)
+    assert result.content is not None
+    (printed,) = result.content.tracks
+    assert (printed.label, printed.genre, printed.key, printed.year) == (
+        "Example Records",
+        "Techno",
+        "8A",
+        2022,
+    )
+    assert build_qr_url(layout, result.content.tracks) == (
+        "https://example.invalid/?l=Example%20Records&t=Night%20Drive"
+    )
 
 
 def test_master_flag_follows_the_deck(controller: PrintController, source: FakeSource) -> None:

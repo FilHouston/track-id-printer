@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The `detect-private-key` hook in pre-commit and in the lint job of CI.
+
 ### Changed
 
 - README (English and German): the benefit comes first (what the device does,
@@ -21,9 +25,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The bug report form and the Device log section of the System page warn that
   logs contain the printer's Bluetooth address, host names and player addresses.
 
-### Added
+### Fixed
 
-- The `detect-private-key` hook in pre-commit and in the lint job of CI.
+- Label, genre, key and year were selectable as track fields and shown in the
+  preview, but the `export.pdb` parser did not read them, so they stayed empty
+  on the receipt and `{label}` stayed empty in the QR link. The parser now reads
+  the label, genre and key tables and the year of the track row (no additional
+  reads over NFS) and the receipt uses them.
+- The tracklist receipt kept entries in the order their metadata arrived. It is
+  now ordered by the moment a track became audible, also when metadata arrives
+  later, and the limit of 50 entries drops the oldest by that order.
 
 ## [0.1.10] - 2026-12-15
 
