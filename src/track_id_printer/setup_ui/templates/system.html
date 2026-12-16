@@ -35,7 +35,7 @@
 </form>
 
 <h2>Device log</h2>
-<p>Messages of the device software, network, clock and boot checks since the last start, for troubleshooting. They contain no passwords. The log of the previous start only exists if the device kept it.</p>
+<p>Messages of the device software, network, clock and boot checks since the last start, for troubleshooting. They contain no passwords, but they do contain the printer's Bluetooth address, host names and player addresses. Before you post a log in a public place, paste only the relevant lines and remove what you do not want to publish. The log of the previous start only exists if the device kept it.</p>
 <p><a class="button secondary" href="{{ url_for('device_log.download', which='current') }}">Download log</a> <a class="button secondary" href="{{ url_for('device_log.download', which='previous') }}">Download log of the previous start</a></p>
 
 <h2>Backup</h2>

@@ -91,5 +91,11 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Relevant log output. Remove track titles if you consider them private.
+      description: |
+        Paste only the relevant excerpt, not the whole log. Device logs contain
+        the printer's Bluetooth address, host names, player addresses and
+        NetworkManager and kernel messages. Read the excerpt first and redact
+        what you do not want to publish (this issue is public). Remove track
+        titles if you consider them private. Do not attach Wi-Fi access
+        receipts, QR codes or settings exports.
       render: text

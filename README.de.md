@@ -7,18 +7,59 @@
 
 [English](README.md) | **Deutsch**
 
-Eine kleine eigenständige Box, die an den Netzwerk-Switch eines Pro-DJ-Link-Setups
-angeschlossen wird und auf Tastendruck einen Bon mit dem Track druckt, der
-gerade läuft: Titel, Artist, Datum und Uhrzeit, optional Album, BPM, ein Logo
-und ein QR-Code.
+**„Was läuft da gerade?“ Einmal drücken und die Antwort mit nach Hause nehmen.**
 
-Sie braucht keinen Laptop, keinen Cloud-Dienst und keine weitere Infrastruktur:
-ein Netzwerkkabel zum DJ-Switch, ein USB-C-Netzteil.
+Ein Raspberry Pi im Pro-DJ-Link-Setup druckt Artist und Titel des laufenden
+Tracks auf einen 58-mm-Bon. Mit dem Doppeldruck (Einstellung, standardmäßig
+aus) gibt es eine kurze Tracklist. Kein Laptop und keine Cloud nötig: ein
+Netzwerkkabel zum DJ-Switch, ein USB-C-Netzteil. Der Bon kann außerdem Datum und
+Uhrzeit, Album, BPM, ein Logo und einen QR-Code zeigen.
+
+<p align="center">
+  <img src="docs/images/sample-receipt.png" alt="Beispiel-Bon: Logo, Kopfzeile, zwei Tracks mit Titel und Artist, der Tempo-Master markiert, Datum und Uhrzeit, QR-Code, Fußzeile" width="288">
+  <br>
+  <em>Beispiel-Bon, von der Software gerendert (erfundener Inhalt, 58-mm-Papier).</em>
+</p>
+
+Direkt einsteigen:
+
+- [Ohne Hardware ausprobieren](#ohne-hardware-ausprobieren): ein Szenario auf
+  dem eigenen Rechner abspielen und die Bons als PNG-Dateien erhalten.
+- [Selbst bauen](docs/build-guide.de.md): von den Teilen bis zum ersten Bon.
+- [Kompatibilität](#unterstützte-setups): was getestet ist und was nicht.
+
+| Auf einen Blick | |
+| --- | --- |
+| Kosten | etwa 160 EUR für den Referenzaufbau ([Stückliste](hardware/)) |
+| Rechner | Raspberry Pi 4 Model B |
+| Drucker | 58-mm-Bluetooth-ESC/POS-Drucker, Referenzmodell Netum NT-1809DD |
+| Getestet mit | CDJ-900NXS in einem Netz ohne DHCP-Server ([Status](#status)) |
+
+## Ohne Hardware ausprobieren
+
+Die Software läuft ohne DJ-Equipment, ohne Raspberry Pi und ohne Drucker. Du
+brauchst einen Checkout dieses Repositorys und Python 3.11 oder neuer in einer
+aktivierten virtuellen Umgebung:
+
+```sh
+python -m pip install -e .
+python -m track_id_printer simulate examples/scenarios/transition.toml --out out
+python -m track_id_printer simulate examples/scenarios/tracklist.toml --out out
+```
+
+Das erste Szenario (zwei Decks on air, dann eines ausgeblendet) schreibt zwei
+Bons als PNG-Dateien nach `out/`. Das zweite (drei Tracks nacheinander, dann
+ein Doppeldruck) schreibt einen Tracklist-Bon mit allen drei Tracks. Die
+Dateinamen sehen so aus: `receipt-20261216-171544-0001.png`. Weitere Szenarien
+und ein interaktiver Modus: [examples/scenarios](examples/scenarios/README.md)
+(englisch).
 
 ## Status
 
 **Erstes Release (0.1.10), frühes Stadium.** Lies die Listen unten und die
 [Einschränkungen](#einschränkungen), bevor du das Gerät baust oder einsetzt.
+Das erste Release ist noch nicht veröffentlicht; bis dahin gibt es kein Image
+zum Herunterladen.
 
 Auf einem Gerät verifiziert (Testbuilds des Codes dieses Releases):
 
@@ -57,12 +98,6 @@ Die Behandlung von Pro DJ Link und `export.pdb` wurde unabhängig anhand
 Symmetry) und eigener Beobachtung umgesetzt. Das Repository enthält keine
 Firmware, keine Software und keine Daten der Hersteller; alle Test-Fixtures
 werden synthetisch erzeugt (siehe [docs/licenses.md](docs/licenses.md)).
-
-<p align="center">
-  <img src="docs/images/sample-receipt.png" alt="Beispiel-Bon: Logo, Kopfzeile, zwei Tracks mit Titel und Artist, der Tempo-Master markiert, Datum und Uhrzeit, QR-Code, Fußzeile" width="288">
-  <br>
-  <em>Beispiel-Bon, von der Software gerendert (erfundener Inhalt, 58-mm-Papier).</em>
-</p>
 
 ## Funktionsweise
 
@@ -131,12 +166,16 @@ Die genaue Teileliste, Verdrahtung und das Gehäuse stehen in
 1. Hardware bauen, siehe [Bauanleitung](docs/build-guide.de.md).
 2. `track-id-printer-<version>.img.xz` und die zugehörige `.sha256`-Datei vom
    [aktuellen Release](https://github.com/FilHouston/track-id-printer/releases/latest)
-   herunterladen, die Prüfsumme prüfen (`sha256sum -c`), das Image entpacken
-   (`unxz`) und mit Raspberry Pi Imager („Eigenes Image“) oder `dd` auf die
-   microSD-Karte schreiben. Die OS-Anpassung des Imagers darf nicht benutzt
-   werden. Details: [Bauanleitung, Abschnitt 9](docs/build-guide.de.md#9-microsd-karte-flashen).
-3. Optional: die Bluetooth-Adresse des Druckers in `track-id-printer.txt` auf
-   der Boot-Partition der Karte eintragen (gleicher Abschnitt).
+   herunterladen, sobald eines veröffentlicht ist (bis zum ersten
+   veröffentlichten Release gibt es kein Image zum Herunterladen;
+   [probier in der Zwischenzeit die Simulation aus](#ohne-hardware-ausprobieren)).
+   Die Prüfsumme prüfen (`sha256sum -c`), das Image entpacken (`unxz`) und mit
+   Raspberry Pi Imager („Eigenes Image“) oder `dd` auf die microSD-Karte
+   schreiben. Die OS-Anpassung des Imagers darf nicht benutzt werden. Details: [Bauanleitung, Abschnitt 9](docs/build-guide.de.md#9-microsd-karte-flashen).
+3. Vor dem ersten Start die Bluetooth-Adresse des Druckers in
+   `track-id-printer.txt` auf der Boot-Partition der Karte eintragen und das
+   führende `#` entfernen (gleicher Abschnitt). Ohne diese Adresse kann der
+   Drucker die Zugangsdaten fürs Setup-WLAN nicht ausgeben.
 4. Einschalten. Den Taster 5 Sekunden halten, um die Zugangsdaten zu drucken,
    dann das Gerät im Browser einrichten:
    [erster Start und Einrichtung](docs/build-guide.de.md#10-erster-start-und-einrichtung).
