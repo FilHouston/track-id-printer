@@ -1,0 +1,16 @@
+{#-
+SPDX-FileCopyrightText: 2026 Fil Houston
+SPDX-License-Identifier: GPL-3.0-or-later
+-#}
+{#- Keep a Changelog layout: one "###" heading per type, one bullet per
+    fragment (towncrier indents continuation lines under the bullet). -#}
+{%- for section, _ in sections.items() %}
+{%- for category, val in definitions.items() if category in sections[section] %}
+### {{ definitions[category]['name'] }}
+
+{% for text, values in sections[section][category].items() -%}
+- {{ text }}
+{% endfor %}
+{{ "\n" }}
+{%- endfor %}
+{%- endfor %}
