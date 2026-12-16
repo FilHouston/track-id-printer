@@ -839,7 +839,7 @@ def test_restart_calls_the_hook_and_ends_the_session(tmp_path: Path) -> None:
     env = make_logged_in(tmp_path)
     response = env.post("/system/restart", token_from="/system")
     assert response.status_code == 200
-    assert "restarting" in html_of(response)
+    assert "device restarts" in html_of(response)
     assert "restart" in env.hooks.calls
     assert env.client.get("/").status_code == 302
 

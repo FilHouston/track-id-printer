@@ -159,7 +159,8 @@ and still has to be checked on a device.
   as user `tip`. `--remount-data`, `--set-host-name` and `--updates` switch on the
   parts that need the privileged actions below; without them (a development
   machine) the service never touches the system. The process exits with code 75
-  after a restart from the web interface; `Restart=on-failure` and
+  after a factory reset from the web interface (the Restart button reboots the
+  device instead); `Restart=on-failure` and
   `RestartForceExitStatus=75` start it again.
 - **Python environment** (ADR 0015). The release virtual environments are created
   with `--system-site-packages` (by `update/apply.py` and by
@@ -268,7 +269,8 @@ sandbox blocks it: `ProtectSystem=strict` only makes paths read-only, and
 **Log of the previous start.** `tip-log-save.service` (oneshot,
 `RemainAfterExit=yes`, enabled, ordered `After=` the journal, `local-fs.target`
 and the service, `RequiresMountsFor=/data`) does nothing at boot; its
-`ExecStop` runs `save-previous-log` at shutdown, reboot and the boot guard's
+`ExecStop` runs `save-previous-log` at shutdown, reboot (also the Restart
+button of the web interface, which reboots the device) and the boot guard's
 reboot, while the journal and `/data` are still there. The script writes the
 last 2000 lines of the journal for the units of the download plus 500 kernel
 lines to `/data/log/previous-start.txt` (root:tip, 0640, at most 1 MiB, the

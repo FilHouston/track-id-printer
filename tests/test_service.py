@@ -167,7 +167,12 @@ class Harness:
         )
 
     def wait_for_printer(self) -> None:
-        self.settle(lambda: not self.service.status().printer.busy, "the printer to finish")
+        # Idle worker and a settled outcome: the worker reports idle a moment before the
+        # service has counted the receipt (cooldown, rate limit) at its next tick.
+        self.settle(
+            lambda: not self.service.status().printer.busy and self.service._queued_print is None,
+            "the printer to finish",
+        )
 
     def advance(self, seconds: float) -> None:
         self.clock.now += seconds
@@ -233,6 +238,8 @@ def build_harness(
         closer = CloseCounter()
         # Never run bluetoothctl on the test machine.
         kwargs.setdefault("bluetooth_setup", FakeBluetoothSetup())
+        # The status shows the service's own uptime, not the test machine's.
+        kwargs.setdefault("device_uptime", lambda: None)
         harness_options = options or ServiceOptions(
             settings_path=store.path, printer=PrinterKind.PNG, png_dir=png_dir
         )

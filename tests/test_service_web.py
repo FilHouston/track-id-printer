@@ -278,14 +278,14 @@ def test_note_activity_hook_extends_the_access_point(
     assert extended > shrunk + 500
 
 
-def test_restart_hook_stops_the_loop_after_a_short_delay(
+def test_request_restart_stops_the_loop_after_a_short_delay(
     build_harness: Callable[..., Harness], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(service_module, "RESTART_DELAY_S", 0.05)
     harness = build_harness()
     service = harness.service
     assert not service.restart_requested
-    service.hooks.restart()
+    service.request_restart()
     assert bool(service.restart_requested)
     wait_until(harness.service._stop_requested.is_set, "the stop request")
 
@@ -636,6 +636,41 @@ def test_update_reboot_goes_through_the_privileged_action(
     harness.service.update_support().request_reboot()
     wait_until(lambda: bool(calls), "the reboot")
     assert calls[-1][-2:] == ["--no-block", "tip-action@reboot.service"]
+
+
+def test_restart_hook_reboots_the_device_through_the_privileged_action(
+    build_harness: Callable[..., Harness], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service_module, "REBOOT_DELAY_S", 0.02)
+    calls: list[list[str]] = []
+
+    def runner(args: Sequence[str], timeout_s: float) -> CommandResult:
+        calls.append(list(args))
+        return CommandResult(0)
+
+    harness = build_harness(privileged=PrivilegedActions(runner))
+    harness.service.hooks.restart()
+    wait_until(lambda: bool(calls), "the reboot")
+    assert calls[-1][-2:] == ["--no-block", "tip-action@reboot.service"]
+    assert not harness.service.restart_requested
+
+
+def test_status_shows_the_device_uptime_or_falls_back_to_the_service(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    harness = build_harness(device_uptime=lambda: 86400.5)
+    assert harness.service.status().uptime_s == 86400.5
+    fallback = build_harness()
+    assert 0 <= fallback.service.status().uptime_s < 3600
+
+
+def test_device_uptime_is_read_from_proc_uptime(tmp_path: Path) -> None:
+    proc = tmp_path / "uptime"
+    proc.write_text("12345.67 54321.00\n", encoding="ascii")
+    assert service_module.read_device_uptime(proc) == 12345.67
+    proc.write_text("garbage", encoding="ascii")
+    assert service_module.read_device_uptime(proc) is None
+    assert service_module.read_device_uptime(tmp_path / "missing") is None
 
 
 def test_the_update_form_is_only_in_the_web_app_when_enabled(
