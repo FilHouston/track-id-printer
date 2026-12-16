@@ -33,7 +33,7 @@ required interfaces on board.
   [ADR 0017](0017-battery-powered-usb-receipt-printer.md) connects to one of
   the Pi's own USB-A ports (data and charging) instead of a port of the HAT.
 - **Power:** unchanged from ADR 0017: 5 V from the USB-C panel socket into
-  header pins 2/4 and GND. The Pi's own USB-C port stays unused.
+  header pin 2 and GND (pin 6). The Pi's own USB-C port stays unused.
 - **Enclosure:** the electronics compartment is designed for the Pi 4. Other
   boards need an adapted compartment.
 
