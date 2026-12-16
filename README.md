@@ -9,16 +9,16 @@
 
 **"What's this track?" Press once and take the answer home.**
 
-Plug a Raspberry Pi into a Pro DJ Link setup and print the artist and title of
-the playing track on a 58 mm receipt. Enable double press for a short
-tracklist (a setting, off by default). No laptop or cloud required: one network cable to the DJ switch, one
-USB-C power supply. The receipt can also show date and time, album, BPM, a logo
-and a QR code.
+A small box next to the DJ booth: press the button and it prints the artist
+and title of the track that is playing on a 58 mm receipt. Press twice for a
+short tracklist (optional setting). It plugs into a Pro DJ Link setup with one
+network cable and runs on a Raspberry Pi; no laptop and no cloud.
 
 <p align="center">
-  <img src="docs/images/sample-receipt.png" alt="Sample receipt: logo, header, two tracks with title and artist, the tempo master marked, date and time, QR code, footer" width="288">
+  <img src="docs/images/device-demo.webp" alt="A hand presses the illuminated button on the black enclosure; the receipt with the playing track comes out of the slot on top and is torn off" width="480">
+  <img src="docs/images/sample-receipt.png" alt="Sample receipt: logo, header, two tracks with title and artist, the tempo master marked, date and time, QR code, footer" width="200">
   <br>
-  <em>Sample receipt rendered by the software (invented content, 58 mm paper).</em>
+  <em>Left: the device at a DJ booth. Right: a receipt rendered by the software (invented content).</em>
 </p>
 
 Start here:
@@ -30,10 +30,24 @@ Start here:
 
 | At a glance | |
 | --- | --- |
-| Cost | about 160 EUR for the reference build ([bill of materials](hardware/)) |
+| Cost | about 160 EUR for the reference build ([bill of materials](hardware/bom.md)) |
 | Computer | Raspberry Pi 4 Model B |
-| Printer | 58 mm Bluetooth ESC/POS printer, reference model Netum NT-1809DD |
+| Printer | battery-powered 58 mm Bluetooth ESC/POS printer, reference model Netum NT-1809DD |
 | Tested with | CDJ-900NXS on a network without a DHCP server ([status](#status)) |
+
+## What it does
+
+- Prints artist and title of the playing track; optionally date and time,
+  album, label, genre, key, year, BPM, a logo, your own header and footer, and
+  a QR code (for example a link to a music store search).
+- Picks the track the room is actually hearing: on air at the mixer if a
+  link-capable mixer is present, past the first and before the last 10 % of
+  the track, tempo master first. During a transition the receipt shows both
+  tracks.
+- Optional tracklist receipt on a double press: the last 3 to 20 tracks that
+  were audible.
+- Set up from a phone: the device opens its own Wi-Fi access point and a web
+  interface with live preview and test print.
 
 ## Try it without hardware
 
@@ -49,37 +63,164 @@ python -m track_id_printer simulate examples/scenarios/tracklist.toml --out out
 
 The first scenario (two decks on air, then one faded out) writes two receipts
 as PNG files into `out/`. The second (three tracks played in sequence, then a
-double press) writes one tracklist receipt with all three tracks. File names
-look like `receipt-20261216-171544-0001.png`. More scenarios and an
-interactive mode: [examples/scenarios](examples/scenarios/README.md).
+double press) writes one tracklist receipt with all three tracks. More
+scenarios and an interactive mode: [examples/scenarios](examples/scenarios/README.md).
 
 ## Status
 
-**First release (0.1.10), early stage.** Read the lists below and the
-[limitations](#limitations) before you build or use it. The first release is
-not published yet; until it is, there is no image to download.
+**First release (0.1.10), early stage.** The first release is not published
+yet; until it is, there is no image to download.
 
-Verified on a device (test builds of this release's code):
+Verified on a device:
 
 - Boot, read-only root file system, power cuts.
 - Setup access point with captive portal and the web interface.
-- Bluetooth printing, button gestures, LED ring (breathing and access-point
-  blink).
+- Bluetooth printing, button gestures, LED ring.
 - Ethernet without a DHCP server with a CDJ-900NXS: announcing as a virtual
-  device, `export.pdb` over NFS, a receipt with the playing track.
+  device, reading `export.pdb` over NFS, printing the playing track.
 - An update from the web interface.
 
 Not yet verified:
 
-- Ethernet with a DHCP server and Wi-Fi client mode.
+- Ethernet with a DHCP server, and Wi-Fi client mode.
 - The Bluetooth printer search in the web interface.
 - A long-term printer connection while the setup access point is open.
-- The boot guard's rollback after a failed update.
+- The rollback after a failed update.
 - Players other than the CDJ-900NXS.
-- The [no-disturbance protocol](docs/testing/README.md) on real players.
+- The [no-disturbance measurement](docs/testing/README.md) on real players.
 
 The full list is in the [test list](image/README.md#to-be-tested); see also
 the [roadmap](docs/roadmap.md).
+
+## Safety design
+
+The device must never disturb a running DJ set. These rules are enforced in
+code, by tests and by a firewall on the Ethernet port, and changes that weaken
+them are not accepted:
+
+- It never takes a player slot. It announces itself with a virtual device
+  number from 7 to 15, above every player number, and goes silent at once if
+  another device uses the same number.
+- It never sends beat packets, never claims tempo master and never takes part
+  in sync.
+- It never writes to players or media. Media access is read-only, rate limited
+  and paused while a player is loading a track.
+- It never runs a DHCP server on the DJ network. It takes a DHCP address where
+  a DHCP server answers, and otherwise falls back after 15 seconds to a fixed
+  link-local address (169.254.0.0/16) derived from the board's serial number,
+  as the players do.
+- It never offers its web interface on the DJ network and never connects the
+  DJ network to Wi-Fi.
+- If it does not know for sure what is playing, it prints nothing and the LED
+  ring does not breathe.
+
+**Not yet measured:** the [measurement protocol](docs/testing/README.md) for
+real players has not been run. "Does not disturb a set" is a design goal, not
+yet a measured result. Run the protocol on your own setup before you use the
+device during a live performance.
+
+## How it works
+
+1. The device listens to the status packets that Pro DJ Link players already
+   send: which track is loaded on which player, whether it is playing, which
+   player is tempo master and, with a link-capable mixer, which channel is on
+   air.
+2. When a track from a USB stick or SD card is loaded, it reads the rekordbox
+   database (`export.pdb`) from that medium over the network, strictly
+   read-only, so the metadata is ready before anyone presses the button.
+3. On a button press it applies the
+   [selection rule](docs/architecture.md#track-selection), renders the receipt
+   and sends it to the printer inside the enclosure over Bluetooth.
+
+Details: [docs/architecture.md](docs/architecture.md) and the
+[architecture decision records](docs/adr/).
+
+## Requirements
+
+<img src="docs/images/device.jpg" alt="The black 3D-printed enclosure with the illuminated button on the front and the paper slot on top" width="320" align="right">
+
+- Raspberry Pi 4 Model B
+- A battery-powered 58 mm Bluetooth ESC/POS receipt printer (reference model:
+  Netum NT-1809DD)
+- A push button, preferably with an LED ring, and a DS3231 real-time clock
+  module (correct time without internet)
+- A microSD card (16-32 GB, high-endurance type preferred)
+- A USB-C power supply (5 V) and a network cable to the DJ network's switch or
+  to a link-capable mixer
+- Players that read rekordbox USB/SD exports (`export.pdb`)
+
+The parts list (about 160 EUR), wiring and the 3D-printed enclosure with a
+magnetic lid are in [hardware/](hardware/); the
+[build guide](docs/build-guide.md) goes step by step from the parts to the
+first receipt.
+
+<br clear="right">
+
+## Install
+
+1. Build the hardware, see the [build guide](docs/build-guide.md).
+2. Download `track-id-printer-<version>.img.xz` and its `.sha256` file from the
+   [latest release](https://github.com/FilHouston/track-id-printer/releases/latest)
+   (until the first release is published, [try the simulation](#try-it-without-hardware)
+   instead). Verify the checksum (`sha256sum -c`), unpack the image (`unxz`)
+   and flash it to the microSD card with Raspberry Pi Imager ("Use custom") or
+   `dd`. Do not use the Imager's OS customisation. Details:
+   [build guide, section 9](docs/build-guide.md#9-flash-the-microsd-card).
+3. Before the first start, enter the printer's Bluetooth address in
+   `track-id-printer.txt` on the card's boot partition and remove the leading
+   `#` (same section). Without this address the device cannot print the access
+   data for the setup Wi-Fi.
+4. Power on. Hold the button for 5 seconds to print the access data, then set
+   up the device in the browser:
+   [first start and setup](docs/build-guide.md#10-first-start-and-setup).
+5. Updates: upload the signed `.tipbundle` of a newer release on the System
+   page: [updates and backups](docs/build-guide.md#12-updates-and-backups).
+
+## Configuration
+
+Logo, texts, fonts, receipt fields, QR code, printer and network settings are
+set in the web interface with live preview and test print. The device joins a
+known Wi-Fi network, or opens its own password-protected access point for 15
+minutes after power-up or after a long button press; phones and laptops then
+offer "Sign in to network" and open the web interface by themselves. A log
+download helps with troubleshooting. All settings: [docs/settings.md](docs/settings.md).
+
+## Supported setups
+
+| Setup | Status |
+| --- | --- |
+| Pioneer DJ / AlphaTheta players that support Pro DJ Link, playing tracks from a rekordbox USB/SD export | Target |
+| CDJ-900NXS | Verified on a device (network without a DHCP server) |
+| CDJ-2000NXS2, CDJ-3000 | Planned (compatibility test open, see [roadmap](docs/roadmap.md)) |
+| Link-capable mixer for on-air detection | Optional, improves the selection |
+| Tracks played from rekordbox on a laptop (Link Export), CDs, unanalysed files | Not supported |
+| Engine DJ, Traktor, Serato and other software or hardware ecosystems | Not supported |
+
+## Limitations
+
+- Metadata comes only from `export.pdb` over NFS. The device does not use the
+  dbserver protocol, so rekordbox Link, streaming and laptop sources are not
+  supported.
+- A button press prints nothing if no deck qualifies under the
+  [selection rule](docs/architecture.md#track-selection), for example while
+  all faders are down.
+- Reading a large `export.pdb` takes a while: the device reads slowly on
+  purpose to keep the load on the player low. The status page shows the
+  progress.
+- Only the reference printer has been tested. It reports no paper status, so
+  the device cannot warn when the paper runs out.
+- The enclosure and the reference build's wiring and parts list are not
+  verified on a reference build.
+
+## Contributing, security and conduct
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): ground rules, development setup,
+  simulation, tests and releases.
+- [SECURITY.md](SECURITY.md): report vulnerabilities privately through
+  GitHub's private vulnerability reporting.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): Contributor Covenant 2.1.
+
+The Raspberry Pi OS image is described in [image/](image/).
 
 ## Trademarks and independence
 
@@ -95,146 +236,6 @@ publicly available protocol documentation (for example the
 Symmetry) and own observation. The repository contains no firmware, software
 or data from the manufacturers; all test fixtures are generated synthetically
 (see [docs/licenses.md](docs/licenses.md)).
-
-## How it works
-
-1. The device listens to the status packets that Pro DJ Link players already
-   send on the network: which track is loaded on which player, whether it is
-   playing, which player is tempo master and, if a link-capable mixer is
-   present, which channel is on air.
-2. When the button is pressed, it decides which track is "currently playing"
-   (see [selection rule](docs/architecture.md#track-selection)).
-3. It reads title and artist from the rekordbox `export.pdb` on the player's
-   USB stick or SD card over the network, strictly read-only.
-4. It renders a receipt and prints it on the battery-powered 58 mm Bluetooth thermal printer inside the
-   enclosure.
-
-Details: [docs/architecture.md](docs/architecture.md) and the
-[architecture decision records](docs/adr/).
-
-## Safety design
-
-The device is designed never to disturb a running DJ set. These rules are
-fixed rules of the design:
-
-- It never takes a player slot. It announces itself with a virtual device
-  number from 7 to 15, above every player number, and goes silent at once if
-  another device uses the same number.
-- It never sends beat packets, never claims tempo master and never takes part
-  in sync.
-- It never writes to players or media. Media access is read-only, rate limited
-  and paused while a player is loading a track.
-- It never runs a DHCP server on the DJ network. It takes a DHCP address where
-  a DHCP server answers, and otherwise falls back after 15 seconds to a fixed
-  link-local address (169.254.0.0/16) derived from the board's serial number,
-  like the players have one.
-- It never offers its web interface on the DJ network and never connects the
-  DJ network to Wi-Fi.
-- If it does not know for sure what is playing, it prints nothing and the LED
-  ring does not breathe.
-
-These rules are enforced in code, by tests and by a firewall on the Ethernet
-port. Changes that weaken one of these points are not accepted.
-
-The measurement protocol for real players
-([docs/testing/README.md](docs/testing/README.md)) has not been run yet. "Does
-not disturb a set" is therefore a design goal, not yet proven by measurement.
-Do not use the device in a live performance before you have run the protocol
-on your own setup.
-
-## Requirements
-
-- Raspberry Pi 4 Model B
-- A 58 mm Bluetooth ESC/POS receipt printer with a battery (reference model:
-  Netum NT-1809DD)
-- A push button, preferably illuminated (the LED ring is optional), and a
-  DS3231 real-time clock module
-- A microSD card (16-32 GB, high-endurance type preferred)
-- A network cable to the DJ network's switch, or to a link-capable mixer
-- Players that read rekordbox USB/SD exports (`export.pdb`)
-
-The exact parts list, wiring and enclosure are in [hardware/](hardware/) and
-the [build guide](docs/build-guide.md#2-parts-and-tools).
-
-## Install
-
-1. Build the hardware, see the [build guide](docs/build-guide.md).
-2. Download `track-id-printer-<version>.img.xz` and its `.sha256` file from the
-   [latest release](https://github.com/FilHouston/track-id-printer/releases/latest),
-   once one is published (until the first release is published there is no
-   image to download; [try the simulation](#try-it-without-hardware) in the
-   meantime). Verify the checksum (`sha256sum -c`), unpack the image (`unxz`)
-   and flash it to the microSD card with Raspberry Pi Imager ("Use custom") or
-   `dd`. Do not use the Imager's OS customisation. Details:
-   [build guide, section 9](docs/build-guide.md#9-flash-the-microsd-card).
-3. Before the first start, enter the printer's Bluetooth address in
-   `track-id-printer.txt` on the card's boot partition and remove the leading
-   `#` (same section). Without this address the printer cannot print the
-   access data for the setup Wi-Fi.
-4. Power on. Hold the button for 5 seconds to print the access data, then set
-   up the device in the browser:
-   [first start and setup](docs/build-guide.md#10-first-start-and-setup).
-5. Updates: upload the signed `.tipbundle` of a newer release on the System
-   page: [updates and backups](docs/build-guide.md#12-updates-and-backups).
-
-## Configuration
-
-Logo, texts, fonts, QR code, printer and network settings are configured in a
-web interface with live preview and test print. The device joins a known
-Wi-Fi network, or opens its own password-protected access point for 15 minutes
-after power-up (or after a long button press); phones and laptops offer
-"Sign in to network" and open the web interface by themselves (captive
-portal). A log download helps with troubleshooting. See
-[docs/settings.md](docs/settings.md).
-
-## Supported setups
-
-| Setup | Status |
-| --- | --- |
-| Pioneer DJ / AlphaTheta players that support Pro DJ Link, playing tracks from a rekordbox USB/SD export | Target |
-| CDJ-900NXS | Data path verified on a device with test builds (network without a DHCP server); the no-disturbance measurement has not been run |
-| CDJ-2000NXS2, CDJ-3000 | Planned (compatibility test open, see [roadmap](docs/roadmap.md)) |
-| Link-capable mixer for on-air detection | Optional, improves the selection |
-| Tracks played from rekordbox on a laptop (Link Export), CDs, unanalysed files | Not supported |
-| Engine DJ, Traktor, Serato and other software or hardware ecosystems | Not supported |
-
-## Limitations
-
-- Only the CDJ-900NXS has been tested. Other players are untested.
-- Metadata comes only from `export.pdb` over NFS. The device does not use the
-  dbserver protocol, so rekordbox Link, streaming and laptop sources are not
-  supported.
-- Track data is read when a track from a USB stick or SD card is loaded.
-- It prints only when the [selection rule](docs/architecture.md#track-selection)
-  finds a qualifying deck; otherwise a button press prints nothing.
-- Only the reference printer model has been tested.
-- The enclosure and the reference build's wiring and parts list are not
-  verified on a reference build.
-- The no-disturbance measurement on real players has not been run (see
-  [Safety design](#safety-design)).
-
-## Hardware overview
-
-- Raspberry Pi 4 Model B (built-in Ethernet and USB)
-- Battery-powered 58 mm receipt printer with Bluetooth (ESC/POS), e.g. Netum NT-1809DD
-- Illuminated push button with LED ring
-- DS3231 real-time clock (correct time without internet)
-- 5 V supply through a USB-C socket
-- 3D-printed enclosure with a magnetic lid
-
-Bill of materials (about 160 EUR), wiring and enclosure: [hardware/](hardware/).
-Step by step from the parts to the first receipt: [build guide](docs/build-guide.md).
-
-## Contributing, security and conduct
-
-- [CONTRIBUTING.md](CONTRIBUTING.md): ground rules, development setup,
-  simulation, tests and releases. The software runs without DJ equipment or a
-  Raspberry Pi: `pip install -e '.[dev]'`, then `pytest`.
-- [SECURITY.md](SECURITY.md): report vulnerabilities privately through
-  GitHub's private vulnerability reporting.
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): Contributor Covenant 2.1.
-
-The Raspberry Pi OS image is described in [image/](image/).
 
 ## Licensing
 

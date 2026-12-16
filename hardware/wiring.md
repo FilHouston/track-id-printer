@@ -71,8 +71,8 @@ The software also filters the input, but the capacitor is the actual fix.
 
 ## Raspberry Pi configuration (set by the image)
 
-- Bluetooth on for the printer (ADR 0019); the UART on GPIO14/15 belongs to
-  the Bluetooth controller and is not used otherwise.
+- Bluetooth on for the printer (ADR 0019); the PL011 UART stays with the
+  on-board Bluetooth controller; GPIO14/15 are unused.
 - I2C enabled, DS3231 kernel overlay for the RTC.
 - Wi-Fi only for configuration: client for known networks, or a
   time-limited access point (ADR 0014); never bridged to Ethernet.

@@ -21,7 +21,7 @@ Werkzeug, Verdrahtung, Image-Build, Flashen, Ersteinrichtung und Einsatz am DJ-P
 > CDJ-900NXS (Ethernet mit festem Link-Local-Fallback, Pro DJ Link,
 > `export.pdb` über NFS, ein Bon bei Tastendruck, ein Update über die
 > Weboberfläche). Schritte mit der Markierung
-> **UNGETESTET** sind noch mit dem 0.1.10-Image zu prüfen (siehe die
+> **UNGETESTET** sind noch mit dem 0.1.11-Image zu prüfen (siehe die
 > [Testliste](../image/README.md#to-be-tested), englisch)
 > und brauchen voraussichtlich Korrekturen. Schritte mit der Markierung
 > **an keinem Referenzaufbau verifiziert** sind entworfen, aber nicht gebaut
@@ -100,7 +100,7 @@ Die vollständige Liste mit Spezifikationen und Beispielpreisen (etwa 160 EUR) s
 | 12 | USB-Kabel von USB-A zum Drucker | Liegt dem Drucker oft bei; der USB-A-Stecker wird abgeschnitten, siehe [4](#4-stromversorgung-verdrahten) |
 | 13 | RJ45-Einbaudurchführung | |
 | 14 | Gehäuse | 3D-gedruckt, siehe [7](#7-gehäuse) |
-| 15 | Draht, Steckverbinder, M2.5-Schrauben, Gewindeeinsätze zum Einschmelzen, Magnete | |
+| 15 | Draht, Steckverbinder, M2.5-Schrauben, Gewindeeinsätze, Magnete | |
 | 16 | Keramikkondensator 100 nF, 50 V X7R | Entstörung des Tastereingangs, siehe [5.3](#53-taster) |
 
 Dazu brauchst du ein Netzwerkkabel zum DJ-Switch.
@@ -129,7 +129,7 @@ deshalb muss die Buchse saubere 5 V mit der richtigen Polarität liefern.
 1. Miss den Widerstand von jedem CC-Pin (falls zugänglich) nach GND: etwa
    5,1 kΩ. Ohne diese Widerstände schaltet ein USB-C-Netzteil keine Spannung
    auf.
-2. Stecke die Buchse in das USB-C-Netzteil und miss zwischen der roten
+2. Verbinde die Buchse mit einem USB-C-Kabel mit dem USB-C-Netzteil und miss zwischen der roten
    (VBUS) und der schwarzen (GND) Leitung: etwa 5 V. Markiere die Leitungen,
    wenn die Farben unklar sind.
 
@@ -154,7 +154,6 @@ im DJ-Netzwerk kein Internet.
 3. Notiere, wie lange der Drucker ohne Benutzung eingeschaltet bleibt und ob er sich
    abschaltet, während er an USB-Strom hängt. Hat dein Modell eine
    Auto-Aus-Einstellung, schalte sie aus oder wähle die längste Zeit.
-
 4. Notiere die **Bluetooth-Adresse** des Druckers (sechs Zeichenpaare wie
    `AA:BB:CC:DD:EE:FF`). Die meisten Modelle drucken sie auf die
    Selbsttestseite; sonst zeigt sie jedes Handy bei der Suche nach
@@ -204,9 +203,10 @@ flowchart LR
    3. Löte Rot an 5 V (VBUS) und Schwarz an GND der Buchse, parallel zu den
       Versorgungsleitungen des Pi; isoliere die Lötstellen mit Schrumpfschlauch.
    4. Kürze Weiß und Grün und isoliere beide einzeln. Sie bleiben unbeschaltet.
-3. **Schließe den Pi noch nicht an.** Seine Versorgung (Pin 2 = 5 V, Pin 6 = GND) kommt
-   zuletzt, nach der Prüfung in Abschnitt 6. Verwende von der Buchse zum Pi
-   Leitungen von mindestens 0,5 mm² (AWG 20).
+3. **Versorgung des Pi:** Schließe die Versorgungsleitungen von der Buchse an
+   Pin 2 (5 V) und Pin 6 (GND) des Pi an; verwende Leitungen von mindestens
+   0,5 mm² (AWG 20). Stecke die microSD-Karte **noch nicht** ein und versorge
+   die Buchse erst mit Strom, wenn die Prüfung in Abschnitt 6 erledigt ist.
 
 Versorge den Pi nie über seinen eigenen USB-C-Anschluss, solange er mit der
 USB-C-Einbaubuchse verdrahtet ist.
@@ -284,7 +284,8 @@ bei 3,3 V in Ordnung.
 
 ## 6. Prüfung vor dem ersten Einschalten
 
-Ziehe das Netzteil ab und gehe diese Liste mit dem Multimeter durch:
+Die microSD-Karte bleibt für diese Prüfung draußen. Ziehe das Netzteil ab und
+gehe diese Liste mit dem Multimeter durch:
 
 - [ ] Kein Durchgang zwischen 5 V (Pin 2) und GND.
 - [ ] 5 V der Buchse an Pin 2, GND an Pin 6 – nicht vertauscht.
@@ -294,15 +295,17 @@ Ziehe das Netzteil ab und gehe diese Liste mit dem Multimeter durch:
       Weiß und Grün isoliert; kein Durchgang zwischen Rot und Schwarz.
 - [ ] Das Kabel des Druckers steckt in keinem USB-Anschluss des Pi.
 
-Stecke dann das Netzteil **ohne** microSD-Karte und ohne angeschlossenen Drucker
-ein und miss etwa 5 V zwischen Pin 2 und Pin 6. Ohne Karte bootet der Pi nicht;
-dieser Schritt prüft nur die Spannung. Ziehe das Netzteil wieder ab.
+Stecke dann das Netzteil ein (der Pi weiterhin **ohne** microSD-Karte, der
+Drucker nicht angeschlossen) und miss etwa 5 V zwischen Pin 2 und Pin 6. Ohne
+Karte bootet der Pi nicht; dieser Schritt prüft nur die Spannung. Ziehe das
+Netzteil wieder ab. Erst danach steckst du die geflashte Karte ein
+([9](#9-microsd-karte-flashen)).
 
 ## 7. Gehäuse
 
 Das Gehäuse wird ohne Stützen aus PETG gedruckt: Unterteil, Magnetdeckel und
 ein optionaler Klemmhalter für eine DJ-Booth-Wand. STL- und STEP-Dateien,
-Druckeinstellungen, die nötigen Schrauben, Einschmelzmuttern und Magnete sowie
+Druckeinstellungen, die nötigen Schrauben, Gewindeeinsätze und Magnete sowie
 die Maße, die noch geschätzt sind, stehen in
 [hardware/enclosure/](../hardware/enclosure/README.md) (englisch).
 
@@ -312,7 +315,7 @@ Vergleiche die Lage der Buchsen deines Pi vor dem Druck des ganzen
 Unterteils mit dem STEP-Modell.
 
 1. Drucke Unterteil und Deckel (und bei Bedarf den Halter).
-2. Drücke die Einschmelzmuttern mit dem Lötkolben ein: vier M2,5 in die Säulen
+2. Drücke die Gewindeeinsätze mit dem Lötkolben ein: vier M2,5 in die Säulen
    des Elektronikfachs, vier M3 in den Boden.
 3. Klebe die Magnete in Unterteil und Deckel. Markiere vorher die Polung
    paarweise, damit sich jedes Paar anzieht.
@@ -331,14 +334,15 @@ Unterteils mit dem STEP-Modell.
 enthält ein fertiges Image `track-id-printer-<version>.img.xz`, in dem die
 Anwendung schon installiert ist. Lade es herunter, prüfe es mit der Datei
 `.sha256`, entpacke es (`unxz`) und mach mit [9](#9-microsd-karte-flashen)
-weiter. Das veröffentlichte Image vertraut dem Release-Schlüssel des Projekts und
-nimmt deshalb die signierten Update-Bundles späterer Releases an (siehe
-[12](#12-updates-und-backups)). Baue das Image selbst (8.1–8.5), wenn du es ändern oder
-Updates mit eigenem Schlüssel signieren willst.
+weiter. Das veröffentlichte Image enthält den Release-Schlüssel des Projekts und
+nimmt deshalb die signierten Update-Bundles späterer Releases des Projekts an
+(siehe [12](#12-updates-und-backups)). Baue das Image selbst (8.1–8.5), wenn du
+es ändern willst; füge deinen eigenen Schlüssel (8.2) hinzu, wenn du Bundles
+installieren willst, die du selbst signierst.
 
 Der Ablauf ist ausführlich in [image/README.md](../image/README.md)
 beschrieben. Das Image wird für jedes Release automatisch gebaut. Testbuilds dieses Codes liefen
-auf einem Gerät; was mit dem 0.1.10-Image noch zu prüfen ist, steht in
+auf einem Gerät; was mit dem 0.1.11-Image noch zu prüfen ist, steht in
 [image/README.md](../image/README.md#to-be-tested) (englisch).
 
 Das Ergebnis ist ein Raspberry Pi OS Lite (Bookworm, 64 Bit) mit schreibgeschütztem Root-Dateisystem,
@@ -354,9 +358,11 @@ cd track-id-printer
 
 ### 8.2 Optional: Update-Schlüssel erzeugen
 
-Ohne Schlüssel nimmt das Gerät keine Software-Updates an; du müsstest die Karte
-für jede neue Version neu flashen. Mit einem Schlüssel kannst du später signierte
-Updates über die Weboberfläche einspielen ([ADR 0015](adr/0015-update-bundles.md)).
+Jedes Image enthält den Release-Schlüssel des Projekts. Ohne eigenen Schlüssel
+nimmt das Gerät die signierten Update-Bundles des Projekts an, aber keine aus
+eigenem, verändertem Code. Mit einem eigenen Schlüssel kannst du über die
+Weboberfläche auch Bundles einspielen, die du selbst signierst
+([ADR 0015](adr/0015-update-bundles.md)).
 
 ```sh
 mkdir -p ~/tip-keys/public
@@ -367,7 +373,7 @@ openssl pkey -in ~/tip-keys/tip-1.key -pubout -out ~/tip-keys/public/tip-1.pem
 - Der Dateiname des öffentlichen Schlüssels ohne `.pem` (hier `tip-1`) ist die Schlüssel-ID,
   die du beim Bauen eines Bundles angibst.
 - Bewahre den privaten Schlüssel (`tip-1.key`) offline auf und lege ein Backup an. Geht er verloren,
-  nehmen bestehende Geräte erst nach erneutem Flashen wieder Updates an.
+  nehmen bestehende Geräte Bundles mit einem neuen Schlüssel erst nach erneutem Flashen an.
 
 ### 8.3 Image des Betriebssystems bauen
 
@@ -375,7 +381,8 @@ openssl pkey -in ~/tip-keys/tip-1.key -pubout -out ~/tip-keys/public/tip-1.pem
 TIP_UPDATE_KEYS=~/tip-keys/public image/build.sh
 ```
 
-Lass `TIP_UPDATE_KEYS=…` weg, wenn du 8.2 übersprungen hast. Das Skript klont pi-gen
+Lass `TIP_UPDATE_KEYS=…` weg, wenn du 8.2 übersprungen hast (der Release-Schlüssel
+des Projekts ist in jedem Fall enthalten). Das Skript klont pi-gen
 (Branch `bookworm-arm64`) nach `build/pi-gen`, fügt die Stage des Projekts hinzu und
 startet den Docker-Build. Das dauert eine Weile (oft eine Stunde oder mehr). Das Ergebnis
 ist ein komprimiertes Image in `build/pi-gen/deploy/`. Entpacke es:
@@ -455,7 +462,7 @@ nichts, was es starten kann.
 
 1. Verbinde optional die Netzwerkbuchse mit einem Switch.
 2. Stecke das USB-C-Netzteil ein. Der erste Start kann ein bis zwei Minuten dauern.
-3. Das Gerät findet kein bekanntes WLAN und öffnet deshalb 15 Minuten lang einen eigenen
+3. Das Gerät findet kein bekanntes WLAN und öffnet deshalb 15 Minuten lang (Standard, einstellbar) einen eigenen
    Access Point. Der LED-Ring blinkt alle zwei Sekunden kurz, solange
    der Access Point offen ist.
 
@@ -477,7 +484,7 @@ heraus, siehe [Fehlersuche](#13-fehlersuche).
 1. Verbinde dein Smartphone oder deinen Laptop mit dem WLAN vom Bon: Scanne
    den QR-Code mit der Handykamera oder gib Netzwerkname und Passwort ein.
 2. Öffne `http://10.42.0.1`. Die meisten Handys und Laptops merken, dass der
-   Zugangspunkt kein Internet hat, und bieten von selbst „Im Netzwerk
+   Access Point kein Internet hat, und bieten von selbst „Im Netzwerk
    anmelden“ an; ein Tipp darauf öffnet dieselbe Seite. Erscheint das nicht,
    öffne die Adresse von Hand.
 3. Die Seite „First-time setup“ (Ersteinrichtung) fragt ab:
@@ -502,8 +509,8 @@ heraus, siehe [Fehlersuche](#13-fehlersuche).
 
 | Seite | Was zu tun ist |
 | --- | --- |
-| Printer | Papierbreite 58 mm. Drucke das **test pattern**; ist der Druck zu blass oder zu dunkel, stelle Heizzeit und Heizpunkte (heating time, heating dots) ein, speichere und teste erneut. |
-| Receipt | Gestalte den Bon: Logo (PNG oder JPEG), Kopf- und Fußzeile, Trackfelder, optional ein QR-Code. Die Live-Vorschau zeigt das Ergebnis vor dem Speichern. Danach **test print**. |
+| Printer | Papierbreite 58 mm. Drücke **Test print**; ist der Druck zu blass oder zu dunkel, stelle Heizzeit und Heizpunkte (heating time, heating dots) ein (beide zusammen oder beide leer), speichere und teste erneut. |
+| Receipt | Gestalte den Bon: Logo (PNG oder JPEG), Kopf- und Fußzeile, Trackfelder, optional ein QR-Code. Die Live-Vorschau zeigt das Ergebnis vor dem Speichern. Danach **Test print**. |
 | Network | Füge dein Heim-WLAN als bekanntes Netzwerk hinzu, damit du das Gerät später ohne den Access Point konfigurieren kannst. Ändere das Passwort des Access Points, wenn du willst. |
 | System | Stelle die Uhr über den Browser, wenn das Gerät keinen Internetzugang hat; danach hält die RTC die Zeit. Exportiere die Einstellungen als Backup. |
 
@@ -532,12 +539,11 @@ nicht unterstützt.
 | Anzeige / Geste | Bedeutung |
 | --- | --- |
 | LED-Ring atmet | Ein Druck würde jetzt drucken. |
-| LED-Ring dunkel | Nichts ist druckbar (kein Player, kein Track läuft, oder das Gerät ist sich nicht sicher). Ein Druck druckt nichts. |
+| LED-Ring dunkel | Nichts ist druckbar (kein Player, kein Track läuft, oder das Gerät ist sich nicht sicher), oder die Sperre nach einem Druck läuft (Sperrzeit, Mengenbegrenzung). Ein Druck druckt nichts. |
 | Kurzes Aufblitzen alle 2 s | Der Setup-Access-Point ist offen. |
-| Schnelles Blinken | Der Drucker meldet Papierende (sofern der Drucker das unterstützt). |
 | Kurzer Druck | Druckt den aktuellen Track (bei zwei hörbaren Tracks: beide, der Tempo-Master markiert). |
 | Doppelter Druck | Druckt die zuletzt gespielten Tracks, wenn „Tracklist receipt“ eingeschaltet ist. |
-| 5 s halten | Öffnet den Access Point für 15 Minuten und druckt die Zugangsdaten, sobald der Access Point läuft. |
+| 5 s halten | Öffnet den Access Point für 15 Minuten (Standard, einstellbar) und druckt die Zugangsdaten, sobald der Access Point läuft. |
 
 Nachdem ein Bon an den Drucker gesendet wurde, ist der Taster für die Sperrzeit gesperrt
 (standardmäßig 10 s), und es werden höchstens 4 Bons pro Minute gedruckt (einstellbar).
@@ -561,25 +567,24 @@ Details: [README – Sicherheitskonzept](../README.de.md#sicherheitskonzept).
 
 - **Backup der Einstellungen:** Seite System → Export. Die Datei enthält alles
   außer Passwörtern. Sie lässt sich auf einem anderen Gerät importieren, um ein Setup zu klonen.
-- **Software-Update:** Lade `track-id-printer-<version>.tipbundle` aus dem
-  [Release](https://github.com/FilHouston/track-id-printer/releases) herunter
-  und lade es auf der Seite System hoch (das Gerät hat keinen Internetzugang und
-  aktualisiert sich nie selbst). Vor der Ersteinrichtung bietet die
-  Einrichtungsseite denselben Upload an, so bringst du ein neues Gerät zuerst
-  auf den neuesten Stand. Mit selbst gebautem Image und eigenem Schlüssel
-  baust du stattdessen ein Bundle (`track-id-printer-bundle build`, danach
-  `sign` mit deinem privaten Schlüssel).
-  Das Update wird abgelehnt, wenn in den letzten 60 Sekunden Player im DJ-Netzwerk gesehen wurden.
-  Nach dem Hochladen startet das Gerät neu und testet die neue
-  Version; läuft sie nicht fehlerfrei an, kehrt es automatisch zur vorherigen
-  zurück ([ADR 0015](adr/0015-update-bundles.md)).
-  Das Bundle enthält auch die Systemdateien des Geräts (Service-Units, die
-  polkit-Regel, Netzwerk- und Firewall-Konfiguration, die privilegierten
-  Aktionen); das Gerät installiert sie bei jedem Start aus der laufenden
-  Version, die Rückkehr zur vorherigen Version stellt also auch deren Dateien
-  wieder her ([ADR 0022](adr/0022-system-files-in-update-bundles.md)). Ein
-  Gerät mit einem Vorab-Build vor 0.1.9 musst du einmal mit einem neueren Image
-  flashen, bevor es solche Bundles annimmt.
+- **Software-Update:** Das Gerät hat keinen Internetzugang und aktualisiert sich
+  nie selbst. Lade zuerst `track-id-printer-<version>.tipbundle` aus dem
+  [Release](https://github.com/FilHouston/track-id-printer/releases) herunter.
+  - *Update über die Seite System:* Lade das Bundle auf der Seite System hoch.
+    Das Update wird abgelehnt, solange in den letzten 60 Sekunden ein
+    Pro-DJ-Link-Gerät im DJ-Netzwerk gesehen wurde. Nach dem Hochladen startet
+    das Gerät neu und testet die neue Version; läuft sie nicht fehlerfrei an,
+    kehrt es automatisch zur vorherigen zurück
+    ([ADR 0015](adr/0015-update-bundles.md)).
+  - *Upload vor der Ersteinrichtung:* Die Einrichtungsseite bietet denselben
+    Upload an, so bringst du ein neues Gerät zuerst auf den neuesten Stand.
+  - *Eigene Bundles:* Mit selbst gebautem Image und eigenem Schlüssel (8.2)
+    baust du ein Bundle (`track-id-printer-bundle build`, danach `sign` mit
+    deinem privaten Schlüssel).
+  - Das Bundle enthält auch die Systemdateien des Geräts; das Gerät installiert
+    sie bei jedem Start aus der laufenden Version, die Rückkehr zur vorherigen
+    Version stellt also auch deren Dateien wieder her
+    ([ADR 0022](adr/0022-system-files-in-update-bundles.md)).
 - **Betriebssystem:** wird durch Flashen eines neuen Images aktualisiert. Exportiere vorher die
   Einstellungen und importiere sie danach.
 
@@ -592,15 +597,24 @@ Details: [README – Sicherheitskonzept](../README.de.md#sicherheitskonzept).
 | Drucker lädt nicht | Rot und Schwarz des Druckerkabels nicht an 5 V / GND der Buchse oder vertauscht; Drucker ausgeschaltet (manche Modelle laden nur eingeschaltet). |
 | Langer Druck druckt nichts | Drucker ausgeschaltet oder Akku leer, falsche Bluetooth-Adresse, kein Papier. Die Statusseite zeigt, ob der Drucker bei der letzten Prüfung erreichbar war. |
 | LED atmet nie, Statusseite meldet „printer not reachable“ | Drucker ausgeschaltet, Akku leer oder falsche Bluetooth-Adresse auf der Seite Printer. |
-| Druck zu blass | Erhöhe auf der Seite Printer die Heizzeit; lade den Drucker. |
+| Druck zu blass | Erhöhe auf der Seite Printer die Heizzeit (Heizzeit und Heizpunkte werden zusammen oder gar nicht gesetzt); lade den Drucker. |
+| Drucker setzt aus, während der Einrichtungs-Access-Point lange offen ist | Siehe [bekannte Einschränkung](#bekannte-einschränkungen): Warte, bis der Access Point schließt, oder nutze den WLAN-Client-Modus. |
 | LED-Ring leuchtet nie | MOSFET-Pins vertauscht, Gate-Widerstand fehlt, Ring-Plus nicht an 5 V, 12-V-Ring an 5 V. |
 | LED-Ring immer an | MOSFET-Drain und -Source vertauscht, oder der MOSFET ist defekt. |
 | Taster tut nichts | Kontakt an NC statt NO, oder nicht mit Pin 11 / GND verbunden. |
 | Statusseite meldet „Clock not set“, oder falsches Datum und falsche Uhrzeit auf den Bons | Die RTC hat den Strom verloren oder wird nicht gefunden: Knopfzelle leer, fehlt oder sitzt locker im Halter, Ladeschaltung nicht entfernt (Zelle entladen), SDA/SCL vertauscht. Behebe die Ursache und stelle dann die Uhr auf der Seite System. Kommt die Warnung nach einem Neustart wieder, ist die Uhr erneut stehen geblieben. |
-| Access Point nicht sichtbar | Das 15-Minuten-Fenster ist abgelaufen: Halte den Taster 5 Sekunden gedrückt. |
+| Access Point nicht sichtbar | Das Zeitfenster (standardmäßig 15 Minuten) ist abgelaufen: Halte den Taster 5 Sekunden gedrückt. |
 | Ein Problem, das du nicht einordnen kannst | Nutze auf der Seite Status oder System „Download log“ und hebe die Datei auf; sie enthält die Meldungen von Gerätesoftware, Netzwerk, Uhr und Start-Prüfungen seit dem letzten Start (für den vorherigen Start der Ausschnitt, der beim letzten Herunterfahren oder Neustart gesichert wurde; nach einem Stromausfall gibt es keinen, und eine Datei von einem früheren Herunterfahren trägt ihre Speicherzeit). Hänge sie als Erstes an ein Issue. |
 | Weboberfläche über das Netzwerkkabel nicht erreichbar | Gewollt: Die Weboberfläche wird nur über WLAN angeboten. |
 | LED atmet während eines Sets nie | Statusseite: Sind die Player aufgelistet? Wurden die Tracks mit rekordbox exportiert? Hängt das Gerät am selben Switch wie die Player? |
+
+### Bekannte Einschränkungen
+
+- **Druckeraussetzer bei lange offenem Einrichtungs-Access-Point:** Bei
+  dauerhaft offenem Einrichtungs-Access-Point wurden Druckaussetzer beobachtet.
+  Die Ursache ist ungeklärt; vermutet wird eine WLAN-/Bluetooth-Koexistenz.
+  Abhilfe: warten, bis der Access Point schließt, oder den WLAN-Client-Modus
+  nutzen.
 
 Hilft nichts davon, eröffne ein
 [Issue](https://github.com/FilHouston/track-id-printer/issues/new/choose) mit

@@ -10,7 +10,7 @@ any supplier work.
 | 2 | Heat sink | Small passive heat sink for the Pi 4's processor, about 14 × 14 mm, at most 6 mm high, self-adhesive | Electronics retailers | 1 | 2.00 |
 | 3 | microSD card | 16–32 GB, A1, high-endurance type preferred | Reichelt | 1 | 9.90 |
 | 4 | Thermal printer | Battery-powered 58 mm receipt printer with Bluetooth SPP and USB charging, ESC/POS; reference model Netum NT-1809DD (about 78 × 103.5 × 45.5 mm) | Online retailers | 1 | 39.90 |
-| 5 | Thermal paper | 57 mm wide rolls, at most 40 mm diameter, phenol-free | Stationery shops | 5 | 4.90 |
+| 5 | Thermal paper | 57 mm wide rolls, at most 40 mm diameter, phenol-free (pack of 5) | Stationery shops | 1 pack | 4.90 |
 | 6 | Illuminated push button | 19 mm metal panel mount (M19 thread), momentary, LED ring rated 5 V or 6 V (built-in resistor) | AliExpress, Reichelt | 1 | 6.50 |
 | 7 | Real-time clock | DS3231 module, I2C, with CR2032 holder (non-charging variant, or charging diode removed) | Electronics retailers | 1 | 4.50 |
 | 8 | Coin cell | CR2032 | Any | 1 | 1.00 |
@@ -20,7 +20,7 @@ any supplier work.
 | 12 | USB cable | USB-A to the printer's USB connector for charging (often supplied with the printer); the USB-A plug is cut off and the cable soldered to the USB-C socket | Any | 1 | – |
 | 13 | RJ45 panel feed-through | Panel-mount RJ45 extension, short cable, Cat 5e or better | Electronics retailers | 1 | 5.90 |
 | 14 | Enclosure | 3D printed, PETG, base and lid about 230 g, optional mounting bracket about 110 g, see [enclosure/](enclosure/) | Own print | 1 | 7.50 |
-| 15 | Wiring and mechanics | Stranded wire, JST-XH or Dupont connectors, 4 × M2.5 × 6 screws, heat-set inserts (4 × M2.5, 4 × M3), 12 × 6 × 3 mm disc magnets, cable ties; full list in [enclosure/](enclosure/README.md#hardware) | Electronics retailers | 1 set | 7.00 |
+| 15 | Wiring and mechanics | Stranded wire, JST-XH or Dupont connectors, 4 × M2.5 × 6 screws, heat-set inserts (4 × M2.5, 4 × M3), 12 disc magnets, 6 × 3 mm, cable ties; full list in [enclosure/](enclosure/README.md#hardware) | Electronics retailers | 1 set | 7.00 |
 | 16 | Ceramic capacitor | 100 nF, 50 V, X7R (ceramic, leaded or SMD on breakout); soldered between button input and GND | Electronics retailers | 1 | 0.10 |
 | | **Total** | | | | **159.50** |
 
