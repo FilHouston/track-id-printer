@@ -525,5 +525,6 @@ Tracked as issues ([roadmap](roadmap.md)):
 - Update process from ADR 0015 and ADR 0022 on a real device: a full rollback
   after a failed trial boot is not yet tested (the update from the web
   interface end to end has been).
-- The DHCP behaviour on a real DJ network with a DHCP server, and the
-  behaviour of players other than the CDJ-900NXS, not yet tested on a device.
+- The behaviour of players other than the CDJ-900NXS, not yet tested on a
+  device. (The DHCP client was verified on a network with a DHCP server on
+  2026-12-16; a DJ network with players and a DHCP server was not.)

@@ -152,8 +152,9 @@ and still has to be checked on a device.
   leave on Ethernet if the DHCP server hands out a DNS server; it carries no
   Pro DJ Link or NTP traffic and is not blocked. Avahi is restricted to `wlan0`
   and `eth0` is denied (`avahi-daemon.conf`; `tests/test_image_firewall.py`
-  checks both). `nft -c` accepts the ruleset (CI checks this). **UNTESTED:** that nothing
-  the data path needs is caught by the drops on Ethernet in operation.
+  checks both). `nft -c` accepts the ruleset (CI checks this). Verified on a device: the
+  web interface is unreachable on Ethernet in operation, and the drops caught
+  nothing the data path needs (see "Verified on a device").
 - **Service.** `track-id-printer.service` runs
   `/data/current/venv/bin/python -m track_id_printer run --interface eth0 --remount-data --set-host-name --updates --health-dir /run/track-id-printer --settings /data/settings/settings.json --assets /data/settings/assets --boot-file /boot/firmware/track-id-printer.txt`
   as user `tip`. `--remount-data`, `--set-host-name` and `--updates` switch on the
@@ -232,9 +233,10 @@ The script and the unit are on the allow-list of update bundles
 ([ADR 0022](../docs/adr/0022-system-files-in-update-bundles.md)); the keyfiles
 are not (they are written at boot). Tests: `tests/test_image_ethernet_profile.py`.
 
-**UNTESTED:** on a real device, the fallback from `tip-ethernet-dhcp` to
-`tip-ethernet` on a network without a DHCP server, that it stays up for a long
-time, and DHCP on a network with a server.
+Verified on a device: the fallback from `tip-ethernet-dhcp` to `tip-ethernet`
+on a network without a DHCP server, and DHCP on a network with a server,
+including a late lease. **UNTESTED:** that the fixed address stays up for a
+long time.
 
 ### Privileges
 
@@ -589,8 +591,7 @@ button, the LED ring and a DS3231 real-time clock, with test builds of this code
 - Boot of the image, the read-only overlay root and writes to the data
   partition (remount through the privileged action).
 - Bluetooth printing to the reference printer, including the credentials
-  receipt and the test print. The search for printers in the web interface is
-  **not** part of this (see below).
+  receipt and the test print.
 - RTC: the DS3231 sets the clock at boot, and loading, storing and setting the
   clock work through the polkit path.
 - Wi-Fi access point with its dnsmasq and the captive portal, and the
@@ -622,26 +623,36 @@ unmanaged link without a DHCP server:
 - The button gestures; the long press was triggered by bridging the button
   pins.
 
+Verified on 2026-12-16 with the code of 0.1.11, on a Raspberry Pi 4 with the
+reference printer:
+
+- Ethernet on a network **with** a DHCP server: the lease is taken. A late
+  lease works too: the device booted without a cable, the cable was plugged in
+  about 15 minutes later, the lease came within 0.1 s (profile
+  `tip-ethernet-dhcp`) and the announcer picked up the address.
+- The firewall on Ethernet in operation: from a computer on the same wired
+  network, TCP ports 22, 53, 80, 443 and 8080 on the device are silently
+  dropped (timeouts), so the web interface is unreachable on Ethernet; ping
+  is answered (ICMP is allowed by design). No forwarding: with the access
+  point active, a client on the setup Wi-Fi with host routes via the device
+  reached neither a host on the wired network nor the internet (ping and TCP
+  port 80 failed).
+- Wi-Fi client mode with a known network: after power-up the device joined the
+  stored network, the access point stayed closed, `<hostname>.local` resolved
+  (avahi) and served the web interface, and a test print in client mode
+  worked.
+- The Bluetooth printer search in the web interface: the search took about
+  7 s, the idle printer showed up (marked "in use"), "Use this printer" saved
+  and trusted it, and the test print worked. Printing also worked after a
+  service restart and after a power-up (the trust was renewed after boot).
+
 ## To be tested
 
 These are **UNTESTED**. The files exist and pass the checks above; none of
 these behaviours has been observed on a device yet.
 
-- Ethernet on a network **with** a DHCP server: that the lease is taken and a
-  late lease is applied (see "Ethernet and link-local").
-- The firewall on Ethernet in operation: the rules are loaded, but there was
-  no deliberate negative test. No forwarding between Wi-Fi and Ethernet while
-  the access point is active (NetworkManager adds its own sharing rules; the
-  `forward` drop at priority -10 is meant to win), web interface unreachable
-  on Ethernet, and the output drops leave the DHCP client, NFS and the access
-  point's DHCP server alone.
-- Wi-Fi client mode with a known network, and the `<name>.local` name
-  (`avahi-daemon` announcing the host name after its restart).
-- Bluetooth printer search in the web interface: `bluetoothctl --timeout 8 scan
-  on`, `devices` and `trust` as `tip` through the group `bluetooth`, whether
-  the printer shows up in a search while it is idle (the renewal of the trust
-  after a reboot needs that), and how a search affects a print running at the
-  same time.
+- Bluetooth printer search in the web interface: how a search affects a print
+  running at the same time.
 - The boot guard's rollback after a failed trial boot and its timing: the
   120 s deadline against the real boot time, the reboot after a rollback,
   `mount` and `systemctl reboot` from the unit; and that after a rollback the

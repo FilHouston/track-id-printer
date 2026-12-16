@@ -19,7 +19,9 @@ tools, wiring, image build, flashing, first setup and use at the DJ booth.
 > charging cable). Test builds of this code were also run on a DJ
 > network without a DHCP server with a real CDJ-900NXS (Ethernet with the
 > fixed link-local fallback, Pro DJ Link, `export.pdb` over NFS, a receipt on
-> a button press, an update from the web interface). Steps marked
+> a button press, an update from the web interface). Ethernet with a DHCP
+> server, Wi-Fi client mode and the Bluetooth printer search have been
+> verified with the 0.1.11 code. Steps marked
 > **UNTESTED** are still to be checked with the 0.1.11 image (see the
 > [test list](../image/README.md#to-be-tested)) and are
 > expected to need corrections. Steps marked **not verified on a reference
@@ -523,7 +525,8 @@ All settings are described in [docs/settings.md](settings.md).
    players. Nothing has to be configured on the DJ side.
    Verified with a CDJ-900NXS on a link without a DHCP server: the DHCP
    attempt fails after 15 seconds and the fixed address takes over.
-   **UNTESTED:** the behaviour on a network with a DHCP server.
+   Also verified: on a network with a DHCP server the lease is taken, even if
+   the cable is plugged in only after boot.
 
 Tracks must be played from a USB stick or SD card that was exported with
 rekordbox. Tracks from a laptop (Link Export), CDs and unanalysed files are

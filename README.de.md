@@ -33,7 +33,7 @@ Direkt einsteigen:
 | Kosten | etwa 160 EUR für den Referenzaufbau ([Stückliste](hardware/bom.md)) |
 | Rechner | Raspberry Pi 4 Model B |
 | Drucker | akkubetriebener 58-mm-Bluetooth-ESC/POS-Drucker, Referenzmodell Netum NT-1809DD |
-| Getestet mit | CDJ-900NXS in einem Netz ohne DHCP-Server ([Status](#status)) |
+| Getestet mit | CDJ-900NXS; Ethernet mit und ohne DHCP-Server ([Status](#status)) |
 
 ## Was es kann
 
@@ -80,14 +80,20 @@ Auf einem Gerät verifiziert:
 - Bluetooth-Druck, Tastergesten, LED-Ring.
 - Ethernet ohne DHCP-Server mit einem CDJ-900NXS: Anmeldung als virtuelles
   Gerät, `export.pdb` über NFS lesen, den laufenden Track drucken.
+- Ethernet mit DHCP-Server, auch ein später Lease (Kabel erst nach dem Boot
+  eingesteckt).
+- Die Firewall auf Ethernet: Die Weboberfläche ist dort nicht erreichbar, und
+  zwischen WLAN und Ethernet wird nichts weitergeleitet.
+- WLAN-Client-Modus mit einem bekannten Netz, auch der Name
+  `<Hostname>.local`.
+- Die Bluetooth-Druckersuche in der Weboberfläche.
 - Ein Update über die Weboberfläche.
 
 Noch nicht verifiziert:
 
-- Ethernet mit DHCP-Server und WLAN-Client-Modus.
-- Die Bluetooth-Druckersuche in der Weboberfläche.
+- Die Bluetooth-Druckersuche, während ein Bon gedruckt wird.
 - Eine langfristig stabile Druckerverbindung bei offenem Einrichtungs-Access-Point.
-- Der Rollback nach einem fehlgeschlagenen Update.
+- Der Rollback nach einem fehlgeschlagenen Update und das Log des vorigen Starts.
 - Andere Player als der CDJ-900NXS.
 - Die [Messung „keine Störung“](docs/testing/README.md) an echten Playern.
 
