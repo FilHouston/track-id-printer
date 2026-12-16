@@ -175,7 +175,8 @@ The status is the dictionary returned by `SetupHooks.status()`, which is
 `decks` (device number, selection `reason`, `selected`, `playing`, `on_air`,
 `tempo_master`, `title`, `artist`), `mixer_present`, `printable`,
 `cooldown_running`, `rate_limited`, `media` (source player, slot, `state`
-`reading`, `ready` or `failed`, `error`), `media_paused`, `printer` (`backend`
+`reading`, `ready` or `failed`, `error`, `bytes_read` and `total_bytes` while
+reading), `media_paused`, `printer` (`backend`
 `bluetooth`, `serial` or `png`, `busy`, `last`, `target`, `checked`,
 `reachable`, `reachability_at`, `reachability_detail`, `ready`, `trust`
 (`pending`, `waiting`, `trusted`, `failed` or empty), `trust_detail`), `wifi`,

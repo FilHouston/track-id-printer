@@ -68,7 +68,7 @@
     {% for item in view.media %}
       <tr>
         <th scope="row">{{ item.player }}</th><td>{{ item.slot }}</td>
-        <td>{{ item.state_text }}{% if item.error %}<br><span class="muted">{{ item.error }}</span>{% endif %}</td>
+        <td>{{ item.state_text }}{% if item.progress %}<br><span class="muted">{{ item.progress }}</span>{% endif %}{% if item.error %}<br><span class="muted">{{ item.error }}</span>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>

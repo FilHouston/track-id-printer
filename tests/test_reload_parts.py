@@ -159,7 +159,16 @@ def test_status_to_dict_is_plain_json_data() -> None:
             "artist": None,
         }
     ]
-    assert data["media"] == [{"source_player": 1, "slot": 2, "state": "failed", "error": "boom"}]
+    assert data["media"] == [
+        {
+            "source_player": 1,
+            "slot": 2,
+            "state": "failed",
+            "error": "boom",
+            "bytes_read": None,
+            "total_bytes": None,
+        }
+    ]
     assert data["printer"] == {
         "backend": "png",
         "busy": False,

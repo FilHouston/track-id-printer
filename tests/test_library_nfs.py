@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import random
+import threading
+import time
 from collections.abc import Iterator
 
 import pytest
@@ -50,6 +52,8 @@ def make_tree(data: bytes) -> Tree:
 
 
 class CountingPacer:
+    paused = False
+
     def __init__(self) -> None:
         self.calls = 0
 
@@ -241,8 +245,8 @@ def test_download_sizes(size: int) -> None:
         assert fake.violations == []
         expected_reads = -(-size // 8192)
         assert len(fake.read_offsets) == expected_reads
-        # Paced: MNT, three LOOKUPs and every READ; UMNT is exempt.
-        assert pacer.calls == 1 + 3 + expected_reads
+        # Paced: two GETPORTs, MNT, three LOOKUPs and every READ; UMNT is exempt.
+        assert pacer.calls == 2 + 1 + 3 + expected_reads
         assert fake.read_offsets == [i * 8192 for i in range(expected_reads)]
 
 
@@ -408,6 +412,155 @@ def test_rate_pacer_pause_blocks_until_resumed() -> None:
 def test_rate_pacer_rejects_bad_rate() -> None:
     with pytest.raises(ValueError, match="positive"):
         RatePacer(0)
+
+
+def test_rate_pacer_holds_back_a_request_paused_during_the_interval_wait() -> None:
+    now = [0.0]
+    sleeps: list[float] = []
+    pacer = RatePacer(4, clock=lambda: now[0], sleep=lambda s: _sleep(s), poll_interval=0.5)
+
+    def _sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        now[0] += seconds
+        if len(sleeps) == 1:
+            pacer.pause()  # A deck starts loading while the pacer waits for the interval.
+        elif len(sleeps) == 3:
+            pacer.resume()
+
+    pacer.before_request()
+    pacer.before_request()
+    assert sleeps == [0.25, 0.5, 0.5]  # Released only after the pause ended.
+    assert not pacer.paused
+
+
+def test_client_calls_before_send_before_every_attempt() -> None:
+    connection = ScriptedConnection([None, None, None])
+    sent_before: list[int] = []
+    options = RpcOptions(timeout=0.01, attempts=3, transport=lambda host, port: connection)
+    with pytest.raises(RpcTimeoutError):
+        onc_rpc.RpcClient("h", 1, options).call(
+            1, 1, 1, before_send=lambda: sent_before.append(len(connection.sent_xids))
+        )
+    assert sent_before == [0, 1, 2]  # Retries are released one by one as well.
+
+
+def test_client_sends_nothing_once_before_send_raises() -> None:
+    connection = ScriptedConnection([None, None])
+    released = iter([True, False])
+
+    def before_send() -> None:
+        if not next(released):
+            raise RuntimeError("stopped")
+
+    options = RpcOptions(timeout=0.01, attempts=2, transport=lambda host, port: connection)
+    with pytest.raises(RuntimeError, match="stopped"):
+        onc_rpc.RpcClient("h", 1, options).call(1, 1, 1, before_send=before_send)
+    assert len(connection.sent_xids) == 1
+    assert connection.closed
+
+
+# --- pausing against a server ------------------------------------------------------
+#
+# A deck that starts loading must stop every further datagram to the players,
+# whenever the pause starts: before the first request, while the pacer waits
+# for its interval, or while an RPC call waits for a reply that never comes.
+
+WAIT_S = 5.0
+HOLD_S = 0.6
+"""How long a pause is held; longer than the RPC timeout and many pacer intervals."""
+
+
+def _read_in_thread(
+    server: FakeNfsServer, pacer: RatePacer, options: RpcOptions = FAST
+) -> tuple[threading.Thread, list[object]]:
+    outcome: list[object] = []
+
+    def run() -> None:
+        try:
+            outcome.append(fetch(server, pacer=pacer, rpc_options=options))
+        except Exception as error:  # Reported to the test.
+            outcome.append(error)
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    return thread, outcome
+
+
+def _reads(server: FakeNfsServer) -> int:
+    return sum(1 for call in server.calls if call == (NFS, nfs.NfsProc.READ))
+
+
+def test_paused_before_the_first_request_nothing_is_sent() -> None:
+    data = make_data(16384)
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        pacer = RatePacer(1000.0, poll_interval=0.01)
+        pacer.pause()
+        thread, outcome = _read_in_thread(fake, pacer)
+        time.sleep(HOLD_S)
+        assert fake.calls == []  # Not even a portmapper lookup.
+        pacer.resume()
+        thread.join(WAIT_S)
+        assert outcome == [data]
+
+
+def test_pause_during_the_interval_wait_holds_back_the_next_read() -> None:
+    data = make_data(16384)
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        now = [0.0]
+        paused = threading.Event()
+
+        def sleep(seconds: float) -> None:
+            # The first wait after the first block: the pause starts during it.
+            if not paused.is_set() and fake.read_offsets == [0]:
+                pacer.pause()
+                paused.set()
+            now[0] += seconds
+            time.sleep(0.001)
+
+        pacer = RatePacer(4.0, clock=lambda: now[0], sleep=sleep, poll_interval=0.01)
+        thread, outcome = _read_in_thread(fake, pacer)
+        assert paused.wait(WAIT_S)
+        time.sleep(HOLD_S)
+        assert fake.read_offsets == [0]  # No READ at byte 8192 while paused.
+        pacer.resume()
+        thread.join(WAIT_S)
+        assert outcome == [data]
+        assert fake.read_offsets == [0, 8192]
+
+
+def test_pause_while_a_read_times_out_holds_back_the_retry() -> None:
+    data = make_data(16384)
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        fake.drop_reads = 1
+        pacer = RatePacer(1000.0, poll_interval=0.01)
+        thread, outcome = _read_in_thread(fake, pacer, RpcOptions(timeout=0.3, attempts=3))
+        deadline = time.monotonic() + WAIT_S
+        while _reads(fake) < 1 and time.monotonic() < deadline:
+            time.sleep(0.002)
+        pacer.pause()  # Before the unanswered READ times out.
+        time.sleep(HOLD_S)
+        assert _reads(fake) == 1  # The retry waits for the end of the pause.
+        pacer.resume()
+        thread.join(WAIT_S)
+        assert outcome == [data]
+        assert _reads(fake) == 3  # The unanswered READ, its retry and the second block.
+
+
+def test_no_unmount_while_paused_after_a_failed_read() -> None:
+    data = make_data(16384)
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        fake.drop_reads = 1
+        pacer = RatePacer(1000.0, poll_interval=0.01)
+        thread, outcome = _read_in_thread(fake, pacer, RpcOptions(timeout=0.3, attempts=1))
+        deadline = time.monotonic() + WAIT_S
+        while _reads(fake) < 1 and time.monotonic() < deadline:
+            time.sleep(0.002)
+        pacer.pause()  # Before the only attempt of the READ times out.
+        thread.join(WAIT_S)
+        assert len(outcome) == 1
+        assert isinstance(outcome[0], RpcTimeoutError)
+        assert (MOUNT, 3) not in fake.calls  # No UMNT reaches the player while paused.
+        pacer.resume()
 
 
 # --- read-only by construction ------------------------------------------------------

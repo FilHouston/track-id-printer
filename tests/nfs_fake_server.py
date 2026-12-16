@@ -51,6 +51,8 @@ class FakeNfsServer:
     """Modification time (seconds) reported for files."""
     drop_reads_after: int | None = None
     """Do not answer READs once this many have been served (``None`` disables)."""
+    drop_reads: int = 0
+    """Do not answer the next N READs (they still appear in ``calls``)."""
     extra_wrong_xid: int = 0
     """For the next N requests send a reply with a wrong XID before the real one."""
     only_wrong_xid: int = 0
@@ -253,6 +255,10 @@ class FakeNfsServer:
             child = content[name]
             return pack_u32(0) + self._handle_for(self._node_id(child)) + self._attributes(child)
         offset, count, _total = args.u32(), args.u32(), args.u32()
+        if self.drop_reads > 0:
+            self.drop_reads -= 1
+            self._drop.append((NFS, 1))  # Not answered and not counted.
+            return pack_u32(NFSERR_STALE)
         if self.drop_reads_after is not None and self._read_count >= self.drop_reads_after:
             self._drop.append((NFS, 1))  # Not answered and not counted.
             return pack_u32(NFSERR_STALE)

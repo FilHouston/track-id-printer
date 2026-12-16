@@ -293,12 +293,28 @@ from — which may be in a different player than the one playing it.
   medium that has not been read yet (not when a stick is inserted),
   so that metadata are usually ready before the first button press. An
   interrupted read continues at the byte offset reached if size and
-  modification time of the file are unchanged.
+  modification time of the file are unchanged and the medium has not changed
+  in between (see below).
+- The pause applies to every datagram sent to a player, not only to `READ`:
+  the loading state reaches the reader before a new read is queued, the pacer
+  checks the pause again after each rate-limit wait, and every RPC retry and
+  portmapper lookup goes through the pacer as well. Only `UMNT` is exempt,
+  because it must follow a mount; while the pause lasts it is not sent at all.
 - The parsed tables needed for printing (tracks and the artist, album, label,
   genre and key names they refer to; the year is a field of the track row)
-  are kept in RAM, keyed by a fingerprint of the medium (size,
-  modification time and a hash of the first page, excluding fields the player
-  updates on every load). Nothing is written to the device's own storage.
+  are kept in RAM per *version* of a medium: the medium in a slot of a
+  player (source player and slot) while that player keeps announcing itself
+  from the same IP and MAC address. A version ends, together with its tables,
+  a running read and any result still on its way, when the player announces
+  another address, when its own status packets report the slot empty after
+  they had reported a mounted medium (USB byte 0x6F, SD byte 0x73: 0 mounted,
+  4 empty), or when no valid keep-alive arrived for 10 seconds. A deck without
+  a track is not a medium change. No request goes to a player without a
+  recent valid keep-alive; the wait after failed reads belongs to the slot and
+  survives the end of a version. A fingerprint of the file (size,
+  modification time, a hash of the first page) is not used: checking it would
+  cost requests to the player on every track load. Nothing is written to the
+  device's own storage.
 - If the database cannot be read (no rekordbox export, CD, unanalysed file, link
   export from a laptop), the deck has no metadata and is not printable.
 

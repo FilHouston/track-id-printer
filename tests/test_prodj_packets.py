@@ -27,6 +27,7 @@ from track_id_printer.prodj.packets import (
     VIRTUAL_DEVICE_NUMBERS,
     AnnouncePacketType,
     KeepAlive,
+    MediumState,
     MixerStatus,
     PlayerStatus,
     PlayState,
@@ -135,6 +136,26 @@ def test_player_status_fields() -> None:
         packet_length=0xD4,
     )
     assert packet.effective_bpm == pytest.approx(128.5 * 1.03125)
+
+
+@pytest.mark.parametrize(
+    ("usb_state", "sd_state", "usb", "sd"),
+    [
+        (MediumState.MOUNTED, MediumState.MOUNTED, True, True),
+        (MediumState.EMPTY, MediumState.MOUNTED, False, True),
+        (MediumState.MOUNTED, MediumState.EMPTY, True, False),
+        (2, 3, None, None),  # being ejected or mounted: nothing certain
+    ],
+)
+def test_player_status_own_media_slots(
+    usb_state: int, sd_state: int, usb: bool | None, sd: bool | None
+) -> None:
+    packet = parse_player_status(build_player_status(usb_state=usb_state, sd_state=sd_state))
+    assert packet is not None
+    assert (packet.usb_state, packet.sd_state) == (usb_state, sd_state)
+    assert packet.medium_mounted(TrackSlot.USB) is usb
+    assert packet.medium_mounted(TrackSlot.SD) is sd
+    assert packet.medium_mounted(TrackSlot.CD) is None
 
 
 @pytest.mark.parametrize(

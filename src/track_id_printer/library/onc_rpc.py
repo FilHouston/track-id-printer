@@ -343,12 +343,17 @@ class RpcClient:
         *,
         credentials: Credentials = AUTH_NULL_CREDENTIALS,
         options: RpcOptions | None = None,
+        before_send: Callable[[], None] | None = None,
     ) -> bytes:
         """Call a remote procedure and return its XDR-encoded results.
 
         Every attempt uses a fresh XID. Datagrams with another XID, or that
         are no replies at all, are ignored. Raises :class:`RpcTimeoutError`
         if no reply arrives in any attempt.
+
+        ``before_send`` is called right before every attempt is sent,
+        retries included. It may block (to rate limit or pause) or raise to
+        stop the call; nothing is sent then.
         """
         opts = options or self._options
         connection = opts.transport(self._host, self._port)
@@ -359,6 +364,8 @@ class RpcClient:
                 while xid == previous_xid:
                     xid = opts.xid_source()
                 previous_xid = xid
+                if before_send is not None:
+                    before_send()
                 connection.send(build_call(xid, program, version, procedure, args, credentials))
                 deadline = opts.clock() + opts.timeout
                 while (remaining := deadline - opts.clock()) > 0:

@@ -55,6 +55,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Bluetooth or serial connection that breaks while a receipt is being sent
   is no longer retried by itself, which could print a duplicate. Such a
   receipt counts as printed for the cooldown and the limit.
+- The pause while a deck loads a track now holds back every request to the
+  players: the loading state reaches the reader before a new read is queued,
+  a pause that starts during the rate-limit wait is honoured, and RPC retries
+  and portmapper lookups wait for the end of the pause as well. Before, a read
+  could still go out while a deck was loading.
+- Track data is bound to the medium it was read from. A player that announces
+  itself with another IP or MAC address, a medium that its player reports
+  ejected, or a player without a valid keep-alive for 10 seconds ends the
+  cached database, stops a running read and discards results still on their
+  way. Before, a stick with the same rekordbox ID could get the title of the
+  previous stick on the same player.
+- A player that has disappeared gets no more requests until it announces
+  itself again, and the wait after failed reads is kept. Before, a deck that
+  kept playing a track from a vanished player triggered a new read of that
+  player every second after 60 seconds. The status page no longer lists media
+  of players that have gone.
 
 ## [0.1.10] - 2026-12-15
 
