@@ -394,6 +394,10 @@ class _JobPacer:
         self._pacer = pacer
         self._cancelled = cancelled
 
+    @property
+    def paused(self) -> bool:
+        return self._pacer.paused
+
     def before_request(self) -> None:
         self._check()
         self._pacer.before_request()  # May wait for a pause to end: check again afterwards.

@@ -211,8 +211,12 @@ class Pacer(Protocol):
     That includes portmapper lookups and every retry of an RPC call. May
     block to rate limit, or to pause while a player is loading a track
     (invariant 5), and may raise to stop the transfer. ``UMNT`` is exempt
-    because it must always follow a mount.
+    because it must always follow a mount, except while the pacer is paused.
     """
+
+    @property
+    def paused(self) -> bool:
+        """Whether requests are currently held back (then not even ``UMNT`` is sent)."""
 
     def before_request(self) -> None:
         """Return when the next request may be sent."""
@@ -452,9 +456,11 @@ class NfsClient:
         try:
             yield self._mount(export_path, before_send)
         finally:
-            # Always follows an MNT that was sent, also if it failed or was
-            # refused; not if the pacer stopped the transfer before.
-            if sent:
+            # Follows an MNT that was sent, also if it failed or was refused;
+            # not if the pacer stopped the transfer before, and not while a deck
+            # loads: nothing may reach the player during the pause, and the
+            # player keeps no state that a missing UMNT would leave behind.
+            if sent and not self._pacer.paused:
                 self.unmount(export_path)
 
     def _resolve(self, root: bytes, names: tuple[str, ...]) -> tuple[bytes, FileIdentity]:

@@ -52,6 +52,8 @@ def make_tree(data: bytes) -> Tree:
 
 
 class CountingPacer:
+    paused = False
+
     def __init__(self) -> None:
         self.calls = 0
 
@@ -542,6 +544,23 @@ def test_pause_while_a_read_times_out_holds_back_the_retry() -> None:
         thread.join(WAIT_S)
         assert outcome == [data]
         assert _reads(fake) == 3  # The unanswered READ, its retry and the second block.
+
+
+def test_no_unmount_while_paused_after_a_failed_read() -> None:
+    data = make_data(16384)
+    with FakeNfsServer(exports={"/C/": make_tree(data)}) as fake:
+        fake.drop_reads = 1
+        pacer = RatePacer(1000.0, poll_interval=0.01)
+        thread, outcome = _read_in_thread(fake, pacer, RpcOptions(timeout=0.3, attempts=1))
+        deadline = time.monotonic() + WAIT_S
+        while _reads(fake) < 1 and time.monotonic() < deadline:
+            time.sleep(0.002)
+        pacer.pause()  # Before the only attempt of the READ times out.
+        thread.join(WAIT_S)
+        assert len(outcome) == 1
+        assert isinstance(outcome[0], RpcTimeoutError)
+        assert (MOUNT, 3) not in fake.calls  # No UMNT reaches the player while paused.
+        pacer.resume()
 
 
 # --- read-only by construction ------------------------------------------------------
