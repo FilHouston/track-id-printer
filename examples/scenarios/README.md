@@ -1,9 +1,9 @@
 # Example scenarios
 
-Scenario files for `track-id-printer simulate`. They cover the basic scenarios
-(single deck, transition, mixed-out master, track just started, no metadata)
-and use
-invented titles and artists only.
+Scenario files for `track-id-printer simulate`. They cover the track selection
+(single deck, transition, mixed-out master with and without a mixer, a fresh
+on-air deck with a mixer, track just started, no metadata) and the tracklist
+receipt, and use invented titles and artists only.
 
 ```sh
 track-id-printer simulate examples/scenarios/transition.toml --out out

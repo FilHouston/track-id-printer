@@ -212,7 +212,7 @@ def test_nothing_is_sent_while_no_device_is_heard() -> None:
 def test_nothing_is_sent_without_an_address_in_the_players_network(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    rig = player_rig(addresses=[ipaddress.IPv4Interface("192.168.5.10/24")])
+    rig = player_rig(addresses=[ipaddress.IPv4Interface("192.0.2.10/24")])
     with caplog.at_level(logging.WARNING):
         rig.drive(60.0)
     assert rig.sent == []
@@ -504,24 +504,24 @@ def test_without_players_the_device_stops_announcing() -> None:
 
 def test_the_network_with_most_devices_wins_then_link_local() -> None:
     addresses = [
-        ipaddress.IPv4Interface("192.168.5.10/24"),
+        ipaddress.IPv4Interface("192.0.2.10/24"),
         ipaddress.IPv4Interface(OWN_IP + "/16"),
     ]
     rig = Rig(addresses=addresses)
     rig.players = {
-        1: ("192.168.5.21", "02:00:00:00:01:01"),
+        1: ("192.0.2.21", "02:00:00:00:01:01"),
         2: ("169.254.1.2", "02:00:00:00:01:02"),
     }
     rig.drive(3.0)
     assert rig.announcer.snapshot().address == ipaddress.IPv4Address(OWN_IP)
     rig = Rig(addresses=addresses)
     rig.players = {
-        1: ("192.168.5.21", "02:00:00:00:01:01"),
-        2: ("192.168.5.22", "02:00:00:00:01:02"),
+        1: ("192.0.2.21", "02:00:00:00:01:01"),
+        2: ("192.0.2.22", "02:00:00:00:01:02"),
         3: ("169.254.1.3", "02:00:00:00:01:03"),
     }
     rig.drive(3.0)
-    assert rig.announcer.snapshot().address == ipaddress.IPv4Address("192.168.5.10")
+    assert rig.announcer.snapshot().address == ipaddress.IPv4Address("192.0.2.10")
 
 
 # --- failures ------------------------------------------------------------------------------
@@ -717,12 +717,12 @@ def test_a_failing_step_does_not_end_the_thread(
 
 def test_parse_ip_addresses_finds_every_address() -> None:
     text = (
-        "2: eth0    inet 192.168.5.10/24 brd 192.168.5.255 scope global eth0\\ valid_lft 1\n"
+        "2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0\\ valid_lft 1\n"
         "2: eth0    inet 169.254.20.30/16 brd 169.254.255.255 scope link eth0\\ valid_lft x\n"
         "garbage inet 999.1.1.1/8\n"
     )
     assert parse_ip_addresses(text) == (
-        ipaddress.IPv4Interface("192.168.5.10/24"),
+        ipaddress.IPv4Interface("192.0.2.10/24"),
         ipaddress.IPv4Interface("169.254.20.30/16"),
     )
     assert parse_ip_addresses("") == ()

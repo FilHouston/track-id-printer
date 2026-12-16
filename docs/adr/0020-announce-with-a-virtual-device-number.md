@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-06
+- Supersedes: [0005](0005-passive-network-participation.md)
 
 ## Context
 

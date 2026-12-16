@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-07
+- Supersedes: [0019](0019-print-over-bluetooth.md) (power path)
 
 ## Context
 

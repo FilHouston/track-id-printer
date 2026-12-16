@@ -1,7 +1,8 @@
 # 0019: Send receipts to the printer over Bluetooth
 
-- Status: accepted; power path superseded by 0021
+- Status: accepted; power path superseded by [0021](0021-charge-the-printer-from-the-power-socket.md)
 - Date: 2026-12-06
+- Supersedes: [0017](0017-battery-powered-usb-receipt-printer.md) (data path)
 
 ## Context
 

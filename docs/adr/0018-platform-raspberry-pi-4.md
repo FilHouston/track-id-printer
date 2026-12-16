@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-05
+- Supersedes: [0004](0004-platform-raspberry-pi-zero-2-w.md)
 
 ## Context
 
