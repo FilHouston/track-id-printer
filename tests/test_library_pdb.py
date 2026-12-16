@@ -21,6 +21,7 @@ from pdb_builder import (
     Encoding,
     SynthAlbum,
     SynthArtist,
+    SynthNamed,
     SynthTrack,
     build_export,
     encode_string,
@@ -192,6 +193,68 @@ def test_missing_artist_and_album(artist_id: int, album_id: int) -> None:
     info = parse_export(built.data).track(1)
     assert info is not None
     assert (info.artist, info.album) == (None, None)
+
+
+def test_label_genre_key_and_year() -> None:
+    built = build_export(
+        [SynthTrack(1, "T", label_id=7, genre_id=3, key_id=11, year=2021)],
+        genres=[SynthNamed(3, "Techno")],
+        labels=[SynthNamed(7, "Example Records")],
+        keys=[SynthNamed(11, "8A")],
+    )
+    info = parse_export(built.data).track(1)
+    assert info is not None
+    assert (info.label, info.genre, info.key, info.year) == (
+        "Example Records",
+        "Techno",
+        "8A",
+        2021,
+    )
+
+
+@pytest.mark.parametrize("encoding", ["ascii", "utf16"])
+def test_label_genre_key_string_encodings(encoding: Encoding) -> None:
+    built = build_export(
+        [SynthTrack(1, "T", label_id=1, genre_id=1, key_id=1)],
+        genres=[SynthNamed(1, "Genre", encoding)],
+        labels=[SynthNamed(1, "Label", encoding)],
+        keys=[SynthNamed(1, "Key", encoding)],
+    )
+    info = parse_export(built.data).track(1)
+    assert info is not None
+    assert (info.label, info.genre, info.key) == ("Label", "Genre", "Key")
+
+
+def test_label_genre_key_year_default_to_none() -> None:
+    info = parse_export(build_export([SynthTrack(1, "T")]).data).track(1)
+    assert info is not None
+    assert (info.label, info.genre, info.key, info.year) == (None, None, None, None)
+
+
+def test_label_genre_key_dangling_or_deleted_are_none() -> None:
+    built = build_export(
+        [SynthTrack(1, "T", label_id=1, genre_id=2, key_id=3)],
+        genres=[SynthNamed(2, "Gone", deleted=True)],
+        labels=[SynthNamed(9, "Other")],
+        keys=[SynthNamed(3, "Gone", deleted=True)],
+    )
+    info = parse_export(built.data).track(1)
+    assert info is not None
+    assert (info.label, info.genre, info.key) == (None, None, None)
+
+
+def test_label_genre_key_across_several_pages() -> None:
+    labels = [SynthNamed(n, f"Label {n}") for n in range(1, 400)]
+    built = build_export(
+        [SynthTrack(1, "T", label_id=399, genre_id=2, key_id=1)],
+        genres=[SynthNamed(2, "House")],
+        labels=labels,
+        keys=[SynthNamed(1, "1A")],
+        rows_per_page=50,
+    )
+    info = parse_export(built.data).track(1)
+    assert info is not None
+    assert (info.label, info.genre, info.key) == ("Label 399", "House", "1A")
 
 
 @pytest.mark.parametrize(("bpm_x100", "expected"), [(0, None), (12800, 128.0), (17435, 174.35)])

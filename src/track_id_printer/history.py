@@ -65,7 +65,7 @@ class TrackHistory:
 
     def __init__(self) -> None:
         """Create an empty history."""
-        self._entries: list[HistoryEntry] = []  # oldest first
+        self._entries: list[HistoryEntry] = []  # ordered by first_played, oldest first
         self._progress: dict[int, _DeckProgress] = {}
         self._last_update: float | None = None
 
@@ -129,7 +129,15 @@ class TrackHistory:
         return HistoryEntry(identity, enriched.track, progress.audible_since)
 
     def _record(self, entry: HistoryEntry) -> None:
-        if self._entries and self._entries[-1].identity == entry.identity:
-            return  # The same track directly after itself is one entry.
-        self._entries.append(entry)
-        del self._entries[:-MAX_ENTRIES]
+        # Metadata may arrive late, so an entry can belong before ones recorded
+        # earlier: insert by start time (after equal times), then merge repeats
+        # and trim, so the order and the limit never depend on resolution time.
+        position = len(self._entries)
+        while position > 0 and self._entries[position - 1].first_played > entry.first_played:
+            position -= 1
+        self._entries.insert(position, entry)
+        merged: list[HistoryEntry] = []
+        for item in self._entries:
+            if not merged or merged[-1].identity != item.identity:
+                merged.append(item)  # The same track directly after itself is one entry.
+        self._entries = merged[-MAX_ENTRIES:]

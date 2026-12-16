@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from track_id_printer.history import (
     MAX_ENTRIES,
     ON_AIR_THRESHOLD_S,
@@ -195,3 +197,49 @@ def test_time_going_backwards_adds_nothing() -> None:
     history.update(snap(deck(1, 1), mixer=True), 5.0)
     history.update(snap(deck(1, 1), mixer=True), 6.0)
     assert len(history) == 0
+
+
+def _late_metadata_history() -> TrackHistory:
+    """A starts at 0 s without metadata, B at 5 s with metadata; A is resolved at 30 s."""
+    history = TrackHistory()
+    for second in range(0, 30):
+        decks = [deck(1, 1, with_metadata=False)]
+        if second >= 5:
+            decks.append(deck(2, 2))
+        history.update(snap(*decks, mixer=True), float(second))
+    assert titles(history) == ["Title 2"]  # B was resolved first; A is still unknown.
+    history.update(snap(deck(1, 1), deck(2, 2), mixer=True), 30.0)
+    return history
+
+
+def test_late_metadata_keeps_the_order_by_start_time() -> None:
+    history = _late_metadata_history()
+    # Newest first: B started after A, although A was resolved after B.
+    assert titles(history) == ["Title 2", "Title 1"]
+    assert [entry.first_played for entry in history.recent(2)] == [5.0, 0.0]
+
+
+def test_late_metadata_with_limit_one_returns_the_newest_track() -> None:
+    assert titles(_late_metadata_history(), 1) == ["Title 2"]
+
+
+def test_cap_drops_the_oldest_by_start_time_not_by_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("track_id_printer.history.MAX_ENTRIES", 1)
+    # B (started at 5 s) is resolved first; A (started at 0 s) arrives later and is the oldest.
+    assert titles(_late_metadata_history()) == ["Title 2"]
+
+
+def test_late_entry_that_repeats_its_neighbour_is_merged_into_the_earlier_start() -> None:
+    history = TrackHistory()
+    # The same track on two decks: deck 2 is resolved first, deck 1 (started earlier) later.
+    for second in range(0, 30):
+        decks = [deck(1, 1, with_metadata=False)]
+        if second >= 5:
+            decks.append(deck(2, 1))
+        history.update(snap(*decks, mixer=True), float(second))
+    assert [entry.first_played for entry in history.recent(5)] == [5.0]
+    history.update(snap(deck(1, 1), deck(2, 1), mixer=True), 30.0)
+    assert titles(history) == ["Title 1"]
+    assert history.recent(1)[0].first_played == 0.0
