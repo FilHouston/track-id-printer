@@ -99,7 +99,7 @@ def select_tracks(
             reasons[deck.device_number] = Reason.SELECTED
 
     if not selected:
-        fallback = _fallback(decks)
+        fallback = _fallback(decks, mixer_present)
         if fallback is not None:
             selected.append(fallback)
             reasons[fallback.device_number] = Reason.SELECTED_FALLBACK
@@ -139,11 +139,19 @@ def _strict_reason(
     return None
 
 
-def _fallback(decks: Sequence[SelectionInput]) -> SelectionInput | None:
-    """Pick the first deck of the first non-empty fallback group."""
+def _fallback(decks: Sequence[SelectionInput], mixer_present: bool) -> SelectionInput | None:
+    """Pick the deck to print when the strict pass found nothing (ADR 0023).
+
+    With a link-capable mixer only a playing on-air deck with known title and
+    artist qualifies, regardless of its position in the track. Without a mixer
+    the first non-empty group of tempo master, on-air deck and any deck wins.
+    """
     candidates = sorted(
         (d for d in decks if d.is_playing and d.has_title_and_artist), key=_order_key
     )
+    if mixer_present:
+        on_air = [d for d in candidates if d.on_air]
+        return on_air[0] if on_air else None
     for group in (
         [d for d in candidates if d.tempo_master],
         [d for d in candidates if d.on_air],
