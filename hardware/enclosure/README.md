@@ -78,7 +78,7 @@ X = width, Y = depth (0 = front with the button), Z = height.
   serve as screw points (corners, 6.65 mm from the outer edges, pattern
   137.4 × 184.2 mm).
 
-The Pi is powered through the GPIO header (5 V on pins 2/4, GND on pin 6)
+The Pi is powered through the GPIO header (5 V on pin 2, GND on pin 6)
 from the USB-C panel socket, as described in the
 [wiring plan](../wiring.md).
 
