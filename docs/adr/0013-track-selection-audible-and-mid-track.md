@@ -49,7 +49,12 @@ does not breathe. The LED uses the same function as the print, so the light
 never promises a receipt that the button would not deliver.
 
 **Cooldown.** After a print, the button is ignored and the LED ring stays off
-for 10 seconds.
+for 10 seconds. The cooldown (and the receipts-per-minute limit) starts when the
+receipt has been transferred to the printer, not when it is queued. A receipt
+that never reached the printer only starts a short guard of a few seconds
+against a double press, so the button works again as soon as the printer does;
+a connection that breaks mid-receipt counts as printed, because part of it may
+be on paper.
 
 The tempo-master deck is marked on the receipt when more than one track is
 printed, so the reader can tell which one was carrying the room.

@@ -537,10 +537,15 @@ nicht unterstützt.
 | Schnelles Blinken | Der Drucker meldet Papierende (sofern der Drucker das unterstützt). |
 | Kurzer Druck | Druckt den aktuellen Track (bei zwei hörbaren Tracks: beide, der Tempo-Master markiert). |
 | Doppelter Druck | Druckt die zuletzt gespielten Tracks, wenn „Tracklist receipt“ eingeschaltet ist. |
-| 5 s halten | Öffnet den Access Point für 15 Minuten und druckt die Zugangsdaten. |
+| 5 s halten | Öffnet den Access Point für 15 Minuten und druckt die Zugangsdaten, sobald der Access Point läuft. |
 
-Nach einem Druck ist der Taster für die Sperrzeit gesperrt (standardmäßig 10 s), und es werden
-höchstens 4 Bons pro Minute gedruckt (einstellbar).
+Nachdem ein Bon an den Drucker gesendet wurde, ist der Taster für die Sperrzeit gesperrt
+(standardmäßig 10 s), und es werden höchstens 4 Bons pro Minute gedruckt (einstellbar).
+Ein Bon, der nicht gesendet werden konnte, weil der Drucker nicht erreichbar war, verbraucht
+weder Sperrzeit noch Kontingent: Es gilt nur ein kurzer Schutz von wenigen Sekunden gegen
+Doppeldruck, sodass du erneut drücken kannst, sobald der Drucker wieder da ist. Bricht die
+Verbindung mitten im Bon ab, druckt das Gerät ihn nicht von selbst erneut und zählt ihn als
+gedruckt, weil ein Teil schon auf dem Papier sein kann.
 
 Welcher Track als „aktuell gespielt“ gilt, erklärt die
 [Auswahlregel](architecture.md#track-selection). Die Statusseite in der

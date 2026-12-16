@@ -16,6 +16,7 @@ from bluetooth_fakes import FakeRfcomm, FakeTime, busy, host_down
 from serial_fakes import RecordingTransport
 from track_id_printer.printer import (
     BluetoothPrinter,
+    PrintInterruptedError,
     ProbedPrinter,
     ReceiptPrinter,
     SerialPrinter,
@@ -148,15 +149,29 @@ def test_an_error_that_cannot_pass_is_raised_at_once() -> None:
     assert time.sleeps == []
 
 
-def test_a_failed_send_closes_the_connection_and_is_retried() -> None:
-    printer, link, time = printer_with(("send", OSError(errno.ECONNRESET, "reset")))
-    printer.print_receipt(image())
-    first, second = link.connections
-    assert first.closed == 1
-    assert first.sent == []
-    assert second.sent
-    # The retry waits for the pause and needs no further wait for the channel.
-    assert time.sleeps == [RETRY_DELAY_S]
+def test_a_failed_send_is_not_repeated_by_itself() -> None:
+    # Part of the receipt may be on paper already: a retry would print a duplicate.
+    printer, link, time = printer_with(("send", OSError(errno.ECONNRESET, "reset")), None)
+    with pytest.raises(PrintInterruptedError) as raised:
+        printer.print_receipt(image())
+    assert raised.value.errno == errno.ECONNRESET
+    assert len(link.attempts) == 1
+    assert link.connections[0].closed == 1
+    assert time.sleeps == []
+
+
+def test_a_timeout_while_sending_is_not_repeated_either() -> None:
+    printer, link, _ = printer_with(("send", TimeoutError("timed out")), None)
+    with pytest.raises(PrintInterruptedError):
+        printer.print_receipt(image())
+    assert len(link.attempts) == 1
+
+
+def test_a_connect_failure_is_no_interruption() -> None:
+    printer, _, _ = printer_with(host_down(), host_down(), host_down())
+    with pytest.raises(OSError) as raised:
+        printer.print_receipt(image())
+    assert not isinstance(raised.value, PrintInterruptedError)
 
 
 def test_waits_until_the_channel_is_free_after_a_probe() -> None:

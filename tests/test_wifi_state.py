@@ -8,6 +8,7 @@ from __future__ import annotations
 from track_id_printer.network.manager import FakeWifiManager
 from track_id_printer.network.wifi import (
     AccessPointFailed,
+    AccessPointStarted,
     ClientConnected,
     ClientConnectFailed,
     ClientLost,
@@ -26,6 +27,7 @@ from track_id_printer.network.wifi import (
 
 WINDOW = 900.0
 AP = StartAccessPoint("ap-net", "secret-pass-123", 6)
+CREDENTIALS = PrintCredentials("ap-net", "secret-pass-123", "10.42.0.1")
 
 
 def make(*known: str) -> WifiStateMachine:
@@ -40,6 +42,11 @@ def make(*known: str) -> WifiStateMachine:
 def state_of(machine: WifiStateMachine) -> WifiState:
     """Read the state without mypy narrowing it across calls."""
     return machine.state
+
+
+def open_ssid(machine: WifiStateMachine) -> str | None:
+    """Read the property through a call, so that mypy does not narrow it between asserts."""
+    return machine.access_point_ssid
 
 
 def in_access_point(now: float = 0.0) -> WifiStateMachine:
@@ -185,21 +192,20 @@ def test_long_press_opens_access_point_and_prints_credentials() -> None:
     machine.on_event(ScanFinished(("home",)), 1.0)
     machine.on_event(ClientConnected(), 2.0)
     actions = machine.request_access_point(100.0)
-    assert actions == [
-        AP,
-        LedBlink(on=True),
-        PrintCredentials("ap-net", "secret-pass-123", "10.42.0.1"),
-    ]
+    # The receipt waits for the confirmation that the access point is up.
+    assert actions == [AP, LedBlink(on=True)]
     assert state_of(machine) is WifiState.ACCESS_POINT
     assert machine.access_point_deadline == 100.0 + WINDOW
+    assert machine.on_event(AccessPointStarted(), 101.0) == [CREDENTIALS]
+    assert machine.on_event(AccessPointStarted(), 102.0) == []  # printed once
 
 
 def test_long_press_after_expiry_reopens_for_one_window() -> None:
     machine = in_access_point()
     machine.tick(WINDOW)
     actions = machine.request_access_point(2000.0)
-    assert actions[0] == AP
-    assert PrintCredentials("ap-net", "secret-pass-123", "10.42.0.1") in actions
+    assert actions == [AP, LedBlink(on=True)]
+    assert machine.on_event(AccessPointStarted(), 2001.0) == [CREDENTIALS]
     assert machine.tick(2000.0 + WINDOW - 1) == []
     assert machine.tick(2000.0 + WINDOW) == [LedBlink(on=False), StopWifi()]
 
@@ -215,9 +221,55 @@ def test_long_press_while_scanning_or_before_start() -> None:
 
 def test_long_press_while_access_point_open_extends_and_reprints_only() -> None:
     machine = in_access_point()
+    machine.on_event(AccessPointStarted(), 1.0)
     actions = machine.request_access_point(500.0)
-    assert actions == [PrintCredentials("ap-net", "secret-pass-123", "10.42.0.1")]
+    assert actions == [CREDENTIALS]
     assert machine.access_point_deadline == 500.0 + WINDOW
+
+
+def test_long_press_while_the_access_point_is_still_starting_prints_once_when_up() -> None:
+    machine = in_access_point()  # opened at power-up, not confirmed yet
+    assert machine.request_access_point(1.0) == []
+    assert machine.request_access_point(2.0) == []
+    assert machine.on_event(AccessPointStarted(), 3.0) == [CREDENTIALS]
+    assert machine.on_event(AccessPointStarted(), 4.0) == []
+
+
+def test_no_receipt_for_an_access_point_that_failed_to_start() -> None:
+    machine = make("home")
+    machine.start(0.0)
+    machine.on_event(ScanFinished(("home",)), 1.0)
+    machine.on_event(ClientConnected(), 2.0)
+    assert machine.request_access_point(100.0) == [AP, LedBlink(on=True)]
+    assert machine.on_event(AccessPointFailed(), 101.0) == [LedBlink(on=False), StopWifi()]
+    assert machine.on_event(AccessPointStarted(), 102.0) == []  # a late confirmation is ignored
+    # A new long press tries again and prints after its own confirmation.
+    assert machine.request_access_point(200.0) == [AP, LedBlink(on=True)]
+    assert machine.on_event(AccessPointStarted(), 201.0) == [CREDENTIALS]
+
+
+def test_the_receipt_shows_the_active_access_point_data_not_the_changed_settings() -> None:
+    machine = in_access_point()
+    machine.on_event(AccessPointStarted(), 1.0)
+    machine.update_config(
+        WifiConfig(
+            known_ssids=(),
+            access_point_ssid="new-net",
+            access_point_password="new-pass-4567",  # noqa: S106
+        )
+    )
+    assert open_ssid(machine) == "ap-net"
+    # Still open: the old, still valid data (no restart, see the module docstring).
+    assert machine.request_access_point(500.0) == [CREDENTIALS]
+    # After the window the next opening uses the new data.
+    machine.tick(500.0 + WINDOW)
+    assert open_ssid(machine) is None
+    new_ap = StartAccessPoint("new-net", "new-pass-4567", 6)
+    assert machine.request_access_point(5000.0) == [new_ap, LedBlink(on=True)]
+    assert machine.on_event(AccessPointStarted(), 5001.0) == [
+        PrintCredentials("new-net", "new-pass-4567", "10.42.0.1")
+    ]
+    assert machine.access_point_ssid == "new-net"
 
 
 def test_lost_connection_retries_forever_and_never_opens_access_point() -> None:

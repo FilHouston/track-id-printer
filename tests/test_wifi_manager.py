@@ -32,6 +32,7 @@ from track_id_printer.network.manager import (
 )
 from track_id_printer.network.wifi import (
     AccessPointFailed,
+    AccessPointStarted,
     ClientConnected,
     ClientConnectFailed,
     ConnectClient,
@@ -216,7 +217,7 @@ def test_execute_maps_actions_to_events() -> None:
     assert fake.execute(ConnectClient("home")) == (ClientConnected(),)
     assert fake.link_is_up()
     assert fake.execute(ConnectClient("other")) == (ClientConnectFailed(),)
-    assert fake.execute(StartAccessPoint("ap", "pw", 6)) == ()
+    assert fake.execute(StartAccessPoint("ap", "pw", 6)) == (AccessPointStarted(),)
     assert fake.access_point == StartAccessPoint("ap", "pw", 6)
     assert fake.execute(StopWifi()) == ()
     assert not fake.radio_on

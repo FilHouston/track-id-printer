@@ -47,7 +47,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from PIL import Image
 
 from track_id_printer import __version__
-from track_id_printer.controller import PrintController
+from track_id_printer.controller import RETRY_GUARD_S, PrintController
 from track_id_printer.hardware.button import Gesture, GestureRecogniser, GestureSource
 from track_id_printer.hardware.fake import FakeButton, FakeLed, FakeRtc
 from track_id_printer.hardware.gpio import GpioButton, GpioLed
@@ -86,6 +86,7 @@ from track_id_printer.network.wifi import (
 from track_id_printer.printer import (
     BluetoothPrinter,
     PngPrinter,
+    PrintInterruptedError,
     ProbedPrinter,
     ReceiptPrinter,
     SerialPrinter,
@@ -472,7 +473,12 @@ class PrintWorker:
             connected = True
         except Exception as error:  # A broken printer must not stop the service.
             _LOGGER.exception("printing failed")
-            outcome = PrintStatus(False, self._wall_clock(), f"{type(error).__name__}: {error}")
+            outcome = PrintStatus(
+                False,
+                self._wall_clock(),
+                f"{type(error).__name__}: {error}",
+                interrupted=isinstance(error, PrintInterruptedError),
+            )
             if isinstance(error, OSError):
                 connected = False  # the printer could not be reached or the link broke
         with self._lock:
@@ -744,6 +750,8 @@ class DeviceService:
         self._controller: PrintController | None = None
         self._print_worker: PrintWorker | None = None
         self._limiter: RateLimiter | None = None
+        self._queued_print: Future[PrintStatus] | None = None
+        # Receipt of the last press until its outcome is counted for cooldown and rate limit.
         self._listener: ProDjListener | None = None
         self._announcer: Announcer | None = None
         self._wifi_manager: WifiManager | None = None
@@ -1122,6 +1130,7 @@ class DeviceService:
         """One pass of the main loop at monotonic time ``now``; the loop calls it at 20 Hz."""
         controller, hardware = self._require_started()
         self._apply_pending_settings(now)
+        self._settle_print(now)
         gestures = list(self._drain_injected())
         gestures.extend(hardware.button.poll())
         for gesture in gestures:
@@ -1172,7 +1181,10 @@ class DeviceService:
 
     def _press(self, now: float, *, tracklist: bool) -> None:
         assert self._controller and self._limiter and self._print_worker  # noqa: S101
-        if self._print_worker.busy:
+        self._settle_print(now)
+        # A receipt whose outcome is not settled yet also counts as busy: the
+        # worker may already report idle while its future is still completing.
+        if self._print_worker.busy or self._queued_print is not None:
             _LOGGER.info("press ignored: the printer is still printing")
             return
         if not self._print_worker.ready:
@@ -1181,15 +1193,42 @@ class DeviceService:
         if not self._limiter.allow(now):
             _LOGGER.info("press ignored: rate limit reached")
             return
+        # The print worker only queues the receipt: the cooldown and the rate limit start
+        # when the outcome is known (_settle_print), not at the press.
         if tracklist:
-            result = self._controller.press_tracklist(now)
-            outcome, printed = result.outcome, result.printed
+            result = self._controller.press_tracklist(now, defer_cooldown=True)
+            outcome, printed, queued = result.outcome, result.printed, result.printer_result
         else:
-            press = self._controller.press(now)
-            outcome, printed = press.outcome, press.printed
+            press = self._controller.press(now, defer_cooldown=True)
+            outcome, printed, queued = press.outcome, press.printed, press.printer_result
         _LOGGER.info("press: %s", outcome.value)
-        if printed:
+        if printed and isinstance(queued, Future):
+            self._queued_print = queued
+
+    def _settle_print(self, now: float) -> None:
+        """Count a finished receipt of a press for the cooldown and the rate limit.
+
+        - Transferred: the regular cooldown and one receipt against the limit.
+        - Link broke while sending: the same, because part of it may be on paper
+          and a second receipt right away would be a duplicate.
+        - Never reached the printer: only a short guard against a double press;
+          the limit is not touched, so the next press may try again.
+        """
+        queued = self._queued_print
+        if queued is None or not queued.done():
+            return
+        self._queued_print = None
+        assert self._controller and self._limiter  # noqa: S101
+        try:
+            status = queued.result()
+        except BaseException:  # cancelled at shutdown; the worker itself never raises
+            status = None
+        if status is not None and (status.ok or status.interrupted):
+            self._controller.start_cooldown(now)
             self._limiter.record(now)
+        else:
+            _LOGGER.info("the receipt did not reach the printer; counting it as not printed")
+            self._controller.start_cooldown(now, RETRY_GUARD_S)
 
     def inject_gesture(self, gesture: Gesture) -> None:
         """Handle ``gesture`` at the next tick, as if the button had produced it (any thread)."""
@@ -1203,6 +1242,7 @@ class DeviceService:
             cooldown=(
                 self._controller.cooldown_running(now)
                 or self._print_worker.busy
+                or self._queued_print is not None
                 or not self._limiter.allow(now)
             ),
             access_point_open=wifi_state is WifiState.ACCESS_POINT,
@@ -1605,7 +1645,7 @@ class DeviceService:
         return WifiStatus(
             enabled=True,
             state=wifi.state.value,
-            access_point_ssid=config.access_point_ssid if deadline is not None else None,
+            access_point_ssid=wifi.access_point_ssid,
             access_point_remaining_s=max(0.0, deadline - now) if deadline is not None else None,
             web_url=self.web_url,
         )

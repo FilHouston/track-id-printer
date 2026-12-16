@@ -41,6 +41,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tracklist receipt kept entries in the order their metadata arrived. It is
   now ordered by the moment a track became audible, also when metadata arrives
   later, and the limit of 50 entries drops the oldest by that order.
+- The credentials receipt of a long press shows the name and password the
+  access point is actually running with, also if they were changed in the
+  settings while it was open (the new values apply the next time it opens), and
+  it is printed only after the access point was confirmed up. If the access
+  point does not start, no receipt is printed. The status page shows the active
+  name as well.
+- The cooldown and the receipts-per-minute limit start when a receipt has been
+  transferred to the printer, not when it is queued. A receipt that never
+  reached the printer only triggers a short guard (2.5 s) against a double
+  press and uses up no quota. This applies to the track receipt and the
+  tracklist.
+- A Bluetooth or serial connection that breaks while a receipt is being sent
+  is no longer retried by itself, which could print a duplicate. Such a
+  receipt counts as printed for the cooldown and the limit.
 
 ## [0.1.10] - 2026-12-15
 

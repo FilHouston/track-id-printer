@@ -7,7 +7,7 @@ ESC/POS over Bluetooth Classic (RFCOMM) or a serial port for real hardware,
 and a simulation back end that writes the rendered receipt to a PNG file.
 """
 
-from track_id_printer.printer.base import ProbedPrinter, ReceiptPrinter
+from track_id_printer.printer.base import PrintInterruptedError, ProbedPrinter, ReceiptPrinter
 from track_id_printer.printer.bluetooth_printer import (
     BluetoothPrinter,
     RfcommConnection,
@@ -20,6 +20,7 @@ __all__ = [
     "BluetoothPrinter",
     "FlowControl",
     "PngPrinter",
+    "PrintInterruptedError",
     "ProbedPrinter",
     "ReceiptPrinter",
     "RfcommConnection",

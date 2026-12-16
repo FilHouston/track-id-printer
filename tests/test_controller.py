@@ -183,6 +183,36 @@ def test_cooldown(
     assert len(printer.images) == (2 if outcome is PressOutcome.PRINTED else 1)
 
 
+def test_a_deferred_cooldown_starts_only_when_the_caller_says_so(
+    controller: PrintController, source: FakeSource
+) -> None:
+    play(source, deck(1, info(1)))
+    assert controller.press(0.0, defer_cooldown=True).printed
+    assert not controller.cooldown_running(0.1)
+    controller.start_cooldown(3.0)
+    assert controller.cooldown_running(12.9)
+    assert not controller.cooldown_running(13.0)
+
+
+def test_the_cooldown_can_be_started_with_a_shorter_guard(
+    controller: PrintController, source: FakeSource
+) -> None:
+    play(source, deck(1, info(1)))
+    controller.press(0.0, defer_cooldown=True)
+    controller.start_cooldown(1.0, 2.5)
+    assert controller.press(3.4).outcome is PressOutcome.COOLDOWN
+    assert controller.press(3.5).printed
+
+
+def test_a_deferred_tracklist_does_not_start_the_cooldown_either(
+    source: FakeSource, printer: RecordingPrinter
+) -> None:
+    controller = tracklist_controller(source, printer)
+    end = play_for(controller, source, 1, 0.0)
+    assert controller.press_tracklist(end, defer_cooldown=True).printed
+    assert not controller.cooldown_running(end + 0.1)
+
+
 def test_press_during_cooldown_keeps_the_selection(
     controller: PrintController, source: FakeSource
 ) -> None:

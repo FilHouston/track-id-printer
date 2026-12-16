@@ -142,9 +142,14 @@ pacer.
 | GPIO callbacks | Turn button edges into gesture input | Anything else |
 
 The controller is only used from the loop. It gets a printer that queues the
-image and returns at once, so a slow print never delays the tick; the
-cooldown starts at the press, and while a receipt is still printing, further
-presses are ignored and the LED ring does not breathe. The LED follows the
+image and returns at once, so a slow print never delays the tick; while a
+receipt is still printing, further presses are ignored and the LED ring does
+not breathe. The loop starts the cooldown and counts the receipt against the
+rate limit when the print worker reports the outcome, not at the press: a
+transferred receipt (or one whose link broke mid-print, which may be partly on
+paper and is never repeated by the printer back end) gets the regular cooldown;
+a receipt that never reached the printer only a short guard (2.5 s) against a
+double press, and no quota. The LED follows the
 rule "breathe exactly when a press would print": a printable selection, a
 printer that counts as reachable (a hint only: a press prints anyway), no cooldown, no print
 running and the rate limit not reached; an open access point
@@ -153,7 +158,8 @@ shows the blink instead.
 Gestures: a single press prints the track receipt; a double press prints the
 tracklist (only if enabled, otherwise the recogniser does not wait for a second
 press); a long press requests the access point and prints the credentials
-receipt. The rate limit (receipts per minute, from the settings) applies to
+receipt once the access point is confirmed up, with the name and password it
+was started with. The rate limit (receipts per minute, from the settings) applies to
 track and tracklist receipts.
 
 Wi-Fi: the state machine of [ADR 0014](adr/0014-wifi-client-and-timed-access-point.md)
