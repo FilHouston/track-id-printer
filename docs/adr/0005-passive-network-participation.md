@@ -1,6 +1,6 @@
 # 0005: Passive network participation
 
-- Status: superseded by 0020
+- Status: superseded by [0020](0020-announce-with-a-virtual-device-number.md)
 - Date: 2026-12-04
 
 ## Context

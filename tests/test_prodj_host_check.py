@@ -45,8 +45,8 @@ def test_player_on_the_network_is_accepted() -> None:
 
 
 def test_second_address_network_is_accepted() -> None:
-    check = make_check((OWN, ipaddress.IPv4Interface("192.168.50.1/24")))
-    assert check(keep_alive("192.168.50.7"))
+    check = make_check((OWN, ipaddress.IPv4Interface("192.0.2.1/24")))
+    assert check(keep_alive("192.0.2.7"))
 
 
 @pytest.mark.parametrize(
@@ -60,7 +60,7 @@ def test_second_address_network_is_accepted() -> None:
         "169.254.255.255",  # broadcast of the network
         "169.254.0.0",  # network address
         "8.8.8.8",  # internet
-        "192.168.4.20",  # another network (for example Wi-Fi)
+        "198.51.100.20",  # another network (for example Wi-Fi)
     ],
 )
 def test_implausible_addresses_are_rejected(ip: str) -> None:

@@ -49,7 +49,7 @@ active profile cannot be deleted.
 | --- | --- | --- |
 | Cooldown after a print (starts when the receipt was sent to the printer) | 0–120 s | 10 s |
 | Maximum tracks per receipt | 1–2 | 2 |
-| Mid-track window | Minimum and maximum percent of the track ([ADR 0013](adr/0013-track-selection-audible-and-mid-track.md)); advanced | 10–90 % |
+| Mid-track window | Minimum and maximum percent of the track, each 0–100 %, minimum less than maximum ([ADR 0013](adr/0013-track-selection-audible-and-mid-track.md)); advanced | 10–90 % |
 | Rate limit | Maximum receipts per minute | 4 |
 | LED ring brightness | 10–100 % | 80 % |
 | LED ring breathing speed | Slow, normal, fast | normal |
@@ -72,24 +72,18 @@ active profile cannot be deleted.
 
 The printer page can search for Bluetooth devices nearby (about ten seconds)
 and use one of them: that saves its address, selects Bluetooth and trusts the
-device in `bluetoothd`. `bluetoothd` forgets the trust at every reboot (the
-system partition is read-only and its changes live in RAM), so the device
-trusts the saved address again after every start, once the Bluetooth controller
-is on, and after every change of the address; the status page shows how that
-went. A failure is retried after a minute, then at longer intervals up to five
-minutes; printing does not wait for it. Every receipt opens a fresh connection to the address
-and channel; a failed attempt is retried up to two more times, after two and
-then four seconds (only for errors that usually pass, such as "Host is down" or
-a busy channel). While the device is idle it checks every 20 seconds whether
-the printer accepts a connection, and every print counts as such a check. A
-single failed check changes nothing (it is repeated after 5 seconds); the
-printer counts as not reachable after two failed checks in a row, and one
-success makes it reachable again. The LED ring breathes while the printer
-counts as reachable. The state is a hint: a press always tries to print when
-there is something to print, even if the last checks failed, and so does the
-test print in the web interface. The
-serial port is `/dev/serial0` unless `--serial-port` names another one; the
-image is set up for Bluetooth only.
+device. The device trusts the saved address again after every start and every
+change of the address; the status page shows how that went. Printing does not
+wait for it.
+
+Every receipt opens a fresh connection and a failed attempt is retried. While
+the device is idle it checks every 20 seconds whether the printer accepts a
+connection; the LED ring breathes while the printer counts as reachable. That
+state is only a hint: a press always tries to print when there is something to
+print, and so does the test print in the web interface. Connection handling,
+retries and the reachability check are described in the
+[architecture](architecture.md). The serial port is `/dev/serial0` unless
+`--serial-port` names another one; the image is set up for Bluetooth only.
 
 A new device has no printer address, so it cannot print the credentials
 receipt of its access point either. Before the first start, the address can
@@ -114,7 +108,7 @@ logged and ignored, and the file may be at most 4 KiB.
 | --- | --- | --- |
 | Known Wi-Fi networks | Several SSIDs with passwords and priority | none |
 | Wi-Fi country | Regulatory domain (required for correct channels and power) | must be set on first use |
-| Access point name | Text, up to 32 characters | `track-id-printer-` plus 4 random lower-case letters or digits, e.g. `track-id-printer-k3mq`, generated at first start |
+| Access point name | 1–32 characters: letters, digits, `.`, `_`, `-` | `track-id-printer-` plus 4 random lower-case letters or digits, e.g. `track-id-printer-k3mq`, generated at first start |
 | Access point password | Text, at least 12 characters | random, 16 characters of letters and digits without look-alikes (no 0 O 1 l I), generated at first start |
 | Access point window | 5–60 min | 15 min |
 | Host name | Name on the Wi-Fi network (`<name>.local`); one lower-case label of letters, digits and hyphens (RFC 1123), applied to the system when saved | `track-id-printer` |
@@ -146,8 +140,9 @@ Tools:
   current start or for the previous start. The previous start is the tail the
   device saved at its last clean shutdown or reboot; after a power cut there is
   none, and an older file is marked with its save time.
-- Restart (the service process, a few seconds), factory reset (needs typing RESET and the admin password; deletes all
-  settings and assets, then restarts).
+- Restart (the service process, a few seconds), factory reset (needs typing
+  RESET and the admin password; deletes all settings and assets, then
+  restarts).
 
 ## Status page
 
@@ -191,13 +186,16 @@ Validation is implemented in `src/track_id_printer/settings/schema.py`.
 Limits that the tables above do not state:
 
 - Rate limit: 1–60 receipts per minute.
+- Mid-track window: both values 0–100 %, the minimum must be less than the
+  maximum.
 - Print density: heating time 3–255 and heating dots 1–255, set together.
 - Bluetooth address: empty or six upper-case hex pairs separated by colons (the
   form also accepts lower case and `-`).
 - Language of fixed labels: English or German.
 - Known Wi-Fi networks: at most 16, priority 0–100 (higher wins); password
   empty (open network) or 8–63 characters.
-- Access point name 1–32 characters; access point password 12–63 printable
+- Access point name 1–32 characters from letters, digits, `.`, `_` and `-`;
+  access point password 12–63 printable
   ASCII characters; admin password 10–128 characters, stored only as a salted
   scrypt hash.
 - Profiles: at most 20, names 1–40 characters; font sizes 6–64.
@@ -210,8 +208,8 @@ Limits that the tables above do not state:
 
 Settings are stored as JSON with a schema version (`{"schema_version": 2,
 "settings": {…}}`), file mode 0600. Older files are migrated when they are
-read; a file of schema version 1 keeps the serial printer it was written for. An export contains everything except
-passwords; on import, passwords of networks that are already known are kept,
+read. Files of schema version 1 are migrated and keep the serial printer
+transport. An export contains everything except passwords; on import, passwords of networks that are already known are kept,
 and nothing is written unless the whole import is valid.
 
 ## Fixed, not configurable
@@ -232,10 +230,10 @@ deliberately not exposed as settings:
 
 A double press of the button prints the tracks that were played most
 recently, newest first, when the setting is on. The order follows the moment a
-track became audible, also if its metadata arrived later. A track counts as played once
-it has been audible long enough: 10 seconds on air when a link-capable mixer is
-present, otherwise 60 seconds of playing time. The history is kept in RAM only
-and starts empty after power-up. The long press stays reserved for the access
+track became audible, also if its metadata arrived later. A track counts as
+played once it has been audible long enough: 10 seconds on air when a link-capable mixer is
+present, otherwise 60 seconds of playing time. The history is kept in RAM only,
+holds at most 50 entries and starts empty after power-up. The long press stays reserved for the access
 point.
 
 ## Ideas for later

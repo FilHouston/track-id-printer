@@ -101,8 +101,8 @@ Milestone: [M4](https://github.com/FilHouston/track-id-printer/milestone/4) · f
 Milestone: [M5](https://github.com/FilHouston/track-id-printer/milestone/5) · first issue: [#5](https://github.com/FilHouston/track-id-printer/issues/5)
 
 - Reproducible Raspberry Pi OS Lite image build: read-only overlay root, RTC,
-  UART, DHCP client with fallback to a fixed link-local address, Wi-Fi client and access point
-  profiles, firewall on Ethernet. The configuration and the pi-gen recipe are
+  DHCP client with fallback to a fixed link-local address, Wi-Fi client and
+  access point profiles, firewall on Ethernet. The configuration and the pi-gen recipe are
   in [`image/`](../image/README.md) (issue #34); what was verified on a device
   and what is still untested is listed there.
 - Signed update bundles applied atomically, with automatic rollback

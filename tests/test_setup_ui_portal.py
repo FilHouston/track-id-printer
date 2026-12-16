@@ -160,8 +160,8 @@ def test_hint_only_on_the_access_point_network(tmp_path: Path) -> None:
     page = get(client, "/", "10.42.0.20")
     assert "close the sign-in window and open http://10.42.0.1" in page.get_data(as_text=True)
     other = portal_app(make_env(tmp_path / "b")).test_client()
-    login(other, "192.168.1.20")
-    page = get(other, "/", "192.168.1.20")
+    login(other, "192.0.2.20")
+    page = get(other, "/", "192.0.2.20")
     assert "sign-in window" not in page.get_data(as_text=True)
 
 

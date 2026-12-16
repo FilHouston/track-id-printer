@@ -145,15 +145,19 @@ The controller is only used from the loop. It gets a printer that queues the
 image and returns at once, so a slow print never delays the tick; while a
 receipt is still printing, further presses are ignored and the LED ring does
 not breathe. The loop starts the cooldown and counts the receipt against the
-rate limit when the print worker reports the outcome, not at the press: a
-transferred receipt (or one whose link broke mid-print, which may be partly on
-paper and is never repeated by the printer back end) gets the regular cooldown;
-a receipt that never reached the printer only a short guard (2.5 s) against a
-double press, and no quota. The LED follows the
-rule "breathe exactly when a press would print": a printable selection, a
-printer that counts as reachable (a hint only: a press prints anyway), no cooldown, no print
-running and the rate limit not reached; an open access point
-shows the blink instead.
+rate limit when the print worker reports the outcome, not at the press:
+
+- **Transferred:** the regular cooldown (0–120 s, default 10 s) and one receipt
+  against the rate limit.
+- **Connection broke while sending:** treated like transferred, because part of
+  the receipt may be on paper; the printer back end never repeats it.
+- **Never reached the printer:** no quota and only a short guard (2.5 s)
+  against a double press.
+
+The LED follows the rule "breathe exactly when a press would print": a
+printable selection, a printer that counts as reachable (a hint only: a press
+prints anyway), no cooldown, no print running and the rate limit not reached;
+an open access point shows the blink instead.
 
 Gestures: a single press prints the track receipt; a double press prints the
 tracklist (only if enabled, otherwise the recogniser does not wait for a second
@@ -359,9 +363,11 @@ possibly empty.
 3. **Nothing.** Otherwise nothing is printed and the LED ring stays off (with
    a mixer, this includes the case that no deck is on air).
 
-The LED ring breathes exactly when the selection is non-empty, so the light
-always tells the truth about what a press would do. After a print the button
-rests for 10 seconds.
+The LED ring breathes when a press would print: the selection is non-empty
+and the printer counts as reachable, and no cooldown, print or rate limit
+blocks the press (see [Service](#service) for the exact rule). After a
+transferred receipt the button rests for the configurable cooldown (default
+10 seconds).
 
 Optionally, a double press prints a tracklist of the last played tracks; see
 [settings.md](settings.md#tracklist-receipt).
@@ -391,8 +397,15 @@ connection every 20 seconds, never next to a queued or running print. A
 failed probe is repeated after 5 seconds; two failures in a row make the
 printer "not reachable", one success resets it, and only these transitions are
 logged. The LED ring only breathes while the printer counts as reachable, but
-a press prints regardless of that state. Setting up a connection to the reference printer takes 0.2–0.7
-seconds. The socket is replaceable in tests.
+a press prints regardless of that state. Setting up a connection to the
+reference printer takes 0.2–0.7 seconds. The socket is replaceable in tests.
+
+`bluetoothd` forgets which devices are trusted at every reboot (the system
+partition is read-only and its changes live in RAM), so the device trusts the
+saved printer address again after every start, once the Bluetooth controller
+is on, and after every change of the address. A failure is retried after a
+minute, then at longer intervals up to five minutes; printing does not wait
+for it.
 
 A serial port (UART) remains available as an alternative back end for
 printers without Bluetooth; the image is set up for Bluetooth.
