@@ -1182,7 +1182,9 @@ class DeviceService:
     def _press(self, now: float, *, tracklist: bool) -> None:
         assert self._controller and self._limiter and self._print_worker  # noqa: S101
         self._settle_print(now)
-        if self._print_worker.busy:
+        # A receipt whose outcome is not settled yet also counts as busy: the
+        # worker may already report idle while its future is still completing.
+        if self._print_worker.busy or self._queued_print is not None:
             _LOGGER.info("press ignored: the printer is still printing")
             return
         if not self._print_worker.ready:
@@ -1240,6 +1242,7 @@ class DeviceService:
             cooldown=(
                 self._controller.cooldown_running(now)
                 or self._print_worker.busy
+                or self._queued_print is not None
                 or not self._limiter.allow(now)
             ),
             access_point_open=wifi_state is WifiState.ACCESS_POINT,

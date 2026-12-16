@@ -303,3 +303,19 @@ def test_no_receipt_when_the_access_point_does_not_start(
     harness.wait_for_printer()
     assert harness.receipts() == []
     assert harness.service.status().wifi.access_point_ssid is None
+
+
+def test_a_press_while_the_outcome_is_not_settled_is_ignored(
+    build_harness: Callable[..., Harness], tmp_path: Path
+) -> None:
+    # The worker may already report idle while the future of its last receipt is
+    # still completing; a press in that moment must not queue a second receipt.
+    from concurrent.futures import Future
+
+    printer = ScriptedPrinter()
+    harness = start(build_harness, tmp_path, printer)
+    pending: Future[object] = Future()
+    harness.service._queued_print = pending  # type: ignore[assignment]
+    harness.press()
+    harness.advance(0.5)
+    assert printer.printed == 0
