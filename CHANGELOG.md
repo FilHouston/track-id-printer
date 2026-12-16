@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   update bundles.
 - The bug report form and the Device log section of the System page warn that
   logs contain the printer's Bluetooth address, host names and player addresses.
+- Track selection: when a link-capable mixer is present, the fallback (used
+  when no deck is both audible and mid-track) only considers decks that are on
+  air, whatever their position in the track. Before, a faded-out tempo master
+  near its end could win over the on-air deck that had just started. If no deck
+  is on air, nothing is printed and the LED ring stays off. Without a mixer the
+  behaviour is unchanged (ADR 0023).
 
 ### Fixed
 

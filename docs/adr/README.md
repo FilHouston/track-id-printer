@@ -14,7 +14,7 @@
 | [0010](0010-hardware-free-testability.md) | Hardware-free testability and simulation | accepted |
 | [0011](0011-own-protocol-and-database-parsers.md) | Own protocol, NFS and database parsers | accepted |
 | [0012](0012-receipt-as-raster-image.md) | Render the receipt as a raster image | accepted |
-| [0013](0013-track-selection-audible-and-mid-track.md) | Track selection: audible and mid-track | accepted |
+| [0013](0013-track-selection-audible-and-mid-track.md) | Track selection: audible and mid-track | accepted, amended by 0023 |
 | [0014](0014-wifi-client-and-timed-access-point.md) | Wi-Fi client and time-limited access point for configuration | accepted |
 | [0015](0015-update-bundles.md) | Software updates as signed bundles applied atomically | accepted, amended by 0022 |
 | [0016](0016-web-interface-stack.md) | Web interface stack: Flask with server-rendered templates, served by waitress | accepted |
@@ -24,5 +24,6 @@
 | [0020](0020-announce-with-a-virtual-device-number.md) | Announce on Pro DJ Link with a virtual device number | accepted |
 | [0021](0021-charge-the-printer-from-the-power-socket.md) | Charge the printer directly from the power socket | accepted |
 | [0022](0022-system-files-in-update-bundles.md) | System files of the image in update bundles | accepted |
+| [0023](0023-fallback-prefers-on-air-with-mixer.md) | Selection fallback prefers on-air decks when a mixer is present | accepted, amends 0013 |
 
 New ADRs start from [0000-template.md](0000-template.md).

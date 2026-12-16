@@ -14,8 +14,9 @@ track-id-printer simulate examples/scenarios/transition.toml --out out
 | `single-deck.toml` | One deck, mid-track; a second press during the cooldown | prints the track, ignores the press during the cooldown, prints again afterwards |
 | `transition.toml` | Two decks on air, then deck 1 faded out | first press prints both tracks (master first), second press only deck 2 |
 | `mixed-out-master-with-mixer.toml` | Master deck off air, mixer present | prints only the deck that is on air |
+| `fresh-on-air-deck-with-mixer.toml` | Faded-out master at 98 %, deck 2 on air 15 s into its track, mixer present | prints only deck 2 through the fallback, never the off-air master |
 | `mixed-out-master-without-mixer.toml` | Master deck near the end, no mixer | prints only the deck that is mid-track |
-| `track-just-started.toml` | Track started 3 s ago | prints it through the fallback (playing tempo master) |
+| `track-just-started.toml` | Track started 3 s ago | prints it through the fallback (playing tempo master; no mixer) |
 | `no-metadata.toml` | Tracks missing from every database | prints nothing |
 | `tracklist.toml` | Three tracks played in sequence, no mixer, then a double press | prints the tracklist receipt with all three tracks, newest first |
 

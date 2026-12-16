@@ -1,6 +1,7 @@
 # 0013: Track selection: audible and mid-track
 
-- Status: accepted
+- Status: accepted, amended by [0023](0023-fallback-prefers-on-air-with-mixer.md)
+  (fallback with a mixer)
 - Date: 2026-12-04
 - Supersedes: [0007](0007-track-selection-rule.md)
 
@@ -36,7 +37,9 @@ Experience with a comparable installation showed two problems:
 Qualifying decks are ordered tempo master first, then on air, then by device
 number. The same track on two decks is printed once.
 
-**Fallback.** If the strict pass yields nothing, the result is the first
+**Fallback.** (Amended by [ADR 0023](0023-fallback-prefers-on-air-with-mixer.md):
+with a link-capable mixer only a playing on-air deck is eligible.) If the
+strict pass yields nothing, the result is the first
 non-empty one of: the playing tempo master, a playing on-air deck, any playing
 deck — each restricted to decks with resolved metadata. A track that would
 print without title and artist is never selected.
@@ -61,7 +64,8 @@ The rule is a pure function with table-driven tests; `max_tracks`,
 - During a transition the receipt shows up to two tracks, master first.
 - The fallback can still pick the playing master even if it is not on air
   (for example in the first 10 % of the only audible track). This keeps the
-  button responsive; the strict pass covers the common cases.
+  button responsive; the strict pass covers the common cases. (With a mixer
+  this no longer applies, see ADR 0023.)
 - The selection needs the track duration from `export.pdb` and a position
   estimate per deck, so `prodj` must track playing time per deck and track.
 

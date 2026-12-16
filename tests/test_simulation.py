@@ -39,6 +39,7 @@ EXPECTED: dict[str, list[tuple[str, ...]]] = {
     "mixed-out-master-with-mixer.toml": [(SECOND,)],
     "mixed-out-master-without-mixer.toml": [(SECOND,)],
     "track-just-started.toml": [(GLASS,)],
+    "fresh-on-air-deck-with-mixer.toml": [(SECOND,)],
     "no-metadata.toml": [()],
     "tracklist.toml": [],
 }
@@ -126,6 +127,8 @@ def test_single_deck_cooldown_and_reasons(tmp_path: Path) -> None:
         ("mixed-out-master-with-mixer.toml", 0, 1, Reason.NOT_ON_AIR),
         ("mixed-out-master-without-mixer.toml", 0, 1, Reason.AFTER_WINDOW),
         ("track-just-started.toml", 0, 1, Reason.SELECTED_FALLBACK),
+        ("fresh-on-air-deck-with-mixer.toml", 0, 1, Reason.NOT_ON_AIR),
+        ("fresh-on-air-deck-with-mixer.toml", 0, 2, Reason.SELECTED_FALLBACK),
         ("no-metadata.toml", 0, 1, Reason.METADATA_MISSING),
         ("no-metadata.toml", 0, 2, Reason.METADATA_MISSING),
     ],
@@ -169,9 +172,10 @@ def test_decks_not_on_air_are_ignored_with_mixer(tmp_path: Path) -> None:
     data = scenario_data()
     data["mixer"] = {"present": True}
     result = Simulator(parse_scenario(data), tmp_path, log=lambda _l: None, start=START).run()
-    # No on_air event: with a mixer the deck is not audible, the fallback prints it.
+    # No on_air event: with a mixer the deck is not audible, so nothing is printed.
     record = result.presses[0]
-    assert record.result.selection.reasons[1] is Reason.SELECTED_FALLBACK
+    assert record.result.selection.reasons[1] is Reason.NOT_ON_AIR
+    assert record.printed_titles == ()
 
 
 def test_track_that_ends_stops_the_deck(tmp_path: Path) -> None:

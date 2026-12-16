@@ -326,10 +326,16 @@ possibly empty.
      not what someone presses the button for.
    Qualifying decks are ordered tempo master first, then on air, then by device
    number; the same track on two decks appears once.
-2. **Fallback.** If nothing qualifies: the playing tempo master, otherwise a
-   playing on-air deck, otherwise any playing deck — only decks whose title and
-   artist are known.
-3. **Nothing.** Otherwise nothing is printed and the LED ring stays off.
+2. **Fallback.** If nothing qualifies, only decks whose title and artist are
+   known are considered
+   ([ADR 0023](adr/0023-fallback-prefers-on-air-with-mixer.md)):
+   - *With a link-capable mixer:* a playing on-air deck, whatever its position
+     in the track (tempo master first, then device number). A deck that is not
+     on air is never chosen.
+   - *Without a mixer:* the playing tempo master, otherwise a playing on-air
+     deck, otherwise any playing deck.
+3. **Nothing.** Otherwise nothing is printed and the LED ring stays off (with
+   a mixer, this includes the case that no deck is on air).
 
 The LED ring breathes exactly when the selection is non-empty, so the light
 always tells the truth about what a press would do. After a print the button
