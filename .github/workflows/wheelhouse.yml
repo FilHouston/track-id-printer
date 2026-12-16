@@ -44,8 +44,8 @@ jobs:
       fail-fast: false
       matrix:
         # native: pip on the runner's Python 3.11 (the path for an ARM host).
-        # container: python:3.11-slim-bookworm in Docker (the path for any
-        # other host; on this runner without emulation).
+        # container: python:3.11-slim-bookworm (ECR Public mirror) in Docker
+        # (the path for any other host; on this runner without emulation).
         mode: [native, container]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
