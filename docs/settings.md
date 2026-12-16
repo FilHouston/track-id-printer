@@ -68,7 +68,7 @@ active profile cannot be deleted.
 | Serial speed | 9600, 19200, 38400, 115200 baud (serial port only) | 9600 |
 | Paper feed at end | 0–10 lines | 4 |
 | Cutter | Present or not | not present |
-| Paper-out indication | On the LED ring, if the printer reports it | on |
+| Paper-out indication | On the LED ring, if the printer reports it. The supported printers report no paper status, so this has no effect yet | on |
 
 The printer page can search for Bluetooth devices nearby (about ten seconds)
 and use one of them: that saves its address, selects Bluetooth and trusts the

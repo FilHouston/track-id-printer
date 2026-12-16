@@ -70,8 +70,8 @@ Szenarien und ein interaktiver Modus:
 
 ## Status
 
-**Erstes Release (0.1.10), frühes Stadium.** Das erste Release ist noch nicht
-veröffentlicht; bis dahin gibt es kein Image zum Herunterladen.
+**Erstes Release (0.1.11), frühes Stadium.** Image und Update-Bundle liegen
+auf der [Release-Seite](https://github.com/FilHouston/track-id-printer/releases).
 
 Auf einem Gerät verifiziert:
 
@@ -165,8 +165,7 @@ Teilen bis zum ersten Bon.
 1. Hardware bauen, siehe [Bauanleitung](docs/build-guide.de.md).
 2. `track-id-printer-<version>.img.xz` und die zugehörige `.sha256`-Datei vom
    [aktuellen Release](https://github.com/FilHouston/track-id-printer/releases/latest)
-   herunterladen (bis zum ersten veröffentlichten Release stattdessen
-   [die Simulation ausprobieren](#ohne-hardware-ausprobieren)). Die Prüfsumme
+   herunterladen. Die Prüfsumme
    prüfen (`sha256sum -c`), das Image entpacken (`unxz`) und mit Raspberry Pi
    Imager („Eigenes Image“) oder `dd` auf die microSD-Karte schreiben. Die
    OS-Anpassung des Imagers nicht benutzen. Details:
