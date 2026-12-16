@@ -5,7 +5,7 @@
 | Milestone | Software | On hardware |
 | --- | --- | --- |
 | M1 Simulation | done | — |
-| M2 Printing on real hardware | done (ESC/POS over Bluetooth, button, LED, RTC) | verified on a device: Bluetooth printing, button, LED ring (breathing and access-point blink; paper-out pattern open), RTC |
+| M2 Printing on real hardware | done (ESC/POS over Bluetooth, button, LED, RTC) | verified on a device: Bluetooth printing, button, LED ring (breathing and access-point blink; paper-out pattern not available: the printer reports no paper status), RTC |
 | M3 Operation with CDJ-900NXS | software done (listener, announcer, service, test protocol); exit criterion open (two-hour test set not run) | device test partly done: verified on a device (test builds, 2026-12-15, network without DHCP server): Ethernet with the link-local fallback, announcing as virtual device 7, player status, `export.pdb` over NFS, receipt on a button press; open: a network with a DHCP server |
 | M4 Setup interface | done (Wi-Fi, web interface, designer, status page) | verified on a device except Wi-Fi client mode and the Bluetooth printer search (open) |
 | M5 Robust image | software done (image configuration, signed updates, boot guard); exit criterion open (100 random power cuts not run) | device test partly done (boot, read-only root, data partition, power cuts, polkit, update from the web interface incl. system files and trial boot confirmation, fixed address on Ethernet); open: boot guard rollback, firewall on Ethernet in operation, log of the previous start, the `/data` fix of the boot guard |
@@ -63,8 +63,9 @@ Milestone: [M2](https://github.com/FilHouston/track-id-printer/milestone/2) · f
 
 **Exit:** a receipt from the simulation scenario prints on the 58 mm printer
 from the Pi, triggered by the real button. Met on a device. The LED ring runs on
-the test device (paper-out pattern open); the enclosure is not verified on a
-reference build and is not open work.
+the test device (paper-out pattern not available: the printer reports no paper
+status); the enclosure is not verified on a reference build and is not open
+work.
 
 ## M3 – Operation with CDJ-900NXS
 
