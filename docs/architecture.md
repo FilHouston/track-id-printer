@@ -212,13 +212,15 @@ operation.
 interface on top of the service: `status()` (`status.to_dict` of the status: decks
 with the reason of the selection rule, players and mixer from their keep-alive
 packets, media read state, printer and the last ten prints, Wi-Fi and where the
-web interface is served, version, uptime), `test_print()` (a sample receipt
+web interface is served, version, device uptime from `/proc/uptime`, or the service uptime where that is unreadable), `test_print()` (a sample receipt
 with the active profile, through the print worker), `note_activity()` (keeps the
 access point open), `set_clock()`, `settings_changed()`, `restart()` and
-`factory_reset()`; all are safe to call from another thread. `restart()` ends
-the main loop a second after the call, so that the web response goes out, and
-the process exits with code 75, on which systemd restarts the service
-(`RestartForceExitStatus=75`). `factory_reset()` deletes the settings file and
+`factory_reset()`; all are safe to call from another thread. `restart()` reboots
+the whole device: it schedules the privileged `reboot` action (the same path the
+update uses) a couple of seconds after the call, so that the web response goes
+out, and a reboot is what saves the log of the previous start. `factory_reset()`
+ends the main loop a second after the call and the process exits with code 75,
+on which systemd restarts the service (`RestartForceExitStatus=75`); it deletes the settings file and
 all assets inside one writable window of the data partition and then restarts;
 the service starts as new and generates the first-start values again.
 

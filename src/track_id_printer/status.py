@@ -144,6 +144,7 @@ class ServiceStatus:
 
     version: str
     uptime_s: float
+    """Seconds since the device booted (since the service started where that is unknown)."""
     decks: tuple[DeckStatus, ...]
     mixer_present: bool
     printable: bool

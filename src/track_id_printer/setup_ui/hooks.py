@@ -49,7 +49,7 @@ class SetupHooks(Protocol):
         ...
 
     def restart(self) -> None:
-        """Restart the device; must return quickly (schedule the restart)."""
+        """Reboot the device; must return quickly (schedule the reboot)."""
         ...
 
     def factory_reset(self) -> None:
@@ -215,7 +215,7 @@ class FakeHooks:
         self._record("test_print")
 
     def restart(self) -> None:
-        """Record a restart."""
+        """Record a reboot of the device (named ``restart`` in the protocol)."""
         self._record("restart")
 
     def factory_reset(self) -> None:

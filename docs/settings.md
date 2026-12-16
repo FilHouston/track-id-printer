@@ -140,9 +140,10 @@ Tools:
   current start or for the previous start. The previous start is the tail the
   device saved at its last clean shutdown or reboot; after a power cut there is
   none, and an older file is marked with its save time.
-- Restart (the service process, a few seconds), factory reset (needs typing
-  RESET and the admin password; deletes all settings and assets, then
-  restarts).
+- Restart device (reboots the whole device; it is unreachable for about a
+  minute, then log in again; the log of this start is saved for the previous-start
+  download), factory reset (needs typing RESET and the admin password; deletes
+  all settings and assets, then restarts the service).
 
 ## Status page
 
@@ -155,7 +156,7 @@ Read-only information for troubleshooting on site:
 - What a button press would print right now, and why (selection result).
 - Printer: connection (address and channel, or port), whether the printer was
   reachable at the last check and when, last receipts with time.
-- Software version, uptime, network state, whether the service reports itself
+- Software version, device uptime (since the last boot), network state, whether the service reports itself
   healthy.
 
 The page refreshes itself every two seconds from `/status.json` (login

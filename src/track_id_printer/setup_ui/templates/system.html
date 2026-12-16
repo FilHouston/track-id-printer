@@ -78,9 +78,10 @@
 {% endif %}
 
 <h2>Restart</h2>
-<form method="post" action="{{ url_for('pages.system_restart') }}" data-confirm="Restart the device now?">
+<p>Reboots the whole device. It is unreachable for about a minute.</p>
+<form method="post" action="{{ url_for('pages.system_restart') }}" data-confirm="Restart the device now? It is unreachable for about a minute.">
   {{ csrf() }}
-  <button type="submit" class="secondary">Restart</button>
+  <button type="submit" class="secondary">Restart device</button>
 </form>
 
 <h2>Factory reset</h2>

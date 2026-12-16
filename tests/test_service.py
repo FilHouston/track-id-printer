@@ -233,6 +233,8 @@ def build_harness(
         closer = CloseCounter()
         # Never run bluetoothctl on the test machine.
         kwargs.setdefault("bluetooth_setup", FakeBluetoothSetup())
+        # Keine Abhängigkeit von der Laufzeit des Testrechners.
+        kwargs.setdefault("device_uptime", lambda: None)
         harness_options = options or ServiceOptions(
             settings_path=store.path, printer=PrinterKind.PNG, png_dir=png_dir
         )

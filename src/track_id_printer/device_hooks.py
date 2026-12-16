@@ -45,8 +45,12 @@ class DeviceHooks:
             raise HookError(str(error)) from error
 
     def restart(self) -> None:
-        """Restart the service process shortly after this returns (see ``EXIT_RESTART``)."""
-        self._service.request_restart()
+        """Reboot the whole device shortly after this returns, so the web response goes out."""
+        try:
+            self._service.schedule_reboot()
+        except RuntimeError as error:
+            # Der Timer-Thread liess sich nicht starten.
+            raise HookError(str(error)) from error
 
     def factory_reset(self) -> None:
         """Delete the settings and all assets, then restart."""

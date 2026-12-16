@@ -586,6 +586,15 @@ def _close_fetcher(fetcher: MetadataFetcher) -> None:
 # --- The service -------------------------------------------------------------------------
 
 
+def read_device_uptime(path: Path = Path("/proc/uptime")) -> float | None:
+    """Return the seconds since the device booted, or ``None`` where ``path`` is unreadable."""
+    try:
+        seconds = float(path.read_text(encoding="ascii").split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None
+
+
 def _noop() -> None:
     return None
 
@@ -642,10 +651,12 @@ class DeviceService:
         announcer_factory: AnnouncerFactory = _create_announcer,
         bluetooth_setup: BluetoothSetup | None = None,
         host_check_factory: HostCheckFactory = PlayerHostCheck,
+        device_uptime: Callable[[], float | None] = read_device_uptime,
     ) -> None:
         """Create the service; nothing is opened until :meth:`start` (or :meth:`run`)."""
         self._options = options
         self._clock = clock
+        self._device_uptime = device_uptime
         self._wall_clock_override = wall_clock
         self._hardware_factory = hardware_factory or (
             create_fake_hardware if options.fake_hardware else create_gpio_hardware
@@ -1366,7 +1377,7 @@ class DeviceService:
         return UpdateSupport(
             apply=self._apply_update,
             dj_link_seen_within=self.dj_link_seen_within,
-            request_reboot=self._schedule_reboot,
+            request_reboot=self.schedule_reboot,
         )
 
     def _apply_update(self, bundle: Path) -> ApplyResult:
@@ -1380,17 +1391,22 @@ class DeviceService:
                 root=options.update_root,
             )
 
-    def _schedule_reboot(self) -> None:
-        """Reboot shortly from now through the privileged action."""
+    def schedule_reboot(self) -> None:
+        """Reboot the device shortly from now through the privileged action.
+
+        The delay lets the web response that triggered the reboot go out. A
+        failing reboot is logged; the service keeps running.
+        """
         timer = threading.Timer(REBOOT_DELAY_S, self._reboot_now)
         timer.daemon = True
         timer.start()
+        _LOGGER.info("reboot requested")
 
     def _reboot_now(self) -> None:
         try:
             self.privileged.reboot()
         except Exception:
-            _LOGGER.exception("rebooting after the update failed")
+            _LOGGER.exception("rebooting the device failed")
 
     def _tick_web(self) -> None:
         """Tell the web host where it should be served, from the Wi-Fi state.
@@ -1520,6 +1536,7 @@ class DeviceService:
         assert self._source and self._controller and self._print_worker  # noqa: S101
         assert self._fetch and self._limiter  # noqa: S101
         now = self._clock()
+        device_uptime = self._device_uptime()
         snapshot = self._source.snapshot(now)
         selection = select_tracks(
             to_selection_inputs(snapshot),
@@ -1542,7 +1559,7 @@ class DeviceService:
         )
         return ServiceStatus(
             version=__version__,
-            uptime_s=now - self._started_at,
+            uptime_s=device_uptime if device_uptime is not None else now - self._started_at,
             decks=decks,
             mixer_present=snapshot.mixer_present,
             printable=bool(selection.tracks),
