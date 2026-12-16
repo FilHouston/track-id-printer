@@ -7,18 +7,57 @@
 
 **English** | [Deutsch](README.de.md)
 
-A small standalone box that plugs into the network switch of a Pro DJ Link
-setup and, at the push of a button, prints a receipt with the track that is
-playing right now: title, artist, date and time, and optionally album, BPM,
-a logo and a QR code.
+**"What's this track?" Press once and take the answer home.**
 
-It needs no laptop, no cloud service and no other infrastructure: one network
-cable to the DJ switch, one USB-C power supply.
+Plug a Raspberry Pi into a Pro DJ Link setup and print the artist and title of
+the playing track on a 58 mm receipt. Enable double press for a short
+tracklist (a setting, off by default). No laptop or cloud required: one network cable to the DJ switch, one
+USB-C power supply. The receipt can also show date and time, album, BPM, a logo
+and a QR code.
+
+<p align="center">
+  <img src="docs/images/sample-receipt.png" alt="Sample receipt: logo, header, two tracks with title and artist, the tempo master marked, date and time, QR code, footer" width="288">
+  <br>
+  <em>Sample receipt rendered by the software (invented content, 58 mm paper).</em>
+</p>
+
+Start here:
+
+- [Try it without hardware](#try-it-without-hardware): replay a scenario on
+  your computer and get the receipts as PNG files.
+- [Build it](docs/build-guide.md): from the parts to the first receipt.
+- [Compatibility](#supported-setups): what has been tested and what has not.
+
+| At a glance | |
+| --- | --- |
+| Cost | about 160 EUR for the reference build ([bill of materials](hardware/)) |
+| Computer | Raspberry Pi 4 Model B |
+| Printer | 58 mm Bluetooth ESC/POS printer, reference model Netum NT-1809DD |
+| Tested with | CDJ-900NXS on a network without a DHCP server ([status](#status)) |
+
+## Try it without hardware
+
+The software runs without DJ equipment, a Raspberry Pi or a printer. You need
+a checkout of this repository and Python 3.11 or newer in an activated virtual
+environment:
+
+```sh
+python -m pip install -e .
+python -m track_id_printer simulate examples/scenarios/transition.toml --out out
+python -m track_id_printer simulate examples/scenarios/tracklist.toml --out out
+```
+
+The first scenario (two decks on air, then one faded out) writes two receipts
+as PNG files into `out/`. The second (three tracks played in sequence, then a
+double press) writes one tracklist receipt with all three tracks. File names
+look like `receipt-20261216-171544-0001.png`. More scenarios and an
+interactive mode: [examples/scenarios](examples/scenarios/README.md).
 
 ## Status
 
 **First release (0.1.10), early stage.** Read the lists below and the
-[limitations](#limitations) before you build or use it.
+[limitations](#limitations) before you build or use it. The first release is
+not published yet; until it is, there is no image to download.
 
 Verified on a device (test builds of this release's code):
 
@@ -56,12 +95,6 @@ publicly available protocol documentation (for example the
 Symmetry) and own observation. The repository contains no firmware, software
 or data from the manufacturers; all test fixtures are generated synthetically
 (see [docs/licenses.md](docs/licenses.md)).
-
-<p align="center">
-  <img src="docs/images/sample-receipt.png" alt="Sample receipt: logo, header, two tracks with title and artist, the tempo master marked, date and time, QR code, footer" width="288">
-  <br>
-  <em>Sample receipt rendered by the software (invented content, 58 mm paper).</em>
-</p>
 
 ## How it works
 
@@ -128,12 +161,16 @@ the [build guide](docs/build-guide.md#2-parts-and-tools).
 1. Build the hardware, see the [build guide](docs/build-guide.md).
 2. Download `track-id-printer-<version>.img.xz` and its `.sha256` file from the
    [latest release](https://github.com/FilHouston/track-id-printer/releases/latest),
-   verify the checksum (`sha256sum -c`), unpack the image (`unxz`) and flash it
-   to the microSD card with Raspberry Pi Imager ("Use custom") or `dd`. Do
-   not use the Imager's OS customisation. Details:
+   once one is published (until the first release is published there is no
+   image to download; [try the simulation](#try-it-without-hardware) in the
+   meantime). Verify the checksum (`sha256sum -c`), unpack the image (`unxz`)
+   and flash it to the microSD card with Raspberry Pi Imager ("Use custom") or
+   `dd`. Do not use the Imager's OS customisation. Details:
    [build guide, section 9](docs/build-guide.md#9-flash-the-microsd-card).
-3. Optional: enter the printer's Bluetooth address in `track-id-printer.txt` on
-   the card's boot partition (same section).
+3. Before the first start, enter the printer's Bluetooth address in
+   `track-id-printer.txt` on the card's boot partition and remove the leading
+   `#` (same section). Without this address the printer cannot print the
+   access data for the setup Wi-Fi.
 4. Power on. Hold the button for 5 seconds to print the access data, then set
    up the device in the browser:
    [first start and setup](docs/build-guide.md#10-first-start-and-setup).

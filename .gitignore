@@ -37,6 +37,23 @@ samples/
 out/
 *.receipt.png
 
+# Local output of the device software and of tests on real hardware
+# (default receipt folder, PNG receipt files, captures, keys, downloads from
+# the web interface). None of this may be committed or attached to issues.
+/receipts/
+receipt-????????-??????-????.png
+*.pcap
+*.pcapng
+*.key
+.env
+.env.*
+!.env.example
+/settings.json
+track-id-printer-settings.json
+track-id-printer-log*.txt
+*.tipbundle
+*.tipbundle.unsigned
+
 # Editors / OS
 .idea/
 .vscode/

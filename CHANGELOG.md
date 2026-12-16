@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- README (English and German): the benefit comes first (what the device does,
+  sample receipt, three direct entry points, key facts) and a new section
+  "Try it without hardware" describes the simulation. The Bluetooth printer
+  address is no longer called optional (without it the setup Wi-Fi access data
+  cannot be printed), and the install steps say that there is no image to
+  download until the first release is published.
+- `.gitignore` also covers the default receipt folder, PNG receipt files,
+  network captures, keys, `.env` files, settings exports, log downloads and
+  update bundles.
+- The bug report form and the Device log section of the System page warn that
+  logs contain the printer's Bluetooth address, host names and player addresses.
+
+### Added
+
+- The `detect-private-key` hook in pre-commit and in the lint job of CI.
+
 ## [0.1.10] - 2026-12-15
 
 First release. Versions 0.1.0 to 0.1.9 were withdrawn before publication
