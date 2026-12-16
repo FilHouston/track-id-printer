@@ -286,7 +286,7 @@ log). An `OnFailure=` save was left out on purpose: the service restarts
 endlessly (`Restart=on-failure`, no start limit), so it would write to the SD
 card on every failure.
 
-Three things need more than that, and all three go through **polkit**, not
+Two things need more than that, and both go through **polkit**, not
 sudo:
 
 | Need | Mechanism |
@@ -616,7 +616,7 @@ unmanaged link without a DHCP server:
 - The boot file `track-id-printer.txt` with CRLF line ends and a UTF-8 byte
   order mark.
 - The LED ring: breathing and the blink pattern of the open access point (the
-  paper-out pattern is **not** part of this).
+  paper-out pattern is unused, see below).
 - The button gestures; the long press was triggered by bridging the button
   pins.
 
@@ -640,7 +640,6 @@ these behaviours has been observed on a device yet.
   the printer shows up in a search while it is idle (the renewal of the trust
   after a reboot needs that), and how a search affects a print running at the
   same time.
-- The paper-out pattern of the LED ring.
 - The boot guard's rollback after a failed trial boot and its timing: the
   120 s deadline against the real boot time, the reboot after a rollback,
   `mount` and `systemctl reboot` from the unit; and that after a rollback the
@@ -652,10 +651,14 @@ these behaviours has been observed on a device yet.
 - The stability of the printer connection while the setup access point is
   open: drop-outs were seen with the access point open for hours.
 
-## Open points
+## Not available: paper-out indication
 
-- Everything listed under "To be tested" is open: the software for it exists
-  and passes the checks above, but it has not been observed on a device yet.
+The reference printer, like the Bluetooth and serial back ends, reports no
+paper status, so the device cannot show a paper-out state: the service always
+passes `paper_out=False` to the LED logic. The paper-out pattern in
+`src/track_id_printer/hardware/led.py` therefore stays unused.
+
+## Target operating system
 
 The image deliberately targets Raspberry Pi OS Bookworm (pi-gen branch
 `bookworm-arm64`). Trixie is not supported until the Bookworm image has passed

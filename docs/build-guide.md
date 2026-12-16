@@ -20,7 +20,7 @@ tools, wiring, image build, flashing, first setup and use at the DJ booth.
 > network without a DHCP server with a real CDJ-900NXS (Ethernet with the
 > fixed link-local fallback, Pro DJ Link, `export.pdb` over NFS, a receipt on
 > a button press, an update from the web interface). Steps marked
-> **UNTESTED** are still to be checked with the 0.1.10 image (see the
+> **UNTESTED** are still to be checked with the 0.1.11 image (see the
 > [test list](../image/README.md#to-be-tested)) and are
 > expected to need corrections. Steps marked **not verified on a reference
 > build** are designed but not built or tested: the enclosure and the wiring
@@ -126,7 +126,7 @@ protection, so the socket must deliver clean 5 V with the right polarity.
 1. Measure the resistance from each CC pin (if accessible) to GND: about
    5.1 kΩ. Without these resistors a USB-C power supply switches no voltage
    on.
-2. Plug the socket into the USB-C power supply and measure between the red
+2. Connect the socket to the USB-C power supply with a USB-C cable and measure between the red
    (VBUS) and black (GND) lead: about 5 V. Mark the leads if their colours are
    unclear.
 
@@ -151,7 +151,6 @@ internet on the DJ network.
 3. Note how long the printer stays on without use and whether it switches off
    while it is connected to USB power. If your model has an auto-off setting,
    switch it off or set the longest time.
-
 4. Note the printer's **Bluetooth address** (six pairs of characters such as
    `AA:BB:CC:DD:EE:FF`). Most models print it on the self-test page;
    otherwise any phone shows it when it searches for Bluetooth devices. The
@@ -203,9 +202,10 @@ flowchart LR
       the Pi's supply wires; insulate the joints with heat-shrink tubing.
    4. Shorten white and green and insulate each one separately. They are not
       connected.
-3. **Do not connect the Pi yet.** Its supply (pin 2 = 5 V, pin 6 = GND) comes
-   last, after the check in section 6. Use wires of at least 0.5 mm²
-   (AWG 20) from the socket to the Pi.
+3. **Pi supply:** connect the supply wires from the socket to pin 2 (5 V) and
+   pin 6 (GND) of the Pi, using wires of at least 0.5 mm² (AWG 20). Do
+   **not** insert the microSD card yet and do not power the socket until the
+   check in section 6 is done.
 
 Never power the Pi through its own USB-C port while it is wired to the
 USB-C panel socket.
@@ -283,7 +283,8 @@ fine at 3.3 V.
 
 ## 6. Check before the first power-up
 
-Unplug the power supply and go through this list with the multimeter:
+The microSD card stays out of the Pi for this check. Unplug the power supply
+and go through this list with the multimeter:
 
 - [ ] No continuity between 5 V (pin 2) and GND.
 - [ ] 5 V from the socket on pin 2, GND on pin 6 – not swapped.
@@ -293,9 +294,10 @@ Unplug the power supply and go through this list with the multimeter:
       white and green insulated; no continuity between red and black.
 - [ ] The printer's cable is not plugged into a USB port of the Pi.
 
-Then plug in the power supply **without** the microSD card and without the
-printer connected, and measure about 5 V between pin 2 and pin 6. Without a card the Pi does not boot; this step
-only checks the voltage. Unplug again.
+Then plug in the power supply (the Pi still **without** microSD card, the
+printer not connected) and measure about 5 V between pin 2 and pin 6. Without a
+card the Pi does not boot; this step only checks the voltage. Unplug again. Only
+then insert the flashed card ([9](#9-flash-the-microsd-card)).
 
 ## 7. Enclosure
 
@@ -329,13 +331,14 @@ the whole base.
 has a ready image `track-id-printer-<version>.img.xz` with the application
 already installed. Download it, check it against the `.sha256` file, unpack it
 (`unxz`) and continue with [9](#9-flash-the-microsd-card). The released image
-trusts the project's release key, so it accepts the signed update bundles of
-later releases (see [12](#12-updates-and-backups)). Build the image yourself (8.1–8.5)
-if you want to change it or sign updates with your own key.
+contains the project's release key, so it accepts the signed update bundles of
+the project's later releases (see [12](#12-updates-and-backups)). Build the
+image yourself (8.1–8.5) if you want to change it; add your own key (8.2) if
+you want to install bundles that you sign yourself.
 
 The process is described in detail in [image/README.md](../image/README.md).
 The image is built automatically for every release. Test builds
-of this code have run on a device; what is still to be checked with the 0.1.10
+of this code have run on a device; what is still to be checked with the 0.1.11
 image is listed in
 [image/README.md](../image/README.md#to-be-tested).
 
@@ -352,9 +355,11 @@ cd track-id-printer
 
 ### 8.2 Optional: create an update key
 
-Without a key, the device accepts no software updates; you would have to
-reflash the card for every new version. With a key you can install signed
-updates from the web interface later ([ADR 0015](adr/0015-update-bundles.md)).
+Every image contains the project's release key. Without a key of your own, the
+device accepts the signed update bundles of the project, but none built from
+your own, modified code. With your own key you can also install bundles that you
+sign yourself from the web interface
+([ADR 0015](adr/0015-update-bundles.md)).
 
 ```sh
 mkdir -p ~/tip-keys/public
@@ -365,7 +370,7 @@ openssl pkey -in ~/tip-keys/tip-1.key -pubout -out ~/tip-keys/public/tip-1.pem
 - The file name of the public key without `.pem` (here `tip-1`) is the key id
   that you give when building a bundle.
 - Keep the private key (`tip-1.key`) offline and make a backup. If it is lost,
-  existing devices only accept updates again after reflashing.
+  existing devices only accept bundles signed with a new key after reflashing.
 
 ### 8.3 Build the operating system image
 
@@ -373,7 +378,8 @@ openssl pkey -in ~/tip-keys/tip-1.key -pubout -out ~/tip-keys/public/tip-1.pem
 TIP_UPDATE_KEYS=~/tip-keys/public image/build.sh
 ```
 
-Leave out `TIP_UPDATE_KEYS=…` if you skipped 8.2. The script clones pi-gen
+Leave out `TIP_UPDATE_KEYS=…` if you skipped 8.2 (the project's release key is
+included either way). The script clones pi-gen
 (branch `bookworm-arm64`) into `build/pi-gen`, adds the project's stage and
 runs the Docker build. That takes a while (often an hour or more). The result
 is a compressed image in `build/pi-gen/deploy/`. Unpack it:
@@ -454,7 +460,7 @@ nothing to start.
 1. Optionally connect the network socket to a switch.
 2. Plug in the USB-C power supply. The first boot can take a minute or two.
 3. The device finds no known Wi-Fi network and therefore opens its own access
-   point for 15 minutes. The LED ring flashes briefly every two seconds while
+   point for 15 minutes (default, adjustable). The LED ring flashes briefly every two seconds while
    the access point is open.
 
 ### 10.2 Get the access data
@@ -498,8 +504,8 @@ comes out, see [troubleshooting](#13-troubleshooting).
 
 | Page | What to do |
 | --- | --- |
-| Printer | Paper width 58 mm. Print the **test pattern**; if the print is too faint or too dark, set heating time and heating dots, save, test again. |
-| Receipt | Design the receipt: logo (PNG or JPEG), header and footer, track fields, optional QR code. The live preview shows the result before saving. Then **test print**. |
+| Printer | Paper width 58 mm. Press **Test print**; if the print is too faint or too dark, set heating time and heating dots (both together, or leave both empty), save, test again. |
+| Receipt | Design the receipt: logo (PNG or JPEG), header and footer, track fields, optional QR code. The live preview shows the result before saving. Then **Test print**. |
 | Network | Add your home Wi-Fi as a known network, so you can configure the device later without the access point. Change the access point password if you like. |
 | System | Set the clock from the browser if the device has no internet access; after that the RTC keeps the time. Export the settings as a backup. |
 
@@ -528,12 +534,11 @@ not supported.
 | Indication / gesture | Meaning |
 | --- | --- |
 | LED ring breathes | A press would print now. |
-| LED ring dark | Nothing is printable (no player, no track playing, or the device is not sure). A press prints nothing. |
+| LED ring dark | Nothing is printable (no player, no track playing, or the device is not sure), or the lock after a print is running (cooldown, rate limit). A press prints nothing. |
 | Short flash every 2 s | The setup access point is open. |
-| Fast blinking | The printer reports paper out (if supported by the printer). |
 | Short press | Prints the current track (with two audible tracks: both, the tempo master marked). |
 | Double press | Prints the last played tracks, if "Tracklist receipt" is on. |
-| Hold 5 s | Opens the access point for 15 minutes and prints the access data once the access point is up. |
+| Hold 5 s | Opens the access point for 15 minutes (default, adjustable) and prints the access data once the access point is up. |
 
 After a receipt was sent to the printer, the button is blocked for the cooldown
 (10 s by default), and at most 4 receipts per minute are printed (adjustable).
@@ -557,24 +562,24 @@ Details: [README – Safety design](../README.md#safety-design).
 
 - **Settings backup:** System page → export. The file contains everything
   except passwords. It can be imported on another device to clone a setup.
-- **Software update:** download `track-id-printer-<version>.tipbundle` from
-  the [release](https://github.com/FilHouston/track-id-printer/releases) and
-  upload it on the System page (the device has no internet access and never
-  updates itself). Before the first-time setup the same upload is offered on
-  the setup page, so a new device can be brought to the latest version first. With a self-built image and your own key, build a bundle
-  instead (`track-id-printer-bundle build`, then `sign` with your private
-  key).
-  The update is refused while players were seen on the DJ network within the
-  last 60 seconds. After the upload the device restarts and tests the new
-  version; if it does not come up healthy, it returns to the previous one
-  automatically ([ADR 0015](adr/0015-update-bundles.md)).
-  The bundle also carries the device's own system files (service units, the
-  polkit rule, network and firewall configuration, the privileged actions);
-  the device installs them at every start from the version that is running,
-  so returning to the previous version restores its files as well
-  ([ADR 0022](adr/0022-system-files-in-update-bundles.md)). A device with
-  a pre-release build before 0.1.9 has to be flashed once with a newer image before it
-  accepts such bundles.
+- **Software update:** the device has no internet access and never updates
+  itself. Download `track-id-printer-<version>.tipbundle` from the
+  [release](https://github.com/FilHouston/track-id-printer/releases) first.
+  - *Update through the System page:* upload the bundle on the System page.
+    The update is refused while a Pro DJ Link device was seen on the DJ
+    network within the last 60 seconds. After the upload the device restarts
+    and tests the new version; if it does not come up healthy, it returns to
+    the previous one automatically
+    ([ADR 0015](adr/0015-update-bundles.md)).
+  - *Upload before the first-time setup:* the setup page offers the same
+    upload, so a new device can be brought to the latest version first.
+  - *Your own bundles:* with a self-built image and your own key (8.2), build a
+    bundle (`track-id-printer-bundle build`, then `sign` with your private
+    key).
+  - The bundle also carries the device's own system files; the device installs
+    them at every start from the running version, so returning to the previous
+    version restores its files as well
+    ([ADR 0022](adr/0022-system-files-in-update-bundles.md)).
 - **Operating system:** is updated by flashing a new image. Export the
   settings first and import them afterwards.
 
@@ -587,15 +592,23 @@ Details: [README – Safety design](../README.md#safety-design).
 | Printer does not charge | Red and black of the printer cable not on 5 V / GND of the socket, or swapped; printer switched off (some models only charge when on). |
 | Long press prints nothing | Printer switched off or battery empty, wrong Bluetooth address, no paper. The status page shows whether the printer was reachable at the last check. |
 | LED never breathes, status page says "printer not reachable" | Printer switched off, battery empty or wrong Bluetooth address on the Printer page. |
-| Print too faint | Increase heating time on the Printer page; charge the printer. |
+| Print too faint | Increase heating time on the Printer page (heating time and heating dots are set together or not at all); charge the printer. |
+| Printer drops out while the setup access point has been open for a long time | See [known limitation](#known-limitations): wait until the access point closes, or use Wi-Fi client mode. |
 | LED ring never lights | MOSFET pins swapped, gate resistor missing, ring plus not on 5 V, 12 V ring at 5 V. |
 | LED ring always on | MOSFET drain and source swapped, or the MOSFET is defective. |
 | Button does nothing | Contact on NC instead of NO, or not connected to pin 11 / GND. |
 | Status page says "Clock not set", or wrong date and time on receipts | The RTC lost power or is not found: coin cell flat, missing or loose in its holder, charging circuit not removed (cell drained), SDA/SCL swapped. Fix the cause, then set the clock on the System page. If the warning returns after a reboot, the clock stopped again. |
-| Access point not visible | The 15-minute window has expired: hold the button for 5 seconds. |
+| Access point not visible | The window (15 minutes by default) has expired: hold the button for 5 seconds. |
 | Any problem you cannot place | On the Status or System page, use "Download log" and keep the file; it holds the messages of the device software, network, clock and boot checks since the last start (for the previous start, the tail saved when the device last shut down or rebooted; after a power cut there is none, and a file from an earlier shutdown is marked with its save time). It is the first thing to attach to an issue. |
 | Web interface unreachable through the network cable | Intended: the web interface is only offered on Wi-Fi. |
 | LED never breathes during a set | Status page: are the players listed? Were the tracks exported with rekordbox? Is the device connected to the same switch as the players? |
+
+### Known limitations
+
+- **Printer drop-outs with a long-open setup access point:** with the setup
+  access point open permanently, print drop-outs were observed. The cause is
+  not clear; Wi-Fi/Bluetooth coexistence is suspected. Workaround: wait until
+  the access point closes, or use Wi-Fi client mode.
 
 If none of this helps, open an
 [issue](https://github.com/FilHouston/track-id-printer/issues/new/choose) with
