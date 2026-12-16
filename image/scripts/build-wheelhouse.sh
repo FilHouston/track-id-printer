@@ -19,8 +19,10 @@
 #
 # On a 64-bit ARM host with Python 3.11 (PYTHON, default python3.11) pip runs
 # directly. Everywhere else it runs in the public container image
-# python:3.11-slim-bookworm for linux/arm64 (Docker; on a non-ARM host also
-# qemu-user-static with binfmt support).
+# python:3.11-slim-bookworm for linux/arm64, pulled from the Amazon ECR Public
+# mirror of the Docker library (Docker Hub's anonymous pulls fail from shared
+# CI runners now and then; CONTAINER_IMAGE overrides it) (Docker; on a non-ARM
+# host also qemu-user-static with binfmt support).
 #
 # gpiozero and lgpio are not included: the image provides them as packages.
 # The result is checked with image/scripts/check-wheelhouse.py against the
@@ -31,7 +33,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 out_dir="${1:-${repo_root}/build/wheelhouse}"
 python="${PYTHON:-python3.11}"
-container_image="python:3.11-slim-bookworm"
+container_image="${CONTAINER_IMAGE:-public.ecr.aws/docker/library/python:3.11-slim-bookworm}"
 lock="requirements/device.txt"
 pip_options=(--disable-pip-version-check --no-cache-dir)
 

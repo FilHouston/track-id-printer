@@ -508,7 +508,8 @@ image/scripts/build-wheelhouse.sh            # result in build/wheelhouse
 ```
 
 On a 64-bit ARM host with Python 3.11 pip runs directly; on any other host it
-runs in the public container image `python:3.11-slim-bookworm` for
+runs in the public container image `python:3.11-slim-bookworm` (from the
+Amazon ECR Public mirror of the Docker library) for
 `linux/arm64` (Docker, plus `qemu-user-static` with binfmt support on a non-ARM
 host). The dependencies are exactly the versions pinned in
 `requirements/device.txt`, verified against their SHA-256 hashes and taken only

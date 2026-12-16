@@ -64,5 +64,14 @@ printf 'FIRST_USER_PASS=%s\n' "${password}" >> "${work_dir}/config"
 # Stage 2 would export a stock Lite image as well.
 touch "${work_dir}/stage2/SKIP_IMAGES"
 
+# pi-gen's build-docker.sh pulls its base image from Docker Hub, whose
+# anonymous pulls fail from shared CI runners now and then. The same official
+# image comes from the Amazon ECR Public mirror of the Docker library
+# (PI_GEN_BASE_IMAGE overrides it).
+base_image="${PI_GEN_BASE_IMAGE:-public.ecr.aws/docker/library/debian:bookworm}"
+sed -i "s|--build-arg BASE_IMAGE=debian:bookworm|--build-arg BASE_IMAGE=${base_image}|" "${work_dir}/build-docker.sh"
+grep -q -- "--build-arg BASE_IMAGE=${base_image}" "${work_dir}/build-docker.sh" \
+    || { echo "could not set the base image in pi-gen's build-docker.sh" >&2; exit 1; }
+
 cd "${work_dir}"
 ./build-docker.sh
