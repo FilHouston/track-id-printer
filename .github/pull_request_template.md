@@ -21,4 +21,4 @@
 - [ ] Tests added or updated; they run without DJ equipment or a Raspberry Pi.
 - [ ] No manufacturer data, real `export.pdb` files, secrets or personal data.
 - [ ] New dependencies are GPL-3.0-or-later compatible and listed in `docs/licenses.md`.
-- [ ] `CHANGELOG.md` updated (section "Unreleased") if users will notice the change.
+- [ ] A changelog fragment in `changelog.d/` if users will notice the change (see `changelog.d/README.md`).

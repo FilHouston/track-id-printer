@@ -108,12 +108,27 @@ environment (`. .venv/bin/activate`) before committing.
 Checks (the same ones run in CI):
 
 ```sh
-ruff check .
-ruff format --check .
+pre-commit run --all-files   # Ruff, format, reuse, private keys, YAML/TOML, whitespace
 mypy
 pytest
-reuse lint
 ```
+
+`pytest` always tests the `src/` of the checkout it runs in, also its
+subprocesses, even if the virtual environment holds an editable install of
+another checkout. One virtual environment can therefore serve several git
+worktrees. Commands such as `track-id-printer simulate` still run the
+installed checkout; in a worktree, call them as
+`PYTHONPATH=src python -m track_id_printer ...`.
+
+## Changelog
+
+Do not edit `CHANGELOG.md` in a pull request. A change users would notice gets
+a fragment file in [changelog.d/](changelog.d/), for example
+`changelog.d/+tracklist-order.fixed.md` with the text of one bullet. Parallel
+pull requests then never conflict over the changelog. File names, types and
+the preview command are described in
+[changelog.d/README.md](changelog.d/README.md); CI checks that all fragments
+render.
 
 ## Simulation and running on a computer
 
@@ -172,8 +187,11 @@ A release is published only after its image has run on a device:
    manually (or open a pull request that changes the build); the image is kept
    as the artifact `track-id-printer-image` for 7 days.
 2. Set the version in `pyproject.toml` and `src/track_id_printer/__init__.py`,
-   move the `[Unreleased]` entries in `CHANGELOG.md` to the new version and
-   bring the documentation up to date in the same pull request: both READMEs,
+   run `towncrier build --version <version>` (moves the fragments from
+   `changelog.d/` into `CHANGELOG.md` and deletes them), add an introduction
+   to the new section if useful, update the link references at the end of
+   `CHANGELOG.md` (`[Unreleased]` and the new version) and bring the
+   documentation up to date in the same pull request: both READMEs,
    the build guide and its translation, `docs/`, `image/README.md`,
    `hardware/`, the status of the ADRs, the UNTESTED markers and the roadmap.
    Then push the tag `v<version>`. The workflow creates a **draft** release with the

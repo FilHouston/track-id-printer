@@ -7,70 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+Changes since the last release are collected as fragments in
+[changelog.d/](changelog.d/) and moved here at the next release.
 
-- The `detect-private-key` hook in pre-commit and in the lint job of CI.
-
-### Changed
-
-- README (English and German): the benefit comes first (what the device does,
-  sample receipt, three direct entry points, key facts) and a new section
-  "Try it without hardware" describes the simulation. The Bluetooth printer
-  address is no longer called optional (without it the setup Wi-Fi access data
-  cannot be printed), and the install steps say that there is no image to
-  download until the first release is published.
-- `.gitignore` also covers the default receipt folder, PNG receipt files,
-  network captures, keys, `.env` files, settings exports, log downloads and
-  update bundles.
-- The bug report form and the Device log section of the System page warn that
-  logs contain the printer's Bluetooth address, host names and player addresses.
-- Track selection: when a link-capable mixer is present, the fallback (used
-  when no deck is both audible and mid-track) only considers decks that are on
-  air, whatever their position in the track. Before, a faded-out tempo master
-  near its end could win over the on-air deck that had just started. If no deck
-  is on air, nothing is printed and the LED ring stays off. Without a mixer the
-  behaviour is unchanged (ADR 0023).
-
-### Fixed
-
-- Label, genre, key and year were selectable as track fields and shown in the
-  preview, but the `export.pdb` parser did not read them, so they stayed empty
-  on the receipt and `{label}` stayed empty in the QR link. The parser now reads
-  the label, genre and key tables and the year of the track row (no additional
-  reads over NFS) and the receipt uses them.
-- The tracklist receipt kept entries in the order their metadata arrived. It is
-  now ordered by the moment a track became audible, also when metadata arrives
-  later, and the limit of 50 entries drops the oldest by that order.
-- The credentials receipt of a long press shows the name and password the
-  access point is actually running with, also if they were changed in the
-  settings while it was open (the new values apply the next time it opens), and
-  it is printed only after the access point was confirmed up. If the access
-  point does not start, no receipt is printed. The status page shows the active
-  name as well.
-- The cooldown and the receipts-per-minute limit start when a receipt has been
-  transferred to the printer, not when it is queued. A receipt that never
-  reached the printer only triggers a short guard (2.5 s) against a double
-  press and uses up no quota. This applies to the track receipt and the
-  tracklist.
-- A Bluetooth or serial connection that breaks while a receipt is being sent
-  is no longer retried by itself, which could print a duplicate. Such a
-  receipt counts as printed for the cooldown and the limit.
-- The pause while a deck loads a track now holds back every request to the
-  players: the loading state reaches the reader before a new read is queued,
-  a pause that starts during the rate-limit wait is honoured, and RPC retries
-  and portmapper lookups wait for the end of the pause as well. Before, a read
-  could still go out while a deck was loading.
-- Track data is bound to the medium it was read from. A player that announces
-  itself with another IP or MAC address, a medium that its player reports
-  ejected, or a player without a valid keep-alive for 10 seconds ends the
-  cached database, stops a running read and discards results still on their
-  way. Before, a stick with the same rekordbox ID could get the title of the
-  previous stick on the same player.
-- A player that has disappeared gets no more requests until it announces
-  itself again, and the wait after failed reads is kept. Before, a deck that
-  kept playing a track from a vanished player triggered a new read of that
-  player every second after 60 seconds. The status page no longer lists media
-  of players that have gone.
+<!-- towncrier release notes start -->
 
 ## [0.1.10] - 2026-12-15
 

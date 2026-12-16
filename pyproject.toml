@@ -51,6 +51,7 @@ dev = [
   "pytest==9.2.0",
   "reuse==6.3.0",
   "ruff==0.17.6",
+  "towncrier==26.9.0",
   "types-pyserial>=3.5",
 ]
 
@@ -105,5 +106,41 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
-pythonpath = ["tests"]
+# "src" first: every checkout (also a git worktree) tests its own code, even
+# if the virtual environment holds an editable install of another checkout.
+pythonpath = ["src", "tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
+
+[tool.towncrier]
+# Changelog fragments (changelog.d/README.md); moved into CHANGELOG.md at a release.
+directory = "changelog.d"
+filename = "CHANGELOG.md"
+start_string = "<!-- towncrier release notes start -->\n"
+template = "changelog.d/template.md.jinja"
+title_format = "## [{version}] - {project_date}"
+underlines = ["", "", ""]
+ignore = ["README.md", "template.md.jinja"]
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+
+[[tool.towncrier.type]]
+directory = "deprecated"
+name = "Deprecated"
+
+[[tool.towncrier.type]]
+directory = "removed"
+name = "Removed"
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+
+[[tool.towncrier.type]]
+directory = "security"
+name = "Security"

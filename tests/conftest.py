@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -12,6 +13,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+
+SRC = Path(__file__).resolve().parent.parent / "src"
+"""The code under test: the ``src`` of this checkout (see ``pythonpath`` in pyproject.toml)."""
+
+# Subprocesses started by tests (``python -m track_id_printer``) import the same
+# code as the tests, not an editable install of another checkout or worktree.
+os.environ["PYTHONPATH"] = os.pathsep.join(
+    [str(SRC), *([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])]
+)
 
 
 @dataclass(frozen=True)
