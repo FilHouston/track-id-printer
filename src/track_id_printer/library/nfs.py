@@ -9,8 +9,9 @@ the ones listed in :class:`PortmapProc`, :class:`MountProc` and
 ``GETATTR``/``LOOKUP``/``READ``). Nothing that could modify a medium exists
 in this module.
 
-It is also a quiet client: a :class:`Pacer` is consulted before every
-``READ`` so the caller can rate limit and pause while a player loads a track.
+It is also a quiet client: a :class:`Pacer` is consulted right before every
+datagram sent to the player except ``UMNT``, RPC retries included, so the
+caller can rate limit and pause while a player loads a track.
 
 Players expect export paths and file names as UTF-16LE byte strings inside the
 XDR string fields. ASCII names make them answer with the error "stale" (70)
@@ -205,10 +206,12 @@ class ResumeState:
 
 
 class Pacer(Protocol):
-    """Called before every request to the player except ``UMNT``.
+    """Called right before every datagram sent to the player except ``UMNT``.
 
-    May block to rate limit, or to pause while a player is loading a track
-    (invariant 5). ``UMNT`` is exempt because it must always follow a mount.
+    That includes portmapper lookups and every retry of an RPC call. May
+    block to rate limit, or to pause while a player is loading a track
+    (invariant 5), and may raise to stop the transfer. ``UMNT`` is exempt
+    because it must always follow a mount.
     """
 
     def before_request(self) -> None:
@@ -250,13 +253,19 @@ class RatePacer:
         self._paused.clear()
 
     def before_request(self) -> None:
-        """Block while paused, then until the minimum interval has passed."""
-        while self._paused.is_set():
-            self._sleep(self._poll_interval)
-        now = self._clock()
-        if self._next_allowed is not None and now < self._next_allowed:
+        """Block while paused and until the minimum interval has passed.
+
+        A pause that starts during the interval wait holds the request back as
+        well: the pause is checked again after every wait, and the request is
+        only released when the interval is over and no pause is set.
+        """
+        while True:
+            while self._paused.is_set():
+                self._sleep(self._poll_interval)
+            now = self._clock()
+            if self._next_allowed is None or now >= self._next_allowed:
+                break
             self._sleep(self._next_allowed - now)
-            now = self._next_allowed
         self._next_allowed = now + self._interval
 
 
@@ -298,6 +307,7 @@ class NfsClient:
             PortmapProc.GETPORT,
             args,
             credentials=AUTH_NULL_CREDENTIALS,
+            before_send=self._pacer.before_request,
         )
         try:
             port = XdrReader(results).u32()
@@ -319,14 +329,17 @@ class NfsClient:
 
     def mount(self, export_path: str) -> bytes:
         """Mount an export and return the root file handle."""
+        return self._mount(export_path, self._pacer.before_request)
+
+    def _mount(self, export_path: str, before_send: Callable[[], None]) -> bytes:
         ports = self._resolve_ports()
-        self._pacer.before_request()
         results = RpcClient(self._host, ports.mount, self._rpc_options).call(
             MOUNT_PROGRAM,
             MOUNT_VERSION,
             MountProc.MNT,
             encode_name(export_path),
             credentials=AUTH_UNIX_CREDENTIALS,
+            before_send=before_send,
         )
         try:
             reader = XdrReader(results)
@@ -362,13 +375,13 @@ class NfsClient:
 
     def _nfs_call(self, procedure: NfsProc, args: bytes, what: str) -> XdrReader:
         ports = self._resolve_ports()
-        self._pacer.before_request()
         results = RpcClient(self._host, ports.nfs, self._rpc_options).call(
             NFS_PROGRAM,
             NFS_VERSION,
             procedure,
             args,
             credentials=AUTH_UNIX_CREDENTIALS,
+            before_send=self._pacer.before_request,
         )
         reader = XdrReader(results)
         try:
@@ -429,11 +442,20 @@ class NfsClient:
 
     @contextmanager
     def _mounted(self, export_path: str) -> Iterator[bytes]:
+        sent = False
+
+        def before_send() -> None:
+            nonlocal sent
+            self._pacer.before_request()
+            sent = True
+
         try:
-            yield self.mount(export_path)
+            yield self._mount(export_path, before_send)
         finally:
-            # Always follows an MNT attempt, also if it failed or was refused.
-            self.unmount(export_path)
+            # Always follows an MNT that was sent, also if it failed or was
+            # refused; not if the pacer stopped the transfer before.
+            if sent:
+                self.unmount(export_path)
 
     def _resolve(self, root: bytes, names: tuple[str, ...]) -> tuple[bytes, FileIdentity]:
         handle, identity = root, FileIdentity(0, 0, 0)
