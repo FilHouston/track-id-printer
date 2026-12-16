@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `detect-private-key` hook in pre-commit and in the lint job of CI.
+
 ### Changed
 
 - README (English and German): the benefit comes first (what the device does,
