@@ -41,6 +41,7 @@ from typing import Final
 from track_id_printer.network.credentials import ACCESS_POINT_ADDRESS, ACCESS_POINT_CIDR
 from track_id_printer.network.wifi import (
     AccessPointFailed,
+    AccessPointStarted,
     ClientConnected,
     ClientConnectFailed,
     ConnectClient,
@@ -190,7 +191,7 @@ class WifiManager(abc.ABC):
             return (ClientConnectFailed(),)
         if isinstance(action, StartAccessPoint):
             if self.start_access_point(action.ssid, action.password, action.channel):
-                return ()
+                return (AccessPointStarted(),)
             return (AccessPointFailed(),)
         if isinstance(action, StopWifi):
             self.stop_wifi()

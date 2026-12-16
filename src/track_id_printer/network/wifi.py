@@ -32,9 +32,15 @@ Interpretations of points ADR 0014 leaves open:
   restored before the next power-up. This keeps the rule "after the window,
   Wi-Fi is off until power-up" free of exceptions.
 - A long press while the access point is already open ends no earlier than
-  ``now + window`` and prints the credentials again.
+  ``now + window`` and prints the credentials again. The access point is not
+  restarted: the receipt shows the name and password it was opened with (the
+  *active* ones), also if the settings changed since. Restarting would drop
+  the phone that is most likely just being used to change them; the new values
+  apply the next time the access point is opened.
 - The credentials receipt is requested only by a long press, never when the
   access point opens at power-up (ADR: "printed only when opened on demand").
+  It is issued only after the adapter confirmed that the access point is up
+  (:class:`AccessPointStarted`); if starting fails there is no receipt.
 - A failure to start the access point switches Wi-Fi off (``StopWifi``); it is
   not retried automatically. A new long press tries again.
 - Connect attempts that give no result within ``connect_timeout_s`` count as
@@ -146,7 +152,19 @@ class AccessPointFailed:
     """The access point could not be started."""
 
 
-WifiEvent = ScanFinished | ClientConnected | ClientConnectFailed | ClientLost | AccessPointFailed
+@dataclass(frozen=True, slots=True)
+class AccessPointStarted:
+    """The access point is up with the name and password of :class:`StartAccessPoint`."""
+
+
+WifiEvent = (
+    ScanFinished
+    | ClientConnected
+    | ClientConnectFailed
+    | ClientLost
+    | AccessPointFailed
+    | AccessPointStarted
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +199,11 @@ class WifiStateMachine:
         self._connect_deadline: float | None = None
         self._retry_at: float | None = None
         self._ap_deadline = 0.0
+        self._ap_active: StartAccessPoint | None = None
+        """What the access point was opened with; unlike ``config`` it ignores later changes."""
+        self._ap_confirmed = False
+        self._ap_print_pending = False
+        """A long press waits for the confirmation before the receipt is printed."""
 
     @property
     def state(self) -> WifiState:
@@ -191,6 +214,12 @@ class WifiStateMachine:
     def access_point_deadline(self) -> float | None:
         """When the open access point closes, or ``None`` if it is not open."""
         return self._ap_deadline if self._state is WifiState.ACCESS_POINT else None
+
+    @property
+    def access_point_ssid(self) -> str | None:
+        """The name the open access point was started with, or ``None`` if it is not open."""
+        active = self._ap_active
+        return active.ssid if active is not None and self._state is WifiState.ACCESS_POINT else None
 
     def update_config(self, config: WifiConfig) -> None:
         """Use a new configuration for later decisions (settings reload).
@@ -229,6 +258,7 @@ class WifiStateMachine:
                 return [ConnectClient(self._ssid)]
         elif self._state is WifiState.ACCESS_POINT and now >= self._ap_deadline:
             self._state = WifiState.ACCESS_POINT_EXPIRED
+            self._ap_print_pending = False
             return [LedBlink(on=False), StopWifi()]
         return []
 
@@ -253,7 +283,13 @@ class WifiStateMachine:
             self._retry_at = now
         elif state is WifiState.ACCESS_POINT and isinstance(event, AccessPointFailed):
             self._state = WifiState.ACCESS_POINT_EXPIRED
+            self._ap_print_pending = False
             return [LedBlink(on=False), StopWifi()]
+        elif state is WifiState.ACCESS_POINT and isinstance(event, AccessPointStarted):
+            self._ap_confirmed = True
+            if self._ap_print_pending:
+                self._ap_print_pending = False
+                return [self._credentials()]
         return []
 
     def note_activity(self, now: float) -> None:
@@ -265,16 +301,18 @@ class WifiStateMachine:
         """Long press: open the access point for one window and print the credentials."""
         if self._state is WifiState.ACCESS_POINT:
             self._ap_deadline = max(self._ap_deadline, now + self._config.access_point_window_s)
+            if not self._ap_confirmed:
+                self._ap_print_pending = True  # still starting: print once it is up
+                return []
             return [self._credentials()]
         return self._open_access_point(now, print_credentials=True)
 
     # --- internals ---------------------------------------------------------------------------
 
     def _credentials(self) -> PrintCredentials:
-        config = self._config
-        return PrintCredentials(
-            config.access_point_ssid, config.access_point_password, config.access_point_address
-        )
+        active = self._ap_active
+        assert active is not None  # noqa: S101  # only asked for while the access point is open
+        return PrintCredentials(active.ssid, active.password, self._config.access_point_address)
 
     def _open_access_point(self, now: float, *, print_credentials: bool) -> list[WifiAction]:
         config = self._config
@@ -284,15 +322,13 @@ class WifiStateMachine:
         self._connect_deadline = None
         self._retry_at = None
         self._lost = False
-        actions: list[WifiAction] = [
-            StartAccessPoint(
-                config.access_point_ssid, config.access_point_password, config.access_point_channel
-            ),
-            LedBlink(on=True),
-        ]
-        if print_credentials:
-            actions.append(self._credentials())
-        return actions
+        active = StartAccessPoint(
+            config.access_point_ssid, config.access_point_password, config.access_point_channel
+        )
+        self._ap_active = active
+        self._ap_confirmed = False
+        self._ap_print_pending = print_credentials  # printed when the start is confirmed
+        return [active, LedBlink(on=True)]
 
     def _scan_finished(self, event: ScanFinished, now: float) -> list[WifiAction]:
         visible = set(event.ssids)

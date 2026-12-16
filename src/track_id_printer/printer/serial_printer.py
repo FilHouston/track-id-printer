@@ -14,6 +14,7 @@ import serial
 from PIL import Image
 
 from track_id_printer.printer import escpos
+from track_id_printer.printer.base import PrintInterruptedError
 
 DEFAULT_PORT: Final = "/dev/serial0"
 DEFAULT_BAUD_RATE: Final = 9600
@@ -128,6 +129,9 @@ class SerialPrinter:
         try:
             self._write_chunked(transport, data)
             transport.flush()
+        except OSError as error:
+            # Part of the receipt may be on paper already.
+            raise PrintInterruptedError(error.errno, error.strerror or str(error)) from error
         finally:
             transport.close()
         return len(data)

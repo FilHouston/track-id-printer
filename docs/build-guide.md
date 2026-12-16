@@ -533,10 +533,15 @@ not supported.
 | Fast blinking | The printer reports paper out (if supported by the printer). |
 | Short press | Prints the current track (with two audible tracks: both, the tempo master marked). |
 | Double press | Prints the last played tracks, if "Tracklist receipt" is on. |
-| Hold 5 s | Opens the access point for 15 minutes and prints the access data. |
+| Hold 5 s | Opens the access point for 15 minutes and prints the access data once the access point is up. |
 
-After a print, the button is blocked for the cooldown (10 s by default), and at
-most 4 receipts per minute are printed (adjustable).
+After a receipt was sent to the printer, the button is blocked for the cooldown
+(10 s by default), and at most 4 receipts per minute are printed (adjustable).
+A receipt that could not be sent because the printer was not reachable uses up
+neither: only a short guard of a few seconds against a double press applies, so
+you can press again as soon as the printer is back. If the connection breaks in
+the middle of a receipt, the device does not print it again by itself and counts
+it as printed, because part of it may be on paper.
 
 Which track counts as "currently playing" is explained in the
 [selection rule](architecture.md#track-selection). The status page in the web

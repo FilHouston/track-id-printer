@@ -47,6 +47,12 @@ from track_id_printer.ticket import (
 DEFAULT_COOLDOWN_S = 10.0
 """Seconds after a print during which the button is ignored (ADR 0013)."""
 
+RETRY_GUARD_S = 2.5
+"""Short guard after a print that never reached the printer (against a double press).
+
+The regular cooldown starts only once a receipt was transferred (ADR 0013).
+"""
+
 DEFAULT_TRACKLIST_LENGTH = 10
 """Tracks on the tracklist receipt unless configured otherwise."""
 
@@ -165,6 +171,15 @@ class PrintController:
         """Whether the last print is still within the cooldown."""
         return self._cooldown_until is not None and now < self._cooldown_until
 
+    def start_cooldown(self, now: float, duration_s: float | None = None) -> None:
+        """Start the cooldown at ``now``; ``duration_s`` replaces the configured one.
+
+        The caller does this once a receipt was transferred (or, with the short
+        :data:`RETRY_GUARD_S`, once it failed to reach the printer) if it asked
+        :meth:`press` or :meth:`press_tracklist` to leave the cooldown to it.
+        """
+        self._cooldown_until = now + (self._cooldown_s if duration_s is None else duration_s)
+
     def selection(self, now: float) -> SelectionResult:
         """Return what would be printed at time ``now``."""
         return self._evaluate(now)[1]
@@ -173,8 +188,13 @@ class PrintController:
         """Whether the LED ring breathes: a press would print and no cooldown runs."""
         return bool(self.selection(now).tracks) and not self.cooldown_running(now)
 
-    def press(self, now: float) -> PressResult:
-        """Handle a button press at time ``now``; print if there is something to print."""
+    def press(self, now: float, *, defer_cooldown: bool = False) -> PressResult:
+        """Handle a button press at time ``now``; print if there is something to print.
+
+        The cooldown starts with the print unless ``defer_cooldown`` is set: a
+        printer that only queues the receipt (the service's print worker) has
+        not printed yet, so the caller calls :meth:`start_cooldown` when it knows.
+        """
         snapshot, selection = self._evaluate(now)
         if self.cooldown_running(now):
             return PressResult(PressOutcome.COOLDOWN, selection)
@@ -186,18 +206,20 @@ class PrintController:
             event_name=self._event_name,
         )
         printer_result = self._printer.print_receipt(render_receipt(content, self._layout))
-        self._cooldown_until = now + self._cooldown_s
+        if not defer_cooldown:
+            self.start_cooldown(now)
         return PressResult(PressOutcome.PRINTED, selection, content, printer_result)
 
     def observe(self, now: float) -> None:
         """Feed the played-track history; the service calls this once per tick."""
         self._history.update(self._source.snapshot(now), now)
 
-    def press_tracklist(self, now: float) -> TracklistResult:
+    def press_tracklist(self, now: float, *, defer_cooldown: bool = False) -> TracklistResult:
         """Handle a double press at time ``now``; print the tracklist if there is one.
 
         Nothing is printed while the feature is off or the history is empty;
-        the cooldown of the normal press applies and a print starts it.
+        the cooldown of the normal press applies and a print starts it (see
+        :meth:`press` for ``defer_cooldown``).
         """
         self.observe(now)
         if self.cooldown_running(now):
@@ -215,7 +237,8 @@ class PrintController:
             event_name=self._event_name,
         )
         printer_result = self._printer.print_receipt(image)
-        self._cooldown_until = now + self._cooldown_s
+        if not defer_cooldown:
+            self.start_cooldown(now)
         return TracklistResult(PressOutcome.PRINTED, entries, printer_result)
 
     def _evaluate(self, now: float) -> tuple[SourceSnapshot, SelectionResult]:

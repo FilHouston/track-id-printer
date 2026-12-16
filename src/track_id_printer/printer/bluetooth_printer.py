@@ -16,7 +16,11 @@ Why it is built this way:
   itself.
 - **Two retries after growing pauses, then give up.** A single failed attempt
   is common with cheap printers, endless retries would pile up late receipts.
-  Only errors that usually pass are retried (:data:`RETRYABLE_ERRNOS`). The pause
+  Only errors that usually pass are retried (:data:`RETRYABLE_ERRNOS`), and only
+  while no byte has been handed over: a link that breaks during the send may
+  have printed part of the receipt, so that is raised as
+  :class:`~track_id_printer.printer.base.PrintInterruptedError` and never repeated
+  (a duplicate on paper is worse than a missing receipt). The pause
   matters: right after a connection is closed, the printer's RFCOMM channel is
   still busy for a moment and a new connection fails with ``EBUSY``
   (errno 16). For the same reason every connection waits until
@@ -43,6 +47,7 @@ from typing import Final, NoReturn, Protocol
 from PIL import Image
 
 from track_id_printer.printer import escpos
+from track_id_printer.printer.base import PrintInterruptedError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -215,7 +220,8 @@ class BluetoothPrinter:
     def print_receipt(self, image: Image.Image) -> int:
         """Print the receipt and return the number of bytes sent.
 
-        Raises the :class:`OSError` of the last attempt if every attempt fails.
+        Raises the :class:`OSError` of the last attempt if every attempt to connect fails.
+        A failure while sending raises :class:`PrintInterruptedError` at once, without a retry.
         An image that does not fit the paper raises :class:`ValueError` before
         anything is opened.
         """
@@ -238,7 +244,11 @@ class BluetoothPrinter:
                     self._attempts,
                     error,
                 )
-                if attempt >= self._attempts or not is_retryable(error):
+                if (
+                    isinstance(error, PrintInterruptedError)
+                    or attempt >= self._attempts
+                    or not is_retryable(error)
+                ):
                     raise
                 self._sleep(self._retry_delay * 2 ** (attempt - 1))
                 attempt += 1
@@ -256,6 +266,9 @@ class BluetoothPrinter:
         connection = self._connect(self._address, self._channel, self._connect_timeout)
         try:
             connection.sendall(data)
+        except OSError as error:
+            # Part of the data may have reached the printer: never send it again by itself.
+            raise PrintInterruptedError(error.errno, error.strerror or str(error)) from error
         finally:
             self._close(connection)
 

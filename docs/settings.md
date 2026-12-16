@@ -47,7 +47,7 @@ active profile cannot be deleted.
 
 | Setting | Values | Default |
 | --- | --- | --- |
-| Cooldown after a print | 0–120 s | 10 s |
+| Cooldown after a print (starts when the receipt was sent to the printer) | 0–120 s | 10 s |
 | Maximum tracks per receipt | 1–2 | 2 |
 | Mid-track window | Minimum and maximum percent of the track ([ADR 0013](adr/0013-track-selection-audible-and-mid-track.md)); advanced | 10–90 % |
 | Rate limit | Maximum receipts per minute | 4 |

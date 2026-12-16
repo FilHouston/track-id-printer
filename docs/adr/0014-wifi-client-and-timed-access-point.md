@@ -37,7 +37,11 @@ power-up.
 
 **On demand.** A long press of the button (5 seconds) opens the access point
 at any time for the same window and prints a receipt with network name,
-password and address.
+password and address. The receipt is printed once the access point is up and
+shows the name and password it is running with, which are the ones it was
+opened with: a change in the settings applies the next time the access point
+opens, and an open access point is not restarted by a long press. If the
+access point does not start, nothing is printed.
 
 **Security.**
 

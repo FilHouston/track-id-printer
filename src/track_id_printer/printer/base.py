@@ -10,6 +10,16 @@ from typing import Protocol, runtime_checkable
 from PIL import Image
 
 
+class PrintInterruptedError(OSError):
+    """The link broke while a receipt was being sent.
+
+    Unlike a connection that never came up, part of the receipt may already be
+    on paper, so a back end never repeats the print by itself after this error
+    and the service treats the receipt as printed for the cooldown and the
+    rate limit.
+    """
+
+
 class ReceiptPrinter(Protocol):
     """Prints a rendered receipt (a 1-bit image of the printer width)."""
 

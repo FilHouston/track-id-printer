@@ -90,6 +90,8 @@ class PrintStatus:
     """Wall-clock time the job ended."""
     detail: str
     """What the back end returned, or the error text."""
+    interrupted: bool = False
+    """The link broke while sending: part of the receipt may be on paper."""
 
 
 @dataclass(frozen=True, slots=True)
