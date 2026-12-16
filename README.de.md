@@ -9,16 +9,16 @@
 
 **„Was läuft da gerade?“ Einmal drücken und die Antwort mit nach Hause nehmen.**
 
-Ein Raspberry Pi im Pro-DJ-Link-Setup druckt Artist und Titel des laufenden
-Tracks auf einen 58-mm-Bon. Mit dem Doppeldruck (Einstellung, standardmäßig
-aus) gibt es eine kurze Tracklist. Kein Laptop und keine Cloud nötig: ein
-Netzwerkkabel zum DJ-Switch, ein USB-C-Netzteil. Der Bon kann außerdem Datum und
-Uhrzeit, Album, BPM, ein Logo und einen QR-Code zeigen.
+Eine kleine Box neben dem DJ-Pult: Taster drücken, und sie druckt Artist und
+Titel des laufenden Tracks auf einen 58-mm-Bon. Zweimal drücken ergibt eine
+kurze Tracklist (optionale Einstellung). Sie hängt mit einem Netzwerkkabel am
+Pro-DJ-Link-Setup und läuft auf einem Raspberry Pi; kein Laptop, keine Cloud.
 
 <p align="center">
-  <img src="docs/images/sample-receipt.png" alt="Beispiel-Bon: Logo, Kopfzeile, zwei Tracks mit Titel und Artist, der Tempo-Master markiert, Datum und Uhrzeit, QR-Code, Fußzeile" width="288">
+  <img src="docs/images/device-demo.webp" alt="Eine Hand drückt den beleuchteten Taster am schwarzen Gehäuse; der Bon mit dem laufenden Track kommt oben aus dem Schlitz und wird abgerissen" width="480">
+  <img src="docs/images/sample-receipt.png" alt="Beispiel-Bon: Logo, Kopfzeile, zwei Tracks mit Titel und Artist, der Tempo-Master markiert, Datum und Uhrzeit, QR-Code, Fußzeile" width="200">
   <br>
-  <em>Beispiel-Bon, von der Software gerendert (erfundener Inhalt, 58-mm-Papier).</em>
+  <em>Links: das Gerät an einem DJ-Pult. Rechts: ein von der Software gerenderter Bon (erfundener Inhalt).</em>
 </p>
 
 Direkt einsteigen:
@@ -30,10 +30,25 @@ Direkt einsteigen:
 
 | Auf einen Blick | |
 | --- | --- |
-| Kosten | etwa 160 EUR für den Referenzaufbau ([Stückliste](hardware/)) |
+| Kosten | etwa 160 EUR für den Referenzaufbau ([Stückliste](hardware/bom.md)) |
 | Rechner | Raspberry Pi 4 Model B |
-| Drucker | 58-mm-Bluetooth-ESC/POS-Drucker, Referenzmodell Netum NT-1809DD |
+| Drucker | akkubetriebener 58-mm-Bluetooth-ESC/POS-Drucker, Referenzmodell Netum NT-1809DD |
 | Getestet mit | CDJ-900NXS in einem Netz ohne DHCP-Server ([Status](#status)) |
+
+## Was es kann
+
+- Druckt Artist und Titel des laufenden Tracks; wahlweise auch Datum und
+  Uhrzeit, Album, Label, Genre, Tonart, Jahr, BPM, ein Logo, eigene Kopf- und
+  Fußzeile und einen QR-Code (zum Beispiel einen Link auf die Suche in einem
+  Musik-Shop).
+- Wählt den Track, den der Raum tatsächlich hört: on air am Mixer, wenn ein
+  Link-fähiger Mixer vorhanden ist, nach den ersten und vor den letzten 10 %
+  des Tracks, Tempo-Master zuerst. Während eines Übergangs stehen beide Tracks
+  auf dem Bon.
+- Optional ein Tracklist-Bon per Doppeldruck: die letzten 3 bis 20 Tracks, die
+  zu hören waren.
+- Einrichtung vom Handy aus: Das Gerät öffnet einen eigenen WLAN-Access-Point
+  und eine Weboberfläche mit Live-Vorschau und Testdruck.
 
 ## Ohne Hardware ausprobieren
 
@@ -49,25 +64,22 @@ python -m track_id_printer simulate examples/scenarios/tracklist.toml --out out
 
 Das erste Szenario (zwei Decks on air, dann eines ausgeblendet) schreibt zwei
 Bons als PNG-Dateien nach `out/`. Das zweite (drei Tracks nacheinander, dann
-ein Doppeldruck) schreibt einen Tracklist-Bon mit allen drei Tracks. Die
-Dateinamen sehen so aus: `receipt-20261216-171544-0001.png`. Weitere Szenarien
-und ein interaktiver Modus: [examples/scenarios](examples/scenarios/README.md)
-(englisch).
+ein Doppeldruck) schreibt einen Tracklist-Bon mit allen drei Tracks. Weitere
+Szenarien und ein interaktiver Modus:
+[examples/scenarios](examples/scenarios/README.md) (englisch).
 
 ## Status
 
-**Erstes Release (0.1.10), frühes Stadium.** Lies die Listen unten und die
-[Einschränkungen](#einschränkungen), bevor du das Gerät baust oder einsetzt.
-Das erste Release ist noch nicht veröffentlicht; bis dahin gibt es kein Image
-zum Herunterladen.
+**Erstes Release (0.1.10), frühes Stadium.** Das erste Release ist noch nicht
+veröffentlicht; bis dahin gibt es kein Image zum Herunterladen.
 
-Auf einem Gerät verifiziert (Testbuilds des Codes dieses Releases):
+Auf einem Gerät verifiziert:
 
 - Boot, schreibgeschütztes Root-Dateisystem, Stromausfälle.
 - Einrichtungs-Access-Point mit Captive Portal und die Weboberfläche.
-- Bluetooth-Druck, Tastergesten, LED-Ring (Atmen und Access-Point-Blinken).
+- Bluetooth-Druck, Tastergesten, LED-Ring.
 - Ethernet ohne DHCP-Server mit einem CDJ-900NXS: Anmeldung als virtuelles
-  Gerät, `export.pdb` über NFS, ein Bon mit dem laufenden Track.
+  Gerät, `export.pdb` über NFS lesen, den laufenden Track drucken.
 - Ein Update über die Weboberfläche.
 
 Noch nicht verifiziert:
@@ -75,13 +87,148 @@ Noch nicht verifiziert:
 - Ethernet mit DHCP-Server und WLAN-Client-Modus.
 - Die Bluetooth-Druckersuche in der Weboberfläche.
 - Eine langfristig stabile Druckerverbindung bei offenem Einrichtungs-Access-Point.
-- Der Rollback des Boot-Guards nach einem fehlgeschlagenen Update.
+- Der Rollback nach einem fehlgeschlagenen Update.
 - Andere Player als der CDJ-900NXS.
-- Das [Messprotokoll „keine Störung“](docs/testing/README.md) auf echten Playern.
+- Die [Messung „keine Störung“](docs/testing/README.md) an echten Playern.
 
 Die vollständige Liste steht in der
 [Testliste](image/README.md#to-be-tested) (englisch); siehe auch die
 [Roadmap](docs/roadmap.md).
+
+## Sicherheitskonzept
+
+Das Gerät darf ein laufendes DJ-Set nie stören. Diese Regeln werden im Code,
+durch Tests und durch eine Firewall am Ethernet-Port durchgesetzt; Änderungen,
+die sie aufweichen, werden nicht akzeptiert:
+
+- Es belegt nie einen Player-Platz. Es meldet sich mit einer virtuellen
+  Gerätenummer von 7 bis 15 an, oberhalb jeder Player-Nummer, und verstummt
+  sofort, wenn ein anderes Gerät dieselbe Nummer benutzt.
+- Es sendet nie Beat-Pakete, beansprucht nie die Rolle des Tempo-Masters und
+  nimmt nie am Sync teil.
+- Es schreibt nie auf Player oder Medien. Der Medienzugriff ist schreibgeschützt,
+  ratenbegrenzt und pausiert, solange ein Player einen Track lädt.
+- Es betreibt nie einen DHCP-Server im DJ-Netzwerk. Es bezieht eine
+  DHCP-Adresse, wo ein DHCP-Server antwortet, und nimmt sonst nach 15 Sekunden
+  eine feste Link-Local-Adresse (169.254.0.0/16), abgeleitet aus der
+  Seriennummer der Platine, so wie die Player auch.
+- Es stellt seine Weboberfläche nie im DJ-Netzwerk bereit und verbindet das
+  DJ-Netzwerk nie mit dem WLAN.
+- Wenn nicht sicher bekannt ist, was läuft, druckt es nichts und der LED-Ring
+  atmet nicht.
+
+**Noch nicht gemessen:** Das [Messprotokoll](docs/testing/README.md)
+(englisch) für echte Player wurde noch nicht durchgeführt. „Stört ein Set
+nicht“ ist ein Entwurfsziel, noch kein Messergebnis. Führe das Protokoll an
+deinem eigenen Aufbau durch, bevor du das Gerät während eines Live-Auftritts
+einsetzt.
+
+## Funktionsweise
+
+1. Das Gerät lauscht auf die Status-Pakete, die Pro-DJ-Link-Player ohnehin
+   senden: welcher Track auf welchem Player geladen ist, ob er gespielt wird,
+   welcher Player Tempo-Master ist und, mit einem Link-fähigen Mixer, welcher
+   Kanal on air ist.
+2. Wird ein Track von USB-Stick oder SD-Karte geladen, liest es die
+   rekordbox-Datenbank (`export.pdb`) dieses Mediums über das Netzwerk, strikt
+   schreibgeschützt, damit die Metadaten bereitliegen, bevor jemand drückt.
+3. Beim Tasterdruck wendet es die
+   [Auswahlregel](docs/architecture.md#track-selection) an, rendert den Bon
+   und schickt ihn per Bluetooth an den Drucker im Gehäuse.
+
+Details: [docs/architecture.md](docs/architecture.md) und die
+[Architecture Decision Records](docs/adr/).
+
+## Voraussetzungen
+
+<img src="docs/images/device.jpg" alt="Das schwarze 3D-gedruckte Gehäuse mit dem beleuchteten Taster vorn und dem Papierschlitz oben" width="320" align="right">
+
+- Raspberry Pi 4 Model B
+- Ein akkubetriebener 58-mm-Bluetooth-ESC/POS-Bondrucker (Referenzmodell:
+  Netum NT-1809DD)
+- Ein Taster, am besten mit LED-Ring, und ein DS3231-Echtzeituhr-Modul
+  (korrekte Uhrzeit ohne Internet)
+- Eine microSD-Karte (16-32 GB, möglichst High-Endurance-Typ)
+- Ein USB-C-Netzteil (5 V) und ein Netzwerkkabel zum Switch des DJ-Netzwerks
+  oder zu einem Link-fähigen Mixer
+- Player, die rekordbox-USB-/SD-Exporte (`export.pdb`) lesen
+
+Teileliste (etwa 160 EUR), Verdrahtung und das 3D-gedruckte Gehäuse mit
+magnetischem Deckel stehen in [hardware/](hardware/); die
+[Bauanleitung](docs/build-guide.de.md) führt Schritt für Schritt von den
+Teilen bis zum ersten Bon.
+
+<br clear="right">
+
+## Installation
+
+1. Hardware bauen, siehe [Bauanleitung](docs/build-guide.de.md).
+2. `track-id-printer-<version>.img.xz` und die zugehörige `.sha256`-Datei vom
+   [aktuellen Release](https://github.com/FilHouston/track-id-printer/releases/latest)
+   herunterladen (bis zum ersten veröffentlichten Release stattdessen
+   [die Simulation ausprobieren](#ohne-hardware-ausprobieren)). Die Prüfsumme
+   prüfen (`sha256sum -c`), das Image entpacken (`unxz`) und mit Raspberry Pi
+   Imager („Eigenes Image“) oder `dd` auf die microSD-Karte schreiben. Die
+   OS-Anpassung des Imagers nicht benutzen. Details:
+   [Bauanleitung, Abschnitt 9](docs/build-guide.de.md#9-microsd-karte-flashen).
+3. Vor dem ersten Start die Bluetooth-Adresse des Druckers in
+   `track-id-printer.txt` auf der Boot-Partition der Karte eintragen und das
+   führende `#` entfernen (gleicher Abschnitt). Ohne diese Adresse kann das
+   Gerät die Zugangsdaten fürs Setup-WLAN nicht drucken.
+4. Einschalten. Den Taster 5 Sekunden halten, um die Zugangsdaten zu drucken,
+   dann das Gerät im Browser einrichten:
+   [erster Start und Einrichtung](docs/build-guide.de.md#10-erster-start-und-einrichtung).
+5. Updates: das signierte `.tipbundle` eines neueren Releases auf der Seite
+   „System“ hochladen:
+   [Updates und Backups](docs/build-guide.de.md#12-updates-und-backups).
+
+## Konfiguration
+
+Logo, Texte, Schriften, Bon-Felder, QR-Code, Drucker- und
+Netzwerkeinstellungen werden in der Weboberfläche mit Live-Vorschau und
+Testdruck eingestellt. Das Gerät verbindet sich mit einem bekannten WLAN oder
+öffnet nach dem Einschalten oder nach langem Tasterdruck 15 Minuten lang einen
+eigenen, passwortgeschützten Access Point; Handys und Laptops bieten dann „Im
+Netzwerk anmelden“ an und öffnen die Weboberfläche von selbst. Ein
+Log-Download hilft bei der Fehlersuche. Alle Einstellungen:
+[docs/settings.md](docs/settings.md) (englisch).
+
+## Unterstützte Setups
+
+| Setup | Status |
+| --- | --- |
+| Pioneer-DJ-/AlphaTheta-Player mit Pro-DJ-Link-Unterstützung, die Tracks von einem rekordbox-USB-/SD-Export abspielen | Ziel |
+| CDJ-900NXS | Auf einem Gerät verifiziert (Netz ohne DHCP-Server) |
+| CDJ-2000NXS2, CDJ-3000 | Geplant (Kompatibilitätstest offen, siehe [Roadmap](docs/roadmap.md)) |
+| Link-fähiger Mixer zur On-air-Erkennung | Optional, verbessert die Auswahl |
+| Tracks, die von rekordbox auf einem Laptop (Link Export), von CDs oder aus nicht analysierten Dateien abgespielt werden | Nicht unterstützt |
+| Engine DJ, Traktor, Serato und andere Software- oder Hardware-Ökosysteme | Nicht unterstützt |
+
+## Einschränkungen
+
+- Metadaten kommen nur aus `export.pdb` über NFS. Das Gerät nutzt das
+  dbserver-Protokoll nicht; rekordbox Link, Streaming und Laptop-Quellen
+  werden deshalb nicht unterstützt.
+- Ein Tasterdruck druckt nichts, wenn kein Deck die
+  [Auswahlregel](docs/architecture.md#track-selection) erfüllt, zum Beispiel
+  während alle Fader unten sind.
+- Eine große `export.pdb` zu lesen dauert eine Weile: Das Gerät liest bewusst
+  langsam, um den Player wenig zu belasten. Die Statusseite zeigt den
+  Fortschritt.
+- Nur der Referenzdrucker wurde getestet. Er meldet keinen Papierstatus, daher
+  kann das Gerät nicht warnen, wenn das Papier ausgeht.
+- Gehäuse sowie Verdrahtung und Teileliste des Referenzaufbaus sind nicht an
+  einem Referenzaufbau verifiziert.
+
+## Mitwirken, Sicherheit und Verhaltenskodex
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) (englisch): Grundregeln,
+  Entwicklungsumgebung, Simulation, Tests und Releases.
+- [SECURITY.md](SECURITY.md) (englisch): Sicherheitslücken vertraulich über die
+  private Schwachstellenmeldung von GitHub melden.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (englisch): Contributor Covenant 2.1.
+
+Das Raspberry-Pi-OS-Image ist in [image/](image/) beschrieben.
 
 ## Marken und Unabhängigkeit
 
@@ -98,150 +245,6 @@ Die Behandlung von Pro DJ Link und `export.pdb` wurde unabhängig anhand
 Symmetry) und eigener Beobachtung umgesetzt. Das Repository enthält keine
 Firmware, keine Software und keine Daten der Hersteller; alle Test-Fixtures
 werden synthetisch erzeugt (siehe [docs/licenses.md](docs/licenses.md)).
-
-## Funktionsweise
-
-1. Das Gerät lauscht auf die Status-Pakete, die Pro-DJ-Link-Player ohnehin im
-   Netzwerk senden: welcher Track auf welchem Player geladen ist, ob er
-   gespielt wird, welcher Player Tempo-Master ist und, falls ein Link-fähiger
-   Mixer vorhanden ist, welcher Kanal on air ist.
-2. Beim Druck auf den Taster entscheidet es, welcher Track „gerade läuft“
-   (siehe [Auswahlregel](docs/architecture.md#track-selection)).
-3. Es liest Titel und Artist aus dem rekordbox-`export.pdb` auf dem USB-Stick
-   oder der SD-Karte des Players über das Netzwerk, strikt schreibgeschützt.
-4. Es rendert einen Bon und druckt ihn auf dem akkubetriebenen 58-mm-Bluetooth-Thermodrucker im
-   Gehäuse.
-
-Details: [docs/architecture.md](docs/architecture.md) und die
-[Architecture Decision Records](docs/adr/).
-
-## Sicherheitskonzept
-
-Das Gerät ist darauf ausgelegt, ein laufendes DJ-Set nie zu stören. Diese
-Regeln sind feste Vorgaben des Entwurfs:
-
-- Es belegt nie einen Player-Platz. Es meldet sich mit einer virtuellen
-  Gerätenummer von 7 bis 15 an, oberhalb jeder Player-Nummer, und verstummt
-  sofort, wenn ein anderes Gerät dieselbe Nummer benutzt.
-- Es sendet nie Beat-Pakete, beansprucht nie die Rolle des Tempo-Masters und
-  nimmt nie am Sync teil.
-- Es schreibt nie auf Player oder Medien. Der Medienzugriff ist schreibgeschützt,
-  ratenbegrenzt und pausiert, solange ein Player einen Track lädt.
-- Es betreibt nie einen DHCP-Server im DJ-Netzwerk. Es bezieht eine
-  DHCP-Adresse, wo ein DHCP-Server antwortet, und nimmt sonst nach 15 Sekunden
-  eine feste Link-Local-Adresse (169.254.0.0/16), abgeleitet aus der
-  Seriennummer der Platine, wie sie auch die Player haben.
-- Es stellt seine Weboberfläche nie im DJ-Netzwerk bereit und verbindet das
-  DJ-Netzwerk nie mit dem WLAN.
-- Wenn nicht sicher bekannt ist, was läuft, druckt es nichts und der LED-Ring
-  atmet nicht.
-
-Diese Regeln werden im Code, durch Tests und durch eine Firewall am
-Ethernet-Port durchgesetzt. Änderungen, die einen dieser Punkte aufweichen,
-werden nicht akzeptiert.
-
-Das Messprotokoll für echte Player
-([docs/testing/README.md](docs/testing/README.md), englisch) wurde noch nicht
-durchgeführt. „Stört ein Set nicht“ ist deshalb ein Entwurfsziel und noch nicht
-durch Messung belegt. Setze das Gerät nicht in einem Live-Auftritt ein, bevor
-du das Protokoll an deinem eigenen Aufbau durchgeführt hast.
-
-## Voraussetzungen
-
-- Raspberry Pi 4 Model B
-- Ein akkubetriebener 58-mm-Bluetooth-ESC/POS-Bondrucker (Referenzmodell:
-  Netum NT-1809DD)
-- Ein Taster, am besten beleuchtet (der LED-Ring ist optional), und ein
-  DS3231-Echtzeituhr-Modul
-- Eine microSD-Karte (16-32 GB, möglichst High-Endurance-Typ)
-- Ein Netzwerkkabel zum Switch des DJ-Netzwerks oder zu einem Link-fähigen Mixer
-- Player, die rekordbox-USB-/SD-Exporte (`export.pdb`) lesen
-
-Die genaue Teileliste, Verdrahtung und das Gehäuse stehen in
-[hardware/](hardware/) und in der
-[Bauanleitung](docs/build-guide.de.md#2-teile-und-werkzeug).
-
-## Installation
-
-1. Hardware bauen, siehe [Bauanleitung](docs/build-guide.de.md).
-2. `track-id-printer-<version>.img.xz` und die zugehörige `.sha256`-Datei vom
-   [aktuellen Release](https://github.com/FilHouston/track-id-printer/releases/latest)
-   herunterladen, sobald eines veröffentlicht ist (bis zum ersten
-   veröffentlichten Release gibt es kein Image zum Herunterladen;
-   [probier in der Zwischenzeit die Simulation aus](#ohne-hardware-ausprobieren)).
-   Die Prüfsumme prüfen (`sha256sum -c`), das Image entpacken (`unxz`) und mit
-   Raspberry Pi Imager („Eigenes Image“) oder `dd` auf die microSD-Karte
-   schreiben. Die OS-Anpassung des Imagers darf nicht benutzt werden. Details: [Bauanleitung, Abschnitt 9](docs/build-guide.de.md#9-microsd-karte-flashen).
-3. Vor dem ersten Start die Bluetooth-Adresse des Druckers in
-   `track-id-printer.txt` auf der Boot-Partition der Karte eintragen und das
-   führende `#` entfernen (gleicher Abschnitt). Ohne diese Adresse kann der
-   Drucker die Zugangsdaten fürs Setup-WLAN nicht ausgeben.
-4. Einschalten. Den Taster 5 Sekunden halten, um die Zugangsdaten zu drucken,
-   dann das Gerät im Browser einrichten:
-   [erster Start und Einrichtung](docs/build-guide.de.md#10-erster-start-und-einrichtung).
-5. Updates: das signierte `.tipbundle` eines neueren Releases auf der
-   Seite „System“ hochladen:
-   [Updates und Backups](docs/build-guide.de.md#12-updates-und-backups).
-
-## Konfiguration
-
-Logo, Texte, Schriften, QR-Code, Drucker- und Netzwerkeinstellungen werden in
-einer Weboberfläche mit Live-Vorschau und Testdruck konfiguriert. Das Gerät
-verbindet sich mit einem bekannten WLAN oder öffnet nach dem Einschalten (oder
-nach langem Tasterdruck) 15 Minuten lang einen eigenen, passwortgeschützten
-Access Point; Handys und Laptops bieten „Im Netzwerk anmelden“ an und öffnen
-die Weboberfläche von selbst (Captive Portal). Ein Log-Download hilft bei der
-Fehlersuche. Siehe [docs/settings.md](docs/settings.md).
-
-## Unterstützte Setups
-
-| Setup | Status |
-| --- | --- |
-| Pioneer-DJ-/AlphaTheta-Player mit Pro-DJ-Link-Unterstützung, die Tracks von einem rekordbox-USB-/SD-Export abspielen | Ziel |
-| CDJ-900NXS | Datenweg auf einem Gerät mit Testbuilds verifiziert (Netz ohne DHCP-Server); die Messung „keine Störung“ wurde nicht durchgeführt |
-| CDJ-2000NXS2, CDJ-3000 | Geplant (Kompatibilitätstest offen, siehe [Roadmap](docs/roadmap.md)) |
-| Link-fähiger Mixer zur On-air-Erkennung | Optional, verbessert die Auswahl |
-| Tracks, die von rekordbox auf einem Laptop (Link Export), von CDs oder aus nicht analysierten Dateien abgespielt werden | Nicht unterstützt |
-| Engine DJ, Traktor, Serato und andere Software- oder Hardware-Ökosysteme | Nicht unterstützt |
-
-## Einschränkungen
-
-- Nur der CDJ-900NXS wurde getestet. Andere Player sind ungetestet.
-- Metadaten kommen nur aus `export.pdb` über NFS. Das Gerät nutzt das
-  dbserver-Protokoll nicht; rekordbox Link, Streaming und Laptop-Quellen
-  werden deshalb nicht unterstützt.
-- Die Trackdaten werden gelesen, wenn ein Track von USB-Stick oder SD-Karte
-  geladen wird.
-- Es druckt nur, wenn die [Auswahlregel](docs/architecture.md#track-selection)
-  ein passendes Deck findet; sonst druckt ein Tasterdruck nichts.
-- Nur das Referenz-Druckermodell wurde getestet.
-- Gehäuse sowie Verdrahtung und Teileliste des Referenzaufbaus sind nicht an
-  einem Referenzaufbau verifiziert.
-- Die Messung „keine Störung“ auf echten Playern wurde nicht durchgeführt (siehe
-  [Sicherheitskonzept](#sicherheitskonzept)).
-
-## Hardware-Überblick
-
-- Raspberry Pi 4 Model B (Ethernet und USB eingebaut)
-- Akkubetriebener 58-mm-Bondrucker mit Bluetooth (ESC/POS), z. B. Netum NT-1809DD
-- Beleuchteter Taster mit LED-Ring
-- DS3231-Echtzeituhr (korrekte Uhrzeit ohne Internet)
-- 5-V-Versorgung über eine USB-C-Buchse
-- 3D-gedrucktes Gehäuse mit magnetischem Deckel
-
-Stückliste (etwa 160 EUR), Verdrahtung und Gehäuse: [hardware/](hardware/).
-Schritt für Schritt von den Teilen bis zum ersten Bon: [Bauanleitung](docs/build-guide.de.md).
-
-## Mitwirken, Sicherheit und Verhaltenskodex
-
-- [CONTRIBUTING.md](CONTRIBUTING.md) (englisch): Grundregeln, Entwicklungsumgebung,
-  Simulation, Tests und Releases. Die Software läuft ohne DJ-Equipment und ohne
-  Raspberry Pi: `pip install -e '.[dev]'`, dann `pytest`.
-- [SECURITY.md](SECURITY.md) (englisch): Sicherheitslücken vertraulich über die
-  private Schwachstellenmeldung von GitHub melden.
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (englisch): Contributor Covenant 2.1.
-
-Das Raspberry-Pi-OS-Image ist in [image/](image/) beschrieben.
 
 ## Lizenzierung
 
