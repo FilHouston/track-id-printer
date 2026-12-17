@@ -92,7 +92,8 @@ Auf einem Gerät verifiziert:
 Noch nicht verifiziert:
 
 - Die Bluetooth-Druckersuche, während ein Bon gedruckt wird.
-- Eine langfristig stabile Druckerverbindung bei offenem Einrichtungs-Access-Point.
+- Die Ursache gelegentlicher Bluetooth-Aussetzer des Druckers, die sich von
+  selbst beheben.
 - Der Rollback nach einem fehlgeschlagenen Update und das Log des vorigen Starts.
 - Andere Player als der CDJ-900NXS.
 - Die [Messung „keine Störung“](docs/testing/README.md) an echten Playern.

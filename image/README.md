@@ -624,8 +624,9 @@ unmanaged link without a DHCP server:
 - The button gestures; the long press was triggered by bridging the button
   pins.
 
-Verified on 2026-12-16 with the code of 0.1.11, on a Raspberry Pi 4 with the
-reference printer:
+Verified on 2026-12-16 and 2026-12-17 with a test build shortly before 0.1.11
+(without the change that makes "Restart device" reboot the whole device), on a
+Raspberry Pi 4 with the reference printer:
 
 - Ethernet on a network **with** a DHCP server: the lease is taken. A late
   lease works too: the device booted without a cable, the cable was plugged in
@@ -646,6 +647,12 @@ reference printer:
   7 s, the idle printer showed up (marked "in use"), "Use this printer" saved
   and trusted it, and the test print worked. Printing also worked after a
   service restart and after a power-up (the trust was renewed after boot).
+- Printing with the setup access point open for five hours, printer next to the
+  device: a test print about every 20 minutes for three hours. The printer was
+  unreachable for about 10 minutes right after the access point opened (one
+  failed print), then all nine prints worked and the device's own checks
+  reported no further drop-out until the access point closed. Later, with Wi-Fi
+  off, five drop-outs of 20 to 46 s were logged; each recovered by itself.
 
 ## To be tested
 
@@ -658,12 +665,13 @@ these behaviours has been observed on a device yet.
   120 s deadline against the real boot time, the reboot after a rollback,
   `mount` and `systemctl reboot` from the unit; and that after a rollback the
   previous release's system files (or the image's) are in place.
-- The log of the previous start (`tip-log-save.service`) after a clean
-  shutdown and reboot.
+- The "Restart device" button, and the log of the previous start
+  (`tip-log-save.service`) after a clean shutdown and reboot.
 - The boot guard's `/data` fix (writes to `/data` after a confirmed trial
   boot) and the hysteresis of the printer reachability check.
-- The stability of the printer connection while the setup access point is
-  open: drop-outs were seen with the access point open for hours.
+- The cause of the occasional Bluetooth drop-outs, and the printer connection
+  over a distance of several metres: prints failed at 4 to 5 m with the access
+  point just opened.
 
 ## Not available: paper-out indication
 
