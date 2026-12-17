@@ -94,7 +94,8 @@ Noch nicht verifiziert:
 - Die Bluetooth-Druckersuche, während ein Bon gedruckt wird.
 - Die Ursache gelegentlicher Bluetooth-Aussetzer des Druckers, die sich von
   selbst beheben.
-- Der Rollback nach einem fehlgeschlagenen Update und das Log des vorigen Starts.
+- Der Knopf „Restart device“, das Log des vorherigen Starts und der Rollback nach
+  einem fehlgeschlagenen Update.
 - Andere Player als der CDJ-900NXS.
 - Die [Messung „keine Störung“](docs/testing/README.md) an echten Playern.
 

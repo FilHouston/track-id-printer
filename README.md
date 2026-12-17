@@ -91,7 +91,8 @@ Not yet verified:
 
 - The Bluetooth printer search while a receipt is printing.
 - The cause of occasional, self-recovering Bluetooth drop-outs of the printer.
-- The rollback after a failed update, and the log of the previous start.
+- The "Restart device" button, the log of the previous start, and the rollback
+  after a failed update.
 - Players other than the CDJ-900NXS.
 - The [no-disturbance measurement](docs/testing/README.md) on real players.
 
