@@ -95,14 +95,15 @@ never published.
 - Tested with a CDJ-900NXS on a network without a DHCP server. Ethernet with a
   DHCP server, Wi-Fi client mode and the Bluetooth printer search have been
   verified on a device. Other players, the rollback after a failed update, the
-  log of the previous start and the no-disturbance measurement on real players
+  "Restart device" button, the log of the previous start and the no-disturbance measurement on real players
   are not verified yet (see the [test list](image/README.md#to-be-tested)).
 - Metadata comes only from `export.pdb`; rekordbox Link, laptops, CDs and
   streaming are not supported.
 - The reference printer reports no paper status, so the device cannot warn
   when the paper runs out.
-- Printing drop-outs were seen while the setup access point stayed open for
-  hours.
+- The Bluetooth connection to the printer occasionally drops and recovers by
+  itself, usually within a minute, once after about 10 minutes (see the
+  [build guide](docs/build-guide.md#known-limitations)).
 
 [Unreleased]: https://github.com/FilHouston/track-id-printer/compare/v0.1.11...HEAD
 [0.1.11]: https://github.com/FilHouston/track-id-printer/releases/tag/v0.1.11

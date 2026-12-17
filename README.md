@@ -90,7 +90,7 @@ Verified on a device:
 Not yet verified:
 
 - The Bluetooth printer search while a receipt is printing.
-- A long-term printer connection while the setup access point is open.
+- The cause of occasional, self-recovering Bluetooth drop-outs of the printer.
 - The rollback after a failed update, and the log of the previous start.
 - Players other than the CDJ-900NXS.
 - The [no-disturbance measurement](docs/testing/README.md) on real players.

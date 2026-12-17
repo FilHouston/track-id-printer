@@ -608,10 +608,13 @@ Details: [README – Safety design](../README.md#safety-design).
 
 ### Known limitations
 
-- **Printer drop-outs with a long-open setup access point:** with the setup
-  access point open permanently, print drop-outs were observed. The cause is
-  not clear; Wi-Fi/Bluetooth coexistence is suspected. Workaround: wait until
-  the access point closes, or use Wi-Fi client mode.
+- **Occasional Bluetooth drop-outs:** the device sometimes loses the printer
+  and finds it again by itself, usually within a minute. Once, shortly after a
+  long press opened the setup access point, it took about 10 minutes. Short
+  drop-outs also occurred with Wi-Fi switched off, so the access point is not
+  the only cause; the exact cause is not known. A receipt that failed is not
+  repeated: wait until the status page shows the printer as reachable, then
+  press again. Keep the printer close to the device.
 
 If none of this helps, open an
 [issue](https://github.com/FilHouston/track-id-printer/issues/new/choose) with

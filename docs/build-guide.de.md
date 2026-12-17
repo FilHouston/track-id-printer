@@ -612,11 +612,14 @@ Details: [README – Sicherheitskonzept](../README.de.md#sicherheitskonzept).
 
 ### Bekannte Einschränkungen
 
-- **Druckeraussetzer bei lange offenem Einrichtungs-Access-Point:** Bei
-  dauerhaft offenem Einrichtungs-Access-Point wurden Druckaussetzer beobachtet.
-  Die Ursache ist ungeklärt; vermutet wird eine WLAN-/Bluetooth-Koexistenz.
-  Abhilfe: warten, bis der Access Point schließt, oder den WLAN-Client-Modus
-  nutzen.
+- **Gelegentliche Bluetooth-Aussetzer:** Das Gerät verliert den Drucker
+  manchmal und findet ihn von selbst wieder, meist innerhalb einer Minute.
+  Einmal dauerte es etwa 10 Minuten, kurz nachdem ein Langdruck den
+  Einrichtungs-Access-Point geöffnet hatte. Kurze Aussetzer gab es auch bei
+  ausgeschaltetem WLAN, der Access Point ist also nicht die einzige Ursache;
+  die genaue Ursache ist nicht bekannt. Ein fehlgeschlagener Bon wird nicht
+  wiederholt: warten, bis die Statusseite den Drucker als erreichbar anzeigt,
+  dann erneut drücken. Den Drucker nah am Gerät aufstellen.
 
 Hilft nichts davon, eröffne ein
 [Issue](https://github.com/FilHouston/track-id-printer/issues/new/choose) mit
